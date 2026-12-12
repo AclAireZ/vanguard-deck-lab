@@ -45,6 +45,17 @@ VG.presets = function () {
     const main = [L('Palladion, activate!', 4), L('Go for it, Hermes!', 4), L('Lend me your strength, Nemesis!', 4), L('Lucia', 4), L('Fuuka Yamagishi: Specialized Support', 4), L('P3 Protagonist: One Who Confronts "Death"', 3), L('Yukari Takeba: Searching for the Truth of Her Father\'s Death', 4), L('Junpei Iori: Explosively Braggadocious Slugger', 4), L('Aigis: Mechanical Maiden', 4), L('Akinari Kamiki: Dying Young Man', 4), L('Pharos: Mysterious Boy', 2), L('Elizabeth: One Who Seeks', 2), L('Mitsuru Kirijo: Peerless Student Council President', 3), L('Akihiko Sanada: Undefeated Boxer', 2), L('Koromaru: Loyal Canine', 2)];
     if (ride.every(n => no(n)) && main.every(x => x[0])) VG.DECKS.P3 = { id: 'P3', name: 'Persona 3 — SEES (เด็คตัวอย่าง)', source: 'ประกอบจากชุด Persona 30th Anniversary เพื่อทดสอบระบบ Persona — ไม่ใช่ลิสต์ทางการ', nation: 'Persona Series', ride: ride.map(no), main: main.map(([n, k]) => ({ no: n, n: k })) };
   }
+  { // Stride Decksets (Japan-only DZ-SS20 Altmile / DZ-SS21 Ahsha): sample lists from the set's cards, not the official deck contents
+    const sd = (id, name, nation, ride, cards, gz) => { const L = cards.map(([n, k]) => ({ no: no(n), n: k })); const G = gz.map(([n, k]) => ({ no: no(n), n: k })); if (ride.every(n => no(n)) && L.every(x => x.no) && G.every(x => x.no)) VG.DECKS[id] = { id, name, source: 'ประกอบจากการ์ด Stride Deckset (ญี่ปุ่น) เพื่อทดสอบระบบสไตรด์ — ไม่ใช่ลิสต์ทางการ', nation, ride: ride.map(no), main: L, g: G }; };
+    sd('SS21', 'Stride Deckset Ahsha (เด็คตัวอย่าง)', 'Stoicheia', ['Spring-Heralding Maiden, Ozu', 'Budding Maiden, Diane', 'Blossoming Maiden, Cela', 'Ranunculus Flower Maiden, Ahsha'],
+      [['Ranunculus Flower Maiden, Ahsha', 3], ['Maiden of Frilldrod', 4], ['Blossoming Maiden, Cela', 3], ['Purity Maiden, Reisa', 4], ['Maiden of Gladiolus', 4], ['Valkyrie of Reclamation, Padmini', 4], ['Early-flowering Maiden, Pia', 4], ['Pleasant Fairy', 4], ['Maiden of Passionflower', 4],
+       ['Source Dragon Deity of Blessings, Blessfavor', 1], ['Peppery Pepper', 4], ['Early Summer Breeze Maiden, Willow', 4], ['Poetic Maiden, Sapphira', 3], ['Rythimica Kiwi', 4]],
+      [['Dream-spinning Ranunculus, Ahsha', 4], ['Flower Princess of Spring, Arborea', 4]]);
+    sd('SS20', 'Stride Deckset Altmile (เด็คตัวอย่าง)', 'Keter Sanctuary', ['Shining Knight, Millius', 'Lunar Crescent Knight, Felax', 'Absolute Blade Knight, Livarot', 'Blue Sky Knight, Altmile'],
+      [['Blue Sky Knight, Altmile', 3], ['Knight of Greatspear', 4], ['Absolute Blade Knight, Livarot', 3], ['Knight of Twin Sword', 4], ['Knight of Exemplary Flight, Wiftred', 4], ['Laurel Knight, Sicilus', 4], ['Knight of Reform, Pir', 4], ['Lustration Dragon', 4], ['Holy Knight Guardian', 4],
+       ['Light Dragon Deity of Honors, Amartinoa', 1], ['Knight of Heavenly Hammer, Gurgant', 4], ['Accumulation Sage', 4], ['Shargaon', 3], ['Recuperate Angel', 4]],
+      [['Aerial Divine Knight, Altmile', 4], ['Shrouded Divine Knight, Gablade', 4]]);
+  }
   make('VARGA', 'Varga "Heavenwake" (เด็คตัวอย่าง)', 'ประกอบจากการ์ดตระกูล Varga เพื่อทดสอบสกิล — ไม่ใช่ลิสต์ทางการ', 'Dragon Empire',
     ['Heated Blade, Ardart', 'Blazembar Dragon, "Touen"', 'Boulder Axe Dragon, "Fugen"', 'Unparalleled Rakshasa Dragon, Varga Dragres "Heavenwake"'],
     [['Unparalleled Rakshasa Dragon, Varga Dragres "Heavenwake"', 3], ['Fated One of Unparalleled, Varga Dragres', 2], ['Unparalleled Drekasleif, Varga Dragres "Rakshasa"', 1], ['Dragritter of Ashen Flower, Shuura', 4],

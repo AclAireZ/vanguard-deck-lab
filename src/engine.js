@@ -243,6 +243,7 @@ class Game {
     return out;
   }
 
+  g3pw(p, d) { const P = this.players[p]; if (!P || !P.crest.length || d.grade !== 3) return 0; for (const i of P.crest) { const g = this.def(this.cards[i]).g3pw; if (g && d.name.includes(g.nh)) return g.pw; } return 0; }
   /* ----- stats ----- */
   stat(c) {
     const d = this.def(c);
@@ -250,7 +251,8 @@ class Game {
     if (c.zone === 'VC' && this.vgBlank(c)) { s.power = 13000; s.crit = 1; s.drive = 2; }
     if ((c.zone === 'hand' || c.zone === 'GC') && this.players[c.owner].order.length) { const o = this.ozKey(c.owner, 'ozShield', d.name); if (o) s.shield += o.sh - (d.shield || 0); }
     if (c.deleted && isField(c.zone)) s.power -= d.power || 0;   // deleted: power down by its original power
-    if (c.heart != null && c.zone === 'VC' && this.cards[c.heart]) s.power += this.def(this.cards[c.heart]).power || 0;   // G unit + heart
+    if (c.heart != null && c.zone === 'VC' && this.cards[c.heart]) { const hd = this.def(this.cards[c.heart]); s.power += this.g3pw(c.owner, hd) || hd.power || 0; }
+    if (isField(c.zone)) { const gp = this.g3pw(c.owner, d); if (gp) s.power += gp - (d.power || 0); }   // a crest: "the original power of your grade 3 with X becomes N"   // G unit + heart
     if (c.asG && c.zone === 'GC') { s.shield = c.asG.shield || 0; }
     if (c.asU && c.zone === 'RC') Object.assign(s, { power: c.asU.power || 0, crit: c.asU.crit || 1, shield: c.asU.shield || 0, boost: !!c.asU.boost, intercept: !!c.asU.intercept });   // an order called as a normal unit
     // a condition inside a continuous ability asks for stats: another unit's are worked out one level deep; this unit's own (and anything deeper) are answered with printed values

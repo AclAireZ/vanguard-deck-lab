@@ -31,6 +31,7 @@ const inState = (G, p, n) => G.players[p].effects.some(e => e.state === n);
 /* ---------- matching ---------- */
 function hasRace(d, rc) { return !!d.race && d.race.toLowerCase().split('/').some(x => x.trim() === rc); }
 /* the parts of a ["vg", {...}] filter the vanguard check itself does not read (icon, clan, or, stand state, tag …), passed on to the card filter */
+const hasCrest = (G, p, nm) => G.players[p].crest.some(i => { const d = G.def(G.cards[i]); return d.name === nm || d.crestOf === nm; });
 function vgX(f) { const x = {}; for (const k of ['ico', 'cln', 'or', 'st', 'gle', 'tag', 'na', 'ty', 'tr']) if (f[k] != null) x[k] = f[k]; return Object.keys(x).length ? x : null; }
 const deckIf = (G, c, k) => c.zone === 'deck' && (k === 1 || (G.vg(c.owner) && G.def(G.vg(c.owner)).name.includes(k)));   // a card in the deck (being revealed / looked at) whose condition holds (1, or the vanguard's name contains k)
 function mf(G, me, c, F) {
@@ -62,7 +63,7 @@ function mf(G, me, c, F) {
   if (F.stt && !G.hasState(c, F.stt)) return false;
   if (F.tru && !d.trigger) return false;
   if (F.gle && !(d.grade != null && d.grade <= G.grade(G.vg(1 - me.owner)))) return false;   // grade not above the opponent's vanguard
-  const dg = d.dropG && c.zone === 'drop' && ev(G, mkCtx(c), ['vg', d.dropG.vg]) ? d.dropG.g : d.grade;
+  const dg = d.dropG && c.zone === 'drop' && ev(G, mkCtx(c), ['vg', d.dropG.vg]) ? d.dropG.g : d.g2c && (c.zone === 'deck' || c.zone === 'drop') && hasCrest(G, c.owner, d.g2c) ? 2 : d.grade;   // g2c: "regarded as grade 2 in deck / drop while you have that crest"
   if (F.g && !(dg != null && dg >= F.g[0] && dg <= F.g[1]) && !(d.g12Deck && deckIf(G, c, d.g12Deck) && F.g[0] <= 2 && F.g[1] >= 1) && !(d.sg0 && c.zone === 'soul' && me && me.zone === 'VC' && me.owner === c.owner && F.g[0] <= 0)) return false;   // def.sg0: in soul, may be chosen as grade 0 for your vanguard's ability   // "while revealed … also regarded as grade 1 and 2"
   const hn = c.heart != null && c.zone === 'VC' && G.cards[c.heart] ? G.def(G.cards[c.heart]).name : (G.aliasOf && (F.nm || F.nh) ? G.aliasOf(c) : null);   // a G unit has its heart's name too; a pickup gacha gives another name   // a G unit has its heart's name too
   if (F.nm && d.name !== F.nm && !(hn && [].concat(hn).includes(F.nm)) && d.as !== F.nm && d.as2 !== F.nm && !(c.asx && c.asx.t === G.turnNo && c.asx.name === F.nm)) return false;
@@ -96,6 +97,8 @@ function mf(G, me, c, F) {
   if (F.odn && (c.dress || []).length < F.odn) return false;
   if (F.mk && !(c.zone === 'RC' && G.markerCount(c.owner, c.pos, F.mk === 1 ? null : F.mk) > 0)) return false;                     // stands on a circle with the marker
   if (F.tag && !(d.tags || []).includes(F.tag)) return false;
+  if (F.dupu && !G.units(c.owner).some(u => u.iid !== c.iid && G.def(u).name === d.name)) return false;   // another of your units has the same card name
+  if (F.snatk && !(G.battle && G.cards[G.battle.attacker] && G.def(G.cards[G.battle.attacker]).name === d.name)) return false;   // same card name as the attacking (boosted) unit
   if (F.trn && !(c.training && c.zone === 'order')) return false;
   if (F.vol && !d.volundr) return false;   // a card conducting Training
   if (F.skmin != null) { const t = (d.tags || []).find(x => /^skill ?\d+$/i.test(x)); if (!t || +t.replace(/\D/g, '') < F.skmin) return false; }   // Mushi: "Skill N or greater"
@@ -439,7 +442,9 @@ function ev(G, ctx, c) {
     case 'gfirst': return !!(ctx.evt && ctx.evt.gfirst);   // the guardian(s) placed first in this battle
     case 'boosting': return !!b && b.booster === me.iid;
     case 'bstIs': return !!b && b.booster === me.iid && !!G.cards[b.attacker] && mf(G, me, G.cards[b.attacker], c[1]);
-    case 'crest': return P.crest.some(i => G.def(G.cards[i]).name === c[1]);
+    case 'crest': return hasCrest(G, p, c[1]);
+    case 'strd': return !!G.tf['strode' + p];   // you strode this turn
+    case 'rgcb': return !!G.tf['rgcb' + p];   // you called a unit by your rear-guard's ability this battle phase
     case 'in': return inState(G, p, c[1]);
     case 'world': { const w = worldOf(G, p); return !!w && c[1].includes(w); }
     case 'tl': return (G.tl || []).some(r => r.k === c[1] && (c[2] === 'o' ? r.p !== p : r.p === p) && (!c[3] || (r.byP === p && (c[3] !== 'v' || r.byVG))) && (!c[4] || r.from === c[4]));
@@ -820,7 +825,7 @@ const X = {
   *regoff(G, ctx) { G.players[ctx.p].fight.regalis = false; },   // this play does not count as your Regalis Piece of the fight
   *fus(G, ctx) { const P = G.players[ctx.p]; const list = RCS.map(k => G.at(ctx.p, k)).filter(c => c && (c.locked || c.rest)).map(c => c.iid); if (!list.length) { ctx.got = false; return; } const sel = yield* G.chooseCards(ctx.p, list, { min: 1, max: 1, title: 'เลือกการ์ดบนเซอร์เคิลของคุณเพื่อหงายหน้าและสแตนด์', hint: 'buff', zone: 'field' }); const c = G.cards[sel[0]]; if (!c) { ctx.got = false; return; } if (c.locked) G.unlock(c.iid); G.standUnit(c.iid); ctx.it = [c.iid]; ctx.got = true; },   // turn one of your circle cards face up (unlock) and stand it
   *asrf(G, ctx) { if (ctx.evt && ctx.evt.rideFrom) ctx.me.asx = { t: G.turnNo, name: ctx.evt.rideFrom }; },   // this turn this unit also counts as the card it rode upon
-  *gcrest(G, ctx, s) { const P = G.players[ctx.p]; if (P.crest.some(i => G.def(G.cards[i]).name === s[1])) { ctx.got = false; return; } const r = VG.DB.rows.find(x => x.name === s[1]); if (!r) { ctx.got = false; return; } const c = G.newCard(r.no, ctx.p, 'new', true); G.move(c.iid, 'crest', { reason: 'effect' }); ctx.got = c.zone === 'crest'; G.log('ได้รับเครสต์ ' + s[1], ctx.p); },   // ['gcrest', name]: you get that crest
+  *gcrest(G, ctx, s) { const P = G.players[ctx.p]; if (hasCrest(G, ctx.p, s[1])) { ctx.got = false; return; } const r = VG.DB.rows.find(x => x.t === 'C' && ((x.ast && x.ast.crestOf) === s[1] || x.name === s[1])) || VG.DB.rows.find(x => x.name === s[1]); if (!r) { ctx.got = false; return; } const c = G.newCard(r.no, ctx.p, 'new', true); G.move(c.iid, 'crest', { reason: 'effect' }); ctx.got = c.zone === 'crest'; G.log('ได้รับเครสต์ ' + s[1], ctx.p); },   // ['gcrest', name]: you get that crest
   *unmoor(G, ctx) { for (const i of ctx.it) { const c = G.cards[i]; if (c && c.zone === 'RC') G.emit('unmoor', { iid: i, p: c.owner }); } },   // the chosen units unmoor (their Unmoor abilities activate)
   *sing(G, ctx) { let n = 0; for (const i of ctx.it.slice()) if (G.sing(i)) n++; ctx.got = n > 0; ctx.count = n; },   // sing the chosen face-up song (its "when sung" ability goes off, then it turns face down)
   *playn(G, ctx) { let n = 0; for (const i of ctx.it.slice()) { const c = G.cards[i]; if (c && G.def(c).type === 'order' && G.canPlayOrder(ctx.p, c)) { yield* G.playOrder(ctx.p, c); n++; } } ctx.got = n > 0; ctx.count = n; },   // play the chosen order now as this turn's order play (cost and limit as usual)
@@ -984,6 +989,7 @@ const X = {
   *cl(G, ctx, s) {
     const ids = s[1] === 'me' ? [ctx.me.iid] : ctx.it.slice(); let n = 0;
     for (const i of ids) if (yield* callOne(G, ctx, i, s[2] || {})) n++;
+    if (n && ctx.me && ctx.me.zone === 'RC' && G.phase && G.phase[0] === 'b') G.tf['rgcb' + ctx.p] = 1;
     ctx.got = n > 0; ctx.count = n;
   },
   *rt(G, ctx, s) { const ids = s[1] === 'me' ? [ctx.me.iid] : s[1] === 'it' ? ctx.it.slice() : group(G, ctx, s[1]); let n = 0; for (const i of ids) { const c = G.cards[i]; if (c && isField(c.zone) && c.zone !== 'VC') { if (yield* G.wouldLeave(i)) continue; const wasGC = c.zone === 'GC'; G.log('รีไทร์ ' + G.name(c), ctx.p); G.retire(i, 'effect', ctx.me.iid); n++; if (wasGC && isField(ctx.me.zone) && G.stat(ctx.me).gcNoHit) for (const u of G.units(c.owner)) if (u) u.mods = u.mods.filter(m => !m.cantBeHit); } } ctx.got = n > 0; ctx.count = n; },
@@ -1235,7 +1241,7 @@ function mkTrig(t, z) {
     case 'retCol': return any('leaveRC', (G, me, e) => e.reason === 'retire' && e.iid !== me.iid && (t.row === 'f' ? FRONT : BACK).includes(e.fromPos) && sameCol(me, { pos: e.fromPos, owner: e.p }) && phOk(G, me, t.ph));
     case 'chosen': return self('chosen', (G, me, e) => e.byP === me.owner && (!t.abt || e.abType === t.abt) && choseOk(G, me, t.by, { by: e.by, z: e.byZone, no: G.cards[e.by] && G.cards[e.by].no }), zone || 'field');
     case 'placeRC': return self(t.vc ? ['placeRC', 'placeVC', 'musicOn'] : ['placeRC', 'musicOn'], (G, me, e) => (!t.od || (e.to !== 'VC' && (t.od === 'a' ? !!e.od : e.od === t.od))) && (e.to === 'VC' || ((!t.from || t.from.includes(e.from)) && (!t.nfrom || !t.nfrom.includes(e.from)) && (!t.pos || e.toPos === t.pos) && (!t.row || (t.row === 'f' ? FRONT : BACK).includes(e.toPos)))) && phOk(G, me, t.ph) && byOk(G, me, t, e), null);
-    case 'placeVC': return self('placeVC', (G, me, e) => (!t.ride || e.ride) && phOk(G, me, t.ph) && byOk(G, me, t, e), null);
+    case 'placeVC': return self('placeVC', (G, me, e) => (!t.ride || e.ride) && (!t.rf || e.rideFrom === t.rf) && phOk(G, me, t.ph) && byOk(G, me, t, e), null);
     case 'rideFrom': return self('placeVC', (G, me, e) => !!e.ride && e.rideFromIid != null && mf(G, me, G.cards[e.rideFromIid], t.f), null);
     case 'placeGC': return self('placeGC', (G, me, e) => (!t.from || t.from.includes(e.from)) && (!t.ic || e.reason === 'intercept') && byOk(G, me, t, e), null);
     case 'atk': return self(t.ob ? ['attack', 'boost'] : 'attack', (G, me, e) => (e.name === 'boost' || (tgOk(G, me, t.tg, e.target) && (t.bo == null || !!G.battle.booster === !!t.bo) && (!t.bof || (G.battle.booster && mf(G, me, G.cards[G.battle.booster], t.bof))))) && phOk(G, me, t.ph), zone || 'field');
@@ -1427,6 +1433,8 @@ VG.fx = {
     if (ast.memord) { def.memOrd = true; def.text.push('CONT: ออเดอร์โซนนับเป็นเมมโมรี่ด้วย'); }
     if (ast.alc) { def.alc = ast.alc; def.text.push('CONT (VC): เมื่อคุณจะเพลย์นอร์มอลออเดอร์ เลือกนอร์มอลออเดอร์' + ({ same: 'ชื่อเดียวกัน', diff: 'ชื่อต่างกัน' }[ast.alc.nm] || '') + 'จาก' + (ast.alc.from === 'bind' ? 'ไบนด์โซน' : 'ดรอปมาไบนด์') + ' แล้ว Alchemagic ได้ (รวมคอสต์ เพิ่มเอฟเฟกต์ต่อท้าย)'); }
     if (ast.scost) { def.scost = ast.scost; def.text.unshift('สไตรด์ — สเต็ปสไตรด์: [คอสต์] ทิ้ง' + thF(ast.scost, 0).trim() + ' จากมือ 1 ใบ แล้วสไตรด์การ์ดนี้บน VC จากที่คว่ำอยู่'); }
+    if (ast.crestOf) def.crestOf = ast.crestOf; if (ast.g2c) { def.g2c = ast.g2c; def.text.push('CONT (เด็ค/ดรอป): ถ้าคุณมีเครสต์ "' + ast.g2c + '" การ์ดนี้ถือเป็นเกรด 2'); }
+    if (ast.g3pw) { def.g3pw = ast.g3pw; def.text.push('CONT: พลังดั้งเดิมของเกรด 3 ที่มี "' + ast.g3pw.nh + '" ในชื่อของคุณเป็น ' + ast.g3pw.pw + ' (รวมฮาร์ต)'); }
     if (ast.sg3) { def.strideG3 = true; def.text.push('CONT (มือ): ตอนจ่ายคอสต์สไตรด์ ทิ้งการ์ดนี้แทนเกรด 3 ได้'); }
     if (ast.kiw) { def.kiwame = [].concat(...ast.kiw.map(x => mkAbility(x, { type: 'unit' }))); def.kiwameText = ast.kiw.map(thAbility); def.text.push('CONT: การ์ดทุกใบที่ชื่อเดียวกับแวนการ์ดของคุณ กลายเป็นยูนิทเกรด 3 / พลัง 13000 / คริติคอล 1 ที่มี Twin Drive และ Persona Ride และได้รับ:'); for (const t of def.kiwameText) def.text.push('・' + t); }
     if (ast.cmdeck) { def.cmDeck = ast.cmdeck; def.contOff = def.contOff || false; def.text.push('CONT (เด็ค): ' + (ast.cmdeck === 1 ? '' : 'ถ้าแวนการ์ดมีชื่อ "' + ast.cmdeck + '" ') + 'ขณะถูกเปิดจากเด็คด้วยสกิล การ์ดนี้นับเป็นการ์ด Crimson Moon'); }
@@ -1737,6 +1745,7 @@ function thC(c) {
     case 'atk2': return 'ยูนิทที่โจมตีโจมตีมาแล้ว 2 ครั้งขึ้นไปในเทิร์นนี้'; case 'noGuard': return 'ไม่มีการ์ดถูกวางบน GC ในแบทเทิลนี้';
     case 'oretT': return 'เรียร์การ์ดคู่ต่อสู้ถูกรีไทร์ในเทิร์นนี้'; case 'otrigT': return 'คู่ต่อสู้เปิดได้ทริกเกอร์ในเทิร์นนี้';
     case 'rdup': return 'มีเรียร์การ์ดชื่อเดียวกัน 2 ใบขึ้นไป';
+    case 'strd': return 'คุณสไตรด์แล้วในเทิร์นนี้'; case 'rgcb': return 'คุณคอลยูนิทด้วยสกิลของเรียร์การ์ดแล้วในแบทเทิลเฟสนี้';
     case 'phase': return 'อยู่ใน' + { m: 'เมนเฟส', b: 'แบทเทิลเฟส', r: 'ไรด์เฟส', s: 'สแตนด์เฟส', e: 'เอนด์เฟส', d: 'ดรอว์เฟส' }[c[1]] + (c[2] === 'x' ? '' : 'ของคุณ'); case 'trigPw': return c[1] === 'me' ? 'พลังของยูนิทนี้ถูกเปลี่ยนด้วยทริกเกอร์ในเทิร์นนี้' : 'ยูนิทอื่นของคุณได้รับพลังจากทริกเกอร์ในเทิร์นนี้'; case 'my': return 'ในเทิร์นของคุณ'; case 'opp': return 'ในเทิร์นของคู่ต่อสู้';
     case 'attacking': return 'ระหว่างแบทเทิลที่ยูนิทนี้โจมตี'; case 'gfirst': return 'เป็นการ์เดี้ยนที่วางเป็นอันดับแรกในแบทเทิลนี้'; case 'boosting': return 'ระหว่างแบทเทิลที่ยูนิทนี้บูสต์'; case 'bstIs': return 'ยูนิทที่ถูกบูสต์เป็น' + thF(c[1], 1);
     case 'has': return ZONE_TH[c[1]] + 'ของคุณมี' + thF(c[3], 0).trim() + ' ' + c[2] + ' ใบขึ้นไป';

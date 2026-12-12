@@ -275,3 +275,8 @@ mk · tag · gv 1|2 · ot (other) · tk · col · row f|b · st s|r · dist (dif
 - Mod key `u1: "<id>"`: mods with the same id count once per unit (granted "more of this ability cannot be gotten").
 - Cond `["rdup"]`: two or more of your rear-guards share a card name. Step `["srcl"]`: for each card in it, search the deck for up to one card with its name (it = the found cards).
 - Stride Deckset G units: mkupd sets `scost {g:[3,3], nh}` from the wiki's {{Stride|D2|X}}.
+
+## Version 76 additions (Stride Deckset crests)
+- Crest card keys: `crestOf` (the crest's name as cards say it; row name is "<name> (Crest)"), `g3pw {nh, pw}`, `ronly` with `or` filters. Card key `g2c: name` = grade 2 in deck/drop while you have that crest. `sg3:1` = may be discarded as a grade 3 for stride.
+- Trigger `{"e":"placeVC","ride":1,"rf":"<name>"}`; conds `strd`, `rgcb`; filters `dupu`, `snatk`; cost `["if",cond,[costs]]` inside `alt` for "this cost can be paid with …".
+- Japanese-only sets: write an English rendering in data/ss-en.json, check with `node tools/sscomp.mjs`, then `node tools/mkupd.mjs`.

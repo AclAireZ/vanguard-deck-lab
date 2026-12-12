@@ -4400,3 +4400,31 @@ f648781f14 [{"t":"c","z":"V","c":[["my"]],"m":{"power":5000,"u1":"cpSo"},"s":{"s
 4a39edd0d9 {"t":"a","z":"V","on":{"e":"strd","ph":"t"},"k":[["cb",1]],"d":[["ch",{"s":"m","k":"r","n":1}],["srcl"],["cl","it"],["bf","it",{"power":2000},"t"],["shuf"]]}
 7799723d8e {"t":"a","z":"V","c":[["gb",2]],"on":{"e":"atk"},"k":[["cb",1]],"d":[["ch",{"s":"m","k":"r","n":2}],["srcl"],["cl","it"],["shuf"]]}
 6bd50996f9 {"t":"c","z":"V","c":[["gb",2],["rdup"]],"m":{"power":5000},"s":{"s":"m","k":"u","f":{"row":"f"}}}
+# ---- DZ-SS20 Altmile / DZ-SS21 Ahsha Stride Decksets from the Japanese list (2026-12-13; our rendering in data/ss-en.json, compiled by tools/sscomp.mjs)
+c256ccca5d {"t":"c","z":"V","c":[["gb",2],["my"]],"m":{"power":5000},"s":{"s":"m","k":"u","f":{"dupu":1}}}
+4165ba5181 {"t":"a","z":"V","on":{"e":"strd","ph":"t"},"k":[["cb",1]],"d":[["ch",{"s":"m","k":"r","n":1}],["srcl"],["cl","it",{}],["bf","it",{"power":2000},"t"],["shuf"]]}
+3626bfbdb7 {"t":"a","l":1,"on":{"e":"placeRC"},"d":[["ch",{"s":"m","k":"v","n":1,"f":{"nh":"«1»"}}],["cbless",1]]}
+63a9d2c01d [{"t":"c","z":"R","c":[["vg",{"nh":"«2»"}]],"m":{"resist":1}},{"t":"c","z":"R","c":[["vg",{"nh":"«2»"}],["rdup"]],"m":{"boost":1}}]
+6748d68195 {"t":"a","on":{"e":"placeVC","ride":1,"rf":"«0»"},"d":[["draw",1],["gcrest","«1»"]]}
+956bc56d92 {"t":"a","on":{"e":"rode"},"c":[["second"]],"d":[["draw",1]]}
+fd819503b5 [{"t":"a","z":"R","on":{"e":"atk"},"c":[["vg",{"gmin":3,"nh":"Ahsha"}]],"d":[["bf","me",{"power":5000},"b"]]},{"t":"a","z":"R","on":{"e":"end","a":1},"c":[["vg",{"gmin":3,"nh":"Ahsha"}],["or",["not",["strd"]],["gzhas","m",1,2]],["not",["rgcb"]]],"k":[["cb",1]],"d":[["ch",{"s":"m","k":"r","n":1,"f":{"dn":1}}],["srcl"],["cl","it",{}],["shuf"]]}]
+086c232e25 {"t":"a","z":"D","on":{"e":"sdisc"},"d":[["draw",1]]}
+312133f400 {"t":"a","on":{"e":"placeRC","ph":"nb"},"c":[["crest","«0»"]],"k":[["alt",[["cb",1]],[["if",["vg",{"nh":"«1»"}],[["eb",3]]]]]],"d":[["pk",["drop"],1,0,{"rc":"bioroid"}],["cl","it",{}]]}
+f1aaab8280 {"t":"a","z":"R","on":{"e":"atk"},"c":[["vg",{"gmin":3,"nh":"«3»"}]],"d":[["if",["placedFrom","deck"],[["bf","me",{"power":10000},"b"]],[["bf","me",{"power":5000},"b"]]]]}
+e5b3e96cca {"t":"a","on":{"e":"placeRC"},"c":[["crest","«0»"]],"k":[["alt",[["cb",1]],[["sb",2]]]],"d":[["draw",1]]}
+c21f3b5556 {"t":"a","z":"R","on":{"e":"end","a":1},"c":[["vg",{"gmin":3,"nh":"Ahsha"}],["or",["not",["strd"]],["gzhas","m",1,2]],["not",["rgcb"]]],"k":[["cb",1]],"d":[["ch",{"s":"m","k":"r","n":1,"f":{"dn":1}}],["srcl"],["cl","it",{}],["shuf"]]}
+5430180830 [{"t":"c","z":"RG","c":[["crest","«2»"]],"m":{"shield":5000}},{"t":"c","z":"RG","c":[["crest","«2»"],["gzhas","m",1,2]],"m":{"power":5000}}]
+fd9377ffe0 {"sg3":1}
+77e1f21b0d [{"t":"a","z":"R","on":{"e":"boost"},"c":[["crest","«0»"],["bstIs",{"ty":"nu","ns":1}]],"k":[["d2b",1,{"snatk":1}]],"d":[["bf","me",{"power":5000},"b"]]},{"t":"a","z":"R","on":{"e":"end","b":1},"c":[["crest","«0»"]],"k":[["self","soul"]],"d":[["draw",1]]}]
+33c8ffc25f [{"t":"c","z":"RG","c":[["crest","«1»"]],"m":{"intercept":1,"backInt":1}},{"t":"c","z":"RG","c":[["crest","«1»"],["vg",{"gmin":3}]],"m":{"shield":5000}}]
+33481ec717 {"t":"c","z":"V","c":[["gb",2],["rdup"]],"m":{"power":5000},"s":{"s":"m","k":"u","f":{"row":"f"}}}
+9777429d7e {"t":"a","z":"V","c":[["gb",2]],"on":{"e":"atk"},"k":[["cb",1]],"d":[["ch",{"s":"m","k":"r","n":2}],["srcl"],["cl","it",{}],["shuf"]]}
+87eae357cf {"t":"a","z":"V","on":{"e":"atk"},"k":[["cb",1],["gzup",1]],"d":[["ch",{"s":"m","k":"r","n":1}],["srcl"],["cl","it",{}],["bf","it",{"power":5000},"t"],["shuf"]]}
+6d775b2118 {"t":"a","on":{"e":"rode","by":{"nh":"«0»","g":[3,3]}},"k":[["sb",1]],"d":[["sr",["deck"],1,1,{"g":[2,2],"cln":"royal paladin"}],["to","it","hand",1],["shuf"]]}
+229b2f5063 {"t":"a","z":"R","on":{"e":"atk"},"c":[["vg",{"gmin":3,"nh":"Altmile"}],["or",["not",["strd"]],["gzhas","m",1,2]],["not",["rgcb"]]],"k":[["cb",1]],"d":[["sr",["deck"],1,1,{"g":[2,2],"cln":"royal paladin","dn":1}],["cl","it",{}],["shuf"]]}
+89a9db0b0b {"t":"c","z":"R","c":[["gzhas","m",1,2]],"m":{"power":5000}}
+f2ede800ce {"t":"a","z":"R","on":{"e":"atk"},"c":[["vg",{"gmin":3,"nh":"«0»"}]],"d":[["if",["placedBy"],[["bf","me",{"power":10000},"b"]],[["bf","me",{"power":5000},"b"]]]]}
+dbeef91eff {"t":"a","z":"V","on":{"e":"atk"},"k":[["cb",1],["gzup",1]],"d":[["sr",["deck"],1,1,{"g":[2,99],"cln":"royal paladin"}],["cl","it",{}],["bf","it",{"power":5000},"t"],["shuf"]]}
+b92783baa8 {"g2c":"«0»"}
+@Ranunculus Flower Maiden, Ahsha (Crest)	{"crestOf":"Ranunculus Flower Maiden, Ahsha","ronly":{"or":[{"g":[0,2]},{"nh":"Ahsha"}]},"g3pw":{"nh":"Ahsha","pw":13000},"a":[{"t":"c","z":"C","c":[["my"],["vg",{"gmin":3,"nh":"Ahsha"}]],"m":{"power":5000},"per":["zf","gzone",{"faceup":1}],"s":{"s":"m","k":"u","f":{"row":"f"}}},{"t":"k","z":"C","l":1,"c":[["vg",{"gmin":3}]],"k":[["d2b",2,{"ty":"nu","ns":1}]],"d":[["draw",1]]}]}
+@Blue Sky Knight, Altmile (Crest)	{"crestOf":"Blue Sky Knight, Altmile","ronly":{"or":[{"g":[0,2]},{"nh":"Altmile"}]},"g3pw":{"nh":"Altmile","pw":13000},"a":[{"t":"c","z":"C","c":[["my"],["vg",{"gmin":3,"nh":"Altmile"}]],"m":{"power":5000},"per":["zf","gzone",{"faceup":1}],"s":{"s":"m","k":"u","f":{"row":"f"}}}]}

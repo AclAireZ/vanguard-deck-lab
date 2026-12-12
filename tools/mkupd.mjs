@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import { compileCard } from './skillc.mjs';
 import { wikiToPlain, makeStd } from './wikitext.mjs';
+import { SS, ssCompile } from './sscomp.mjs';
 const U = f => new URL(f, import.meta.url); const J = f => JSON.parse(fs.readFileSync(U(f), 'utf8'));
 const db = J('../data/db-base.json'), jp = J('../data/jp-base.json'), img = J('../data/img-base.json');
 const en = J('../data/en-api.json'), ja = J('../data/jp-api.json');
@@ -28,7 +29,7 @@ const enNos = new Map(); for (const e of en) { const n = e.card_name.trim(); if 
 const jaByNo = new Map(ja.map(j => [j.card_number, j]));
 const asts = db.asts; const astIdx = new Map(asts.map((a, i) => [JSON.stringify(a), i]));
 const addAst = a => { const k = JSON.stringify(a); let i = astIdx.get(k); if (i === undefined) { i = asts.length; asts.push(a); astIdx.set(k, i); } return i; };
-const FL = []; const st = { switched: 0, keptWiki: 0, renamed: 0, newRows: 0, newFull: 0, newPart: 0, newNone: 0, newFail: 0, jpExtra: 0, wikiRows: 0, wikiFull: 0, wikiPart: 0, wikiFail: 0, noJp: [] };
+const FL = []; const st = { switched: 0, keptWiki: 0, renamed: 0, newRows: 0, newFull: 0, newPart: 0, newNone: 0, newFail: 0, jpExtra: 0, ssRows: 0, ssFull: 0, ssFail: 0, wikiRows: 0, wikiFull: 0, wikiPart: 0, wikiFail: 0, noJp: [] };
 function compile(e) {
   const rec = recOf(e); if (!rec.effect.trim() || rec.effect.trim() === '-') return { none: 1 };
   let res; try { res = compileCard(rec, races); } catch (x) { res = { fail: [{ why: 'crash', line: String(x.message) }] }; }
@@ -130,15 +131,28 @@ const linked = new Set(); for (const l of jp.link) if (l) linked.add(l[0]); cons
 const jaNos = new Map(); for (const j of ja) { if (!jaNos.has(j.card_name)) jaNos.set(j.card_name, []); jaNos.get(j.card_name).push(j.card_number); }
 const extraSeen = new Set(); jp.extra = jp.extra || [];
 for (const j of ja) {
-  if (linked.has(j.card_number) || linkedNames.has(sp(j.card_name)) || extraSeen.has(sp(j.card_name))) continue;
+  const crestT = String(j.card_kind) === '4' && !!SS[j.card_number];   // a Stride Deckset crest: same Japanese name as its grade 3
+  if (!crestT && (linked.has(j.card_number) || linkedNames.has(sp(j.card_name)) || extraSeen.has(sp(j.card_name)))) continue;
   if (enByNo.has(j.card_number)) continue;   // an English card exists (row added above or a token / marker)
-  const k = String(j.card_kind); const t = { 0: 'U', 1: 'U', 2: 'U', 5: 'O', 6: 'B', 7: 'S', 8: 'O', 9: 'C' }[k] || (k === '3' && WK.cards[j.card_number] ? 'X' : null); if (!t) continue;   // G units: only the new ones the wiki has (older ones are rows already)   // G units stay outside the pool (they are rows already)
-  const nos = (jaNos.get(j.card_name) || []).filter(n => n !== j.card_number);
-  if (nos.some(n => linked.has(n))) continue;   // a reprint of a card already in the pool
+  const k = String(j.card_kind); const t = { 0: 'U', 1: 'U', 2: 'U', 5: 'O', 6: 'B', 7: 'S', 8: 'O', 9: 'C' }[k] || (k === '3' && WK.cards[j.card_number] ? 'X' : null) || (k === '4' && SS[j.card_number] ? 'C' : null); if (!t) continue;   // G units: only the new ones the wiki has (older ones are rows already)   // G units stay outside the pool (they are rows already)
+  const nos = (jaNos.get(j.card_name) || []).filter(n => n !== j.card_number && (crestT ? n.startsWith(j.card_number) : !/\/T\d+/.test(n)));
+  if (!crestT && nos.some(n => linked.has(n))) continue;   // a reprint of a card already in the pool
   const ic = String(j.skill_icon || ''); let fl = ''; if (/ブースト/.test(ic)) fl += 'b'; if (/インターセプト/.test(ic)) fl += 'i'; if (/トリプル/.test(ic)) fl += '3'; else if (/ツイン/.test(ic)) fl += '2'; if (/ペルソナライド/.test(ic)) fl += 'p'; if (/【永】：センチネル/.test(j.text || '')) fl += 's';
   const trig = { 'クリティカルトリガー': 'crit', 'ヒールトリガー': 'heal', 'ドロートリガー': 'draw', 'フロントトリガー': 'front', 'オーバートリガー': 'over' }[String(j.card_trigger || '').replace(/[＋+].*$/, '').trim()] || (/^クリティカル/.test(j.card_trigger) ? 'crit' : /^ヒール/.test(j.card_trigger) ? 'heal' : /^ドロー/.test(j.card_trigger) ? 'draw' : /^フロント/.test(j.card_trigger) ? 'front' : /^オーバー/.test(j.card_trigger) ? 'over' : 0);
   const nat = NATJ[j.country] || j.country || null;
-  extraSeen.add(sp(j.card_name));
+  if (!crestT) extraSeen.add(sp(j.card_name));
+  if (SS[j.card_number]) {   // Stride Decksets (DZ-SS20 Altmile / DZ-SS21 Ahsha): skills from the Japanese wording (our rendering, tools/sscomp.mjs)
+    const { name, res } = ssCompile(j.card_number); const w = wikiCard(j.card_number);
+    const race = t === 'C' ? '' : (w && w.race) || (/SS21/.test(j.card_number) ? 'Bioroid' : 'Human');
+    const r = [j.card_number, name, t, natIdx(nat), raceIdx(race), t === 'C' ? null : int(j.grade), t === 'U' || t === 'X' ? int(j.power) : null, int(j.shield), fl, trig || 0, '', 0, nos, 0];
+    if (res.ast) { if (t === 'X') res.ast.scost = res.ast.scost || (w && w.scost) || undefined; r[14] = addAst(res.ast); st.ssFull++; } else st.ssFail++;
+    for (const f of res.fail || []) FL.push({ k: f.key, n: name, set: j.card_number.split('/')[0], l: f.line, why: f.why, at: f.at, nm: f.nm });
+    while (r.length < 15) r.push(null); r[15] = 1;
+    const i = db.rows.push(r) - 1; have.add(name.toLowerCase()); jp.link.push([j.card_number, j.card_name, jaPic(j)]); img.push(0); st.ssRows++;
+    const CL = { 'ロイヤルパラディン': 'Royal Paladin', 'ネオネクタール': 'Neo Nectar' }; const cl = CL[j.clan]; if (cl && t !== 'C') db.clans[i] = cl;
+    const ci = /《([^》]+)》のみに属するなら、このカードは《\1》のみに属する/.exec(j.text || ''); if (ci && CL[ci[1]]) db.clans[i] = '~' + CL[ci[1]];   // "if your vanguard is only X, this card is only X" 
+    continue;
+  }
   const w = wikiCard(j.card_number);
   if (w && !have.has(w.name.toLowerCase())) {   // the wiki has an English translation: a full row (skills compiled from the wiki wording, marked as wiki)
     const r = [j.card_number, w.name, t, natIdx(w.nation || nat), raceIdx(w.race), int(j.grade), t === 'U' || t === 'X' ? int(j.power) : null, int(j.shield), fl, trig || 0, '', trig === 'over' ? 1 : 0, nos, 0];
