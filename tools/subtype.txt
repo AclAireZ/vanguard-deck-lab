@@ -3,7 +3,7 @@ Crimson Moonlight	Crimson Moon
 Enveloping the Planet is a Crimson Disease	Crimson Moon
 Eternal Gran Magick, Segre Ljos	Gran Magick
 Fantum Gran Magick, Glid Radeaur	Gran Magick
-Mirazh Gran Magick, Reindalt Galvaton	Gran Magick
+Crimson Moon Mirage Gran Magick, Leyndart Galvatn	Gran Magick
 Galactic Base "A.I.A.S."	Base
 Slaying Strategy: Raging Strike	Strategy
 Signalize Queen's Order	Queen's Order
@@ -38,7 +38,7 @@ Wishing Your Happiness	Cursed Play
 Lyrical ShootingStarS	Magazine
 Lyrical ShootingStarS ☆ Special Issue	Magazine
 # races of Japanese-only cards (translated from the Japanese card list)
-Strongest Deck-building, Gremlin	Buddyfighter/Disaster
+Ultimate Deck Profile, Gremlin	Buddyfighter/Disaster
 Black Dragon of Demise, Death Tallica	Black Dragon/Abyss
 Death Dragon, Deathgaze Dragon	Black Dragon/Death/Abyss
 Abyss Symphony	Magic/Abyss
@@ -61,7 +61,7 @@ Jo Amon	Like a Dragon
 Kazuto Arase	Like a Dragon/Tojo Clan/Nishikiyama Family
 Kazuki	Like a Dragon
 Lau Ka Long	Like a Dragon
-10 Billion Girl, Haruka Sawamura	Like a Dragon
+The Girl Worth 10 Billion Yen, Haruka Sawamura	Like a Dragon
 Osamu Kashiwagi	Like a Dragon/Tojo Clan/Kazama Family
 Sotaro Komaki	Like a Dragon
 The Florist of Sai	Like a Dragon
@@ -75,13 +75,13 @@ Susumu Gondawara	Like a Dragon/Gondawara Family
 Jin Goda	Like a Dragon/Omi Alliance
 Yukio Terada	Like a Dragon/Tojo Clan/Omi Alliance
 Yayoi Dojima	Like a Dragon/Tojo Clan
-Il Yu-Jin	Like a Dragon
+Il Yu-jin	Like a Dragon
 Tamiyo Sayama	Like a Dragon
-Morning Glory Orphanage's Eldest Daughter, Haruka Sawamura	Like a Dragon
+Eldest Daughter of Morning Glory, Haruka Sawamura	Like a Dragon
 Tsuyoshi Kanda	Like a Dragon/Tojo Clan/Nishikiyama Family
 Miya-san	Like a Dragon
-Morning Glory Orphanage: Precious Place	Like a Dragon
-Dragon of Dojima, Kazuma Kiryu	Like a Dragon/Tojo Clan
+Morning Glory: A Precious Place	Like a Dragon
+The Dragon of Dojima, Kazuma Kiryu	Like a Dragon/Tojo Clan
 Neo: Resonance Mode	Demi-human
 Yakumo: Divine Wild-God Armament	Holy Knight
 Elle: Fallen Mode	Demi-human
@@ -103,44 +103,44 @@ Cavern "Avenger", Monte Cristo	Demi-human
 Joy-bringing "Goddess of Music", Muse	God
 "Trailblazer" of the Freedomless World, Satori	Demi-human
 Oathbound "Alchemist”, Faust	Holy Knight
-All for Victory, Rouga Aragami	Buddyfighter/Disaster
+Winning is Everything, Rouga Aragami	Buddyfighter/Disaster
 Armorknight Cerberus "A"	Armorknight
-Shichuu Katsuro	Magic/Battle Aura
-In Pursuit of Power, Kiri Hyoryu	Buddyfighter/Disaster
-For Her Ambition, Sofia Sakharov	Buddyfighter/Disaster
-Valkyrie, All-knowing Alvidol	Asgard
-Sunbel Gard	Magic/Asgard/Rune
-To Seize Victory, Magoroku Shido	Buddyfighter/Disaster
-Purgatory Knight Upholding Justice, Tasuku Ryuenji	Buddyfighter/Disaster
+Survival Chance	Magic/Battle Aura
+Pursuit of Power, Kiri Hyoryu	Buddyfighter/Disaster
+Realizing Ambitions, Sophia Sakharov	Buddyfighter/Disaster
+Valkyrie, All-knowing Alwidol	Asgard
+Symbel Gard	Magic/Asgard/Rune
+To Achieve Victory, Magoroku Shido	Buddyfighter/Disaster
+Justice Enforcing Purgatory Knight, Tasuku Ryuenji	Buddyfighter/Disaster
 Purgatory Knights Leader, Demios Sword Dragon	Armed Dragon
-Demon Lord of the End, Kyoya	Dragon/God/Disaster
-Enigmatic Fortune-teller, Sofia	Star
-World-ending Power of Azi Dahaka, Kyoya Gaen	Buddyfighter
+Demon Lord of Demise, Kyoya	Dragon/God/Disaster
+Mysterious Fortune Teller, Sophia	Star
+The Power of Azi Dahaka that Ends the World, Kyoya Gaen	Buddyfighter
 Armorknight Demon	Armorknight
 Armorknight Cerberus	Armorknight
 Self-proclaimed Healing Alchemist, Kabala	Disaster
-God of Sun and Death, Bloody King	Asgard/Star/Death
+Deity of Sun and Death, Bloody King	Asgard/Star/Death
 Ice Blade, Joker	Asgard
-Moon God, Selene	Olympia/Star
-Giant God of Phantom Stars, Astraeus	Olympia/Star
+Moon Celestial, Selene	Olympia/Star
+Colossal Deity of Phantom Star, Astraeus	Olympia/Star
 Gleipnir	Magic/Asgard
 Death Wizard Dragon	Black Dragon/Death
 Death Ruler, Mastermind	Death/Abyss
 Purgatory Knights, Gairahm Lance Dragon	Armed Dragon
-Purgatory Knights, Evil Grave Dragon	Armed Dragon
+Purgatory Knights, Eval Grebe Dragon	Armed Dragon
 Purgatory Knights, Crossbow Dragon	Armed Dragon
 Nightmare Revive	Magic/Death
-Evil Dragon King Sword, Aqulta Gwaneff	Item/Dragon/Weapon
-Fang of the Demon Lord, Rouga	Disaster
+Wicked Lord Dragon Sword, Aqulta Gwaneff	Item/Dragon/Weapon
+Demon Lord's Fangs, Rouga	Disaster
 Masked Swordsman, Kiri	Asgard
 Demon Lord's Puppet, Terumi	Olympia/Disaster
-Operation Restrain	Magic/War God Machine
+Operation Restraint	Magic/War God Machine
 Barbed Wire	Magic/War God Machine
 Armorknight Eagle "A"	Armorknight
 Armorknight Gargoyle "A"	Armorknight
 Drill Bunker!!	Special Move/Battle Aura
-Hraesvelgr, Devourer of the Dead	Asgard
-Star God, Astraeus	Olympia/Star
+Corpse Swallower, Hraesvelgr	Asgard
+Stellar Deity, Astraeus	Olympia/Star
 Loki the Ehrgeiz	Asgard
 Great Spell, Thunder of Zeus	Magic/Olympia
 Great Spell, Ragnarok	Magic/Asgard
@@ -148,7 +148,7 @@ Holy Grail	Magic
 Great Fate, Frozen Stars	Magic/Star
 Death Ruler, Curse	Death/Abyss
 Black Dragon, Maveltaker	Black Dragon
-Death Ruler, Vrykolakas	Death/Abyss
+Death Ruler, Vroukalakas	Death/Abyss
 Bloody Moon Dragon	Black Dragon/Abyss
 Purgatory Knights, Eraser Hand Dragon	Armed Dragon
 Death Grip	Magic/Death
@@ -158,57 +158,57 @@ Slow Pain Fall	Special Move/Black Dragon
 Distortion Punisher!!	Special Move/Dragon
 Nightmare Despair	Special Move/Death/Abyss
 Brutal Disaster!	Special Move/Abyss
-Armor of the Purgatory Demon Swordsman	Item/Weapon/Disaster
+Purgatory Demonic Swordsman's Armor	Item/Weapon/Disaster
 Armorknight Griffin "A"	Armorknight
-Top of Sengoku Academy, Rouga Aragami	Buddyfighter/Disaster
+The Top of Sengoku Academy, Rouga Aragami	Buddyfighter/Disaster
 Armorknight Ogre "A"	Armorknight
-Armorknight Kali	Armorknight
+Armorknight Kaari	Armorknight
 Criminal Fighter "Wolf", Rouga Aragami	Buddyfighter/Disaster
 Armorknight Cerberus "SD"	Armorknight
 Danger World	Flag
 Explosive Axe, Ricdeau Demon Slay	Item/Battle Aura/Weapon
-Thunderous Quake Strike	Magic/Battle Aura
-Fighting Spirit Infusion	Magic/Battle Aura
-Fanged Dragon Roar	Magic/Battle Aura
-Demon Slay Dimension Slash	Magic
-Blood Flow Breath	Magic/Battle Aura
+Thunder Devastation	Magic/Battle Aura
+Battle Spirit Infusion	Magic/Battle Aura
+Fanged Dragon Declaration	Magic/Battle Aura
+Dimensional Demon Slay Slash	Magic
+Invigorating Breath	Magic/Battle Aura
 Dungeon World	Flag
 Rolling Stone	Magic
 Quiescence of Cassiade	Magic
-Mysterious Vice-president, Sofia Sakharov	Buddyfighter/Disaster
-Aibo Academy, Sofia Sakharov	Buddyfighter/Disaster
+Enigmatic Vice President, Sophia Sakharov	Buddyfighter/Disaster
+Aibo Academy, Sophia Sakharov	Buddyfighter/Disaster
 Aibo Academy, Kiri Hyoryu	Buddyfighter
-Capella Auriga	Olympia/Star
-Sirius Laelaps	Olympia/Star
+Capella Origar	Olympia/Star
+Sirius Lailaps	Olympia/Star
 Legend World	Flag
 Great Spell, Fimbulwinter	Magic/Asgard
 Star Bow, Artemis Arrow	Item/Star/Weapon
 Rune Staff	Item/Asgard/Rune
 Berserk Gard	Magic/Asgard/Rune
-Algiz Gard	Magic/Asgard/Rune
-Thurisaz Gard	Magic/Rune
-Asclepius' Panacea	Magic/Olympia
-Cheating Tactics, Davide Yamazaki	Buddyfighter/Disaster
-The Student Council President's Other Face, Magoroku Shido	Buddyfighter/Disaster
-His Own Convictions, Gremlin	Buddyfighter/Disaster
-The Purgatory Knight's True Identity, Tasuku Ryuenji	Buddyfighter/Disaster
+Algis Gard	Magic/Asgard/Rune
+Sulizers Gard	Magic/Rune
+Elixir of Aesculapius	Magic/Olympia
+Cheating Strategies, Davide Yamazaki	Buddyfighter/Disaster
+Two-Faced Student Council President, Magoroku Shido	Buddyfighter/Disaster
+Conviction All His Own, Gremlin	Buddyfighter/Disaster
+Purgatory Knight True Identity, Tasuku Ryuenji	Buddyfighter/Disaster
 Aibo Academy, Magoroku Shido	Buddyfighter/Disaster
-Boy Full of Malice, Davide Yamazaki	Buddyfighter/Disaster
+Boy Consumed by Malice, Davide Yamazaki	Buddyfighter/Disaster
 Deathgaze Dragon "SD"	Black Dragon/Death/Abyss
 Death Ruler, Gallows "SD"	Death/Abyss
-Death Ruler, Baaliol	Death/Abyss
+Death Ruler, Burial	Death/Abyss
 Genius Deck Builder, Gremlin	Buddyfighter/Disaster
 Mysterious Fighter, Purgatory Knight	Buddyfighter/Disaster
 Black Dragon, Cold Blade	Black Dragon
 Purgatory Knights, Angry Hand Dragon	Armed Dragon
-Shatter Thy Body and Support Me	Magic/Dragon
+Crush that Body, and Sustain Mine	Magic/Dragon
 Purgatory Sword, Fatal	Item/Dragon/Weapon
 Dark Energy	Magic/Black Dragon
 Death Astray	Magic/Death/Abyss
 Devil Stigma	Magic/Abyss
-Dragon Shield, Black Dragon Shield	Magic/Black Dragon
-Chief Gatekeeper, Sido	Death/Abyss/Disaster
-Demon Lord's Right Hand, Sofia	Star/Disaster
+Black Dragon Shield	Magic/Black Dragon
+Security Chief, Shido	Death/Abyss/Disaster
+Demon Lord's Arm, Sophia	Star/Disaster
 Tiger Rookie, Toramaru Utsunomiya	Chronicle
 Chrono Striker, Fei Rune	Chronicle
 Swift-footed Dark Side, Hayato Matatagi	Earth Eleven/Chronicle

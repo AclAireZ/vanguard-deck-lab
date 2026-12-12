@@ -52,7 +52,7 @@ const cost = VG.cost = {
   EB: n => ({
     label: 'เอเนอร์จีบลาสต์ ' + n,
     can: (G, me) => G.players[me.owner].energy >= Math.max(0, n - lessFor(G, me, 'eb')) && (!G.tf['ebonly' + me.owner] || G.tf['ebonly' + me.owner].some(h => G.def(me).name.includes(h))),
-    *pay(G, me) { const P = G.players[me.owner]; const n1 = Math.max(0, n - lessFor(G, me, 'eb', true)); P.energy -= n1; G.ev('energy', { p: me.owner, n: -n, total: P.energy }); G.tlog({ k: 'cost', kind: 'eb', n, p: me.owner, by: me.iid, type: G.cur ? G.cur.type : null }); return n; },
+    *pay(G, me) { const P = G.players[me.owner]; const n1 = Math.max(0, n - lessFor(G, me, 'eb', true)); P.energy -= n1; G.ev('energy', { p: me.owner, n: -n, total: P.energy }); G.tlog({ k: 'cost', kind: 'eb', n, p: me.owner, by: me.iid, type: G.cur ? G.cur.type : null }); G.emit('ebPaid', { p: me.owner, n, by: me.iid, type: G.cur ? G.cur.type : null }); return n; },
   }),
   discard: (n, filter) => ({
     label: 'ทิ้งการ์ดจากมือ ' + n + ' ใบ',
@@ -132,6 +132,7 @@ class Game {
     if (def.absFrom && c.zone === 'VC' && VG.fx_absCopy) { const A = def.absFrom; const P = this.players[c.owner]; if (!A.my || this.active === c.owner) { const pool = []; for (const z of A.z) { if (z === 'RC') pool.push(...this.rcs(c.owner)); else pool.push(...P[z].map(i => this.cards[i])); } const src = pool.filter(x => x.iid !== c.iid && this.def(x).name === A.nm); if (A.one ? src.length === 1 : src.length > 0) { out = out.concat((this.def(src[0]).abilities || []).filter(ab => A.ty.includes(ab.type)).map((ab, j) => ({ ab: VG.fx_absCopy(ab, null), key: 'af' + j }))); if (A.alt) out = out.map(o => o.ab.type === 'act' && o.ab.src && o.ab.src.k ? { ab: VG.fx_absCopy(o.ab, A.alt), key: o.key } : o); } } }   // def.absFrom {nm, z, ty, my, one, alt}: gets those abilities of a card with that name there (and its [ACT] costs may be paid with alt)
     if (def.gzAbs && c.zone === 'RC') { const P = this.players[c.owner]; for (const gi of P.gauge) { const g = this.cards[gi]; if (g.gh !== c.iid || g.gk !== def.gzAbs.gk) continue; const gd = this.def(g); if (def.gzAbs.tag && !(gd.tags || []).some(t => t.toLowerCase() === def.gzAbs.tag)) continue; out = out.concat((gd.abilities || []).filter(ab => ab.zone === 'RC' || ab.zone === 'field' || (Array.isArray(ab.zone) && ab.zone.includes('RC'))).map((ab, j) => ({ ab, key: 'gz' + gi + '_' + j }))); } }   // def.gzAbs {gk, tag}: gets the abilities of its gauges of that kind (with that tag)
     if (def.dvFrom && c.zone === 'VC' && this.active === c.owner) { const P = this.players[c.owner]; const sc = P.soul.concat(P.drop).map(i => this.cards[i]).find(x => this.def(x).name === def.dvFrom); if (sc) out = out.concat((this.def(sc).abilities || []).filter(ab => ab.divine).map((ab, j) => ({ ab, key: 'dv' + j }))); }   // def.dvFrom: gets all the [Divine Skill] abilities of that card while it is in soul or drop
+    if (isField(c.zone) && this.players[c.owner].gauge.length) for (const gi of this.players[c.owner].gauge) { const g = this.cards[gi]; if (g.gh !== c.iid || g.gk !== 'per') continue; const gd = this.def(g); if (!gd.perGrant) continue; gd.perGrant.forEach((pg, j) => { if (pg.c && pg.c.length && !VG.fx.evAll(this, g, pg.c)) return; pg.abs.forEach((ab, k) => out.push({ ab, key: 'pg' + gi + '_' + j + '_' + k })); }); }   // abilities a Persona Gauge gives the unit
     if (c.dress && c.dress.length) for (const di of c.dress) { const dg = this.cards[di] && this.def(this.cards[di]).dressGrant; if (dg) out = out.concat(dg.map((ab, j) => ({ ab, key: 'gd' + di + '_' + j }))); }   // an originalDress card gives its outerDress abilities
     else if (c.grantedOut && c.grantedOut.t === this.turnNo && !isField(c.zone)) out = out.concat(c.grantedOut.list.map(g => ({ ab: g.ab, key: 'g' + g.id })));
     if (c.zone === 'RC' && this.markers.length && VG.fx_mkab) for (const m of this.markers) if (m.p === c.owner && m.k === c.pos) { const L = VG.fx_mkab(m.name); if (L) out = out.concat(L.map((ab, i) => ({ ab, key: 'm' + m.name + i }))); }
@@ -256,13 +257,15 @@ class Game {
     if ((this.statDepth || 0) >= 2 || (this.statOf && this.statOf.includes(c.iid))) return s;
     let dmin = 0, gmin = 0, late = null, dset = null, cset = 0;
 
+    const u1 = new Set();   // m.u1: "more of this ability cannot be gotten" — the same granted ability counts once
     const add = m => {
       if (!m) return;
+      if (m.u1) { if (u1.has(m.u1)) return; u1.add(m.u1); }
       for (const k in m) {
-        const v = m[k];
+        const v = m[k]; if (k === 'u1') continue;
         if (k === 'driveSet') { dset = v; continue; }
         if (k === 'critSet') { cset = v; continue; }
-        if (k === 'basePw') s.power += v - (d.power || 0); else if (k === 'baseCr') s.crit += v - (d.crit == null ? 1 : d.crit); else if (k === 'baseSh') s.shield += v - (d.shield || 0); else if (NUMERIC.has(k)) s[k] += v; else if (k === 'driveMin') dmin = Math.max(dmin, v); else if (k === 'guardMin') gmin = Math.max(gmin, v); else if (v && !META.has(k)) s[k] = true;
+        if (k === 'arc') { (s.arcs = s.arcs || []).push(v); continue; } if (k === 'basePw') s.power += v - (d.power || 0); else if (k === 'baseCr') s.crit += v - (d.crit == null ? 1 : d.crit); else if (k === 'baseSh') s.shield += v - (d.shield || 0); else if (NUMERIC.has(k)) s[k] += v; else if (k === 'driveMin') dmin = Math.max(dmin, v); else if (k === 'guardMin') gmin = Math.max(gmin, v); else if (v && !META.has(k)) s[k] = true;
       }
     };
     for (const m of c.mods) add(m);
@@ -408,6 +411,8 @@ class Game {
     // gauges belong to their card: they go to drop when it leaves the field / the order zone (they stay, without a host, when the host itself becomes a gauge)
     if (c.asU && from === 'RC' && dest !== 'RC') delete c.asU;
     if (c.asG && from === 'GC' && dest !== 'GC') delete c.asG;
+    if (P.gauge.length && from === 'VC' && dest !== 'VC' && o.reason === 'ride') for (const g of P.gauge) { const gc = this.cards[g]; if (gc.gh === iid && gc.gk === 'per') { gc.gh = null; gc.perVC = 1; } }   // Persona Gauge of the vanguard waits for the new vanguard
+    if (to === 'VC' && P.gauge.length) for (const g of P.gauge) { const gc = this.cards[g]; if (gc.perVC) { gc.gh = iid; delete gc.perVC; } }
     if (P.gauge.length && from !== dest && (isField(from) || from === 'order') && !(isField(from) && isField(dest)) && dest !== 'dress') { for (const g of P.gauge.filter(x => this.cards[x].gh === iid)) { if (dest === 'gauge') this.cards[g].gh = null; else if (from === 'order' && dest === 'drop' && this.def(c).gleip) { this.cards[g].gh = null; this.cards[g].pendG = iid; } else if (this.def(c).bsToDeck && from === 'RC' && fromPos === 'BC' && dest !== 'RC' && this.cards[g].gk === 'bs') { this.move(g, 'deck', { bottom: true, reason: 'effect', silent: o.silent }); this.shuffle(c.owner); } else this.move(g, 'drop', { reason: 'gauge', silent: o.silent }); } }
     return evt;
   }
@@ -564,6 +569,14 @@ class Game {
     const evt = this.move(iid, 'gauge', Object.assign({ reason: 'effect' }, o || {}, { gk: kind, gh: host == null ? null : host, fd: !!fd }));
     return c.zone === 'gauge' ? evt : false;
   }
+  /* PERSONA (rules 17.19): Arcana of a card (printed + granted), Arcana markers in the order zone (a name may be there up to 3 times with a token order that allows it, else once) */
+  arcOf(c) { if (!c) return []; const out = (this.def(c).arc || []).slice(); if (isField(c.zone)) { const st = this.stat(c); if (st.arcs) out.push(...st.arcs); } return [...new Set(out)]; }
+  arcCap(p) { return this.players[p].order.some(i => this.def(this.cards[i]).arc3) ? 3 : 1; }
+  arcName(n) { return String(n || '').toLowerCase().replace(/^arcana ?: ?/, '').trim().replace(/^(?:0|[ivxlc]+)\.? +/, '').trim(); }
+  arcCount(p, n) { const A = this.players[p].arc || {}; return n ? (A[this.arcName(n)] || 0) : Object.values(A).reduce((a, b) => a + b, 0); }
+  *addArc(p, names) { const P = this.players[p]; P.arc = P.arc || {}; const cap = this.arcCap(p); const ok = names.map(x => this.arcName(x)).filter(n => (P.arc[n] || 0) < cap); if (!ok.length) return false;
+    let n = ok[0]; if (ok.length > 1) { const id = yield* this.chooseOption(p, 'เลือก Arcana marker ที่จะวางในออเดอร์โซน', ok.map(x => ({ id: x, label: x.replace(/\b\w/g, y => y.toUpperCase()) + ' (มี ' + (P.arc[x] || 0) + ')' }))); if (ok.includes(id)) n = id; }
+    P.arc[n] = (P.arc[n] || 0) + 1; this.log('วาง Arcana marker "' + n.replace(/\b\w/g, y => y.toUpperCase()) + '" ในออเดอร์โซน (มี ' + P.arc[n] + ' อัน)', p); this.ev('arc', { p, name: n, n: P.arc[n] }); this.tlog({ k: 'arc', p, name: n }); this.emit('arcPut', { p, name: n }); return true; }
   gaugeOf(iid, kind) { const c = this.cards[iid]; return c ? this.players[c.owner].gauge.filter(g => this.cards[g].gh === iid && (!kind || this.cards[g].gk === kind)) : []; }
   shuffle(p) {
     const d = this.players[p].deck;
@@ -576,7 +589,7 @@ class Game {
     for (let i = 0; i < m; i++) { if (!P.deck.length) break; this.move(P.deck[0], 'hand', { reason: 'draw' }); k++; }
     return k;
   }
-  soulCharge(p, n) { const P = this.players[p]; if (n > 0 && this.cur) n += P.effects.reduce((t, e) => t + (e.scPlus || 0), 0); if (n > 0 && P.deck.length && this.tl) this.tl.push({ k: 'sc', p }); for (let i = 0; i < n && P.deck.length; i++) this.move(P.deck[0], 'soul', { reason: 'sc' }); if (n > 0 && this.cur) this.emit('soulCharged', { p, n, by: this.cur.iid, byP: this.cur.p }); }
+  soulCharge(p, n) { const P = this.players[p]; if (n > 0 && this.cur) n += P.effects.reduce((t, e) => t + (e.scPlus || 0), 0); if (n > 0 && P.deck.length && this.tl) this.tl.push({ k: 'sc', p }); for (let i = 0; i < n && P.deck.length; i++) this.move(P.deck[0], 'soul', { reason: 'sc' }); if (n > 0 && this.cur) this.emit('soulCharged', { p, n, by: this.cur.iid, byP: this.cur.p, type: this.cur.type }); }
   counterBlast(p, n) {
     const P = this.players[p]; let k = 0;
     for (const i of P.damage) { if (k >= n) break; const c = this.cards[i]; if (c.faceup) { c.faceup = false; k++; } }
@@ -703,6 +716,7 @@ class Game {
   }
   limitOk(c, idx, ab) {
     if (ab.divine && this.players[c.owner].divine) return false;   // a fighter may use only one Divine Skill in a fight
+    if (ab.unique && this.players[c.owner].fight.uq) return false;   // Unique Skill: once per fight among all your cards
     if (!ab.limit) return true;
     const u = c.used[idx];
     if (ab.limit === 'turn') return u !== this.turnNo;
@@ -711,11 +725,11 @@ class Game {
   /* a unit may hold one "next counter-blast of this ability costs 1 less" (c.cbLess = { key, t }) */
   discFor(c, idx) { const own = c.cbLess && c.cbLess.t === this.turnNo && (c.cbLess.key == null || c.cbLess.key === idx) ? (c.cbLess.n || 1) : 0; return own || (isField(c.zone) && typeof idx === 'number' && this.stat(c).cbLess1 ? 1 : 0); }   // cbLess1: a continuous ability lowers the cost of this unit's printed abilities
 
-  canPay(ab, c, evt, idx) { { const no = this.players[c.owner].fight.nooc; if (no && no.includes(this.def(c).name) && (this.def(c).tags || []).includes('overcharge') && ab.type !== 'cont') return false; } if (!ab.cost) return true; { const na = this.tf['noautok' + c.owner]; if (na && ab.type === 'auto' && na.includes(this.def(c).name)) return false; } { const nf = this.players[c.owner].fight.nofs; if (nf && nf.includes(this.def(c).name) && (this.def(c).tags || []).some(t => /fant[oô]me ?skill/.test(t)) && ab.type !== 'cont') return false; } this.cbDisc = idx === undefined ? 0 : this.discFor(c, idx); try { return ab.cost.every(k => k.can(this, c, evt)); } finally { this.cbDisc = 0; } }
+  canPay(ab, c, evt, idx) { { const no = this.players[c.owner].fight.nooc; if (no && no.includes(this.def(c).name) && (this.def(c).tags || []).includes('overcharge') && ab.type !== 'cont') return false; } if (!ab.cost || (ab.type === 'auto' && isField(c.zone) && this.stat(c).autoFree)) return true; { const na = this.tf['noautok' + c.owner]; if (na && ab.type === 'auto' && na.includes(this.def(c).name)) return false; } { const nf = this.players[c.owner].fight.nofs; if (nf && nf.includes(this.def(c).name) && (this.def(c).tags || []).some(t => /fant[oô]me ?skill/.test(t)) && ab.type !== 'cont') return false; } this.cbDisc = idx === undefined ? 0 : this.discFor(c, idx); try { return ab.cost.every(k => k.can(this, c, evt)); } finally { this.cbDisc = 0; } }
   abilityLabel(c, idx) { const d = this.def(c); const ab = this.getAb(c, idx); return d.name + (ab && ab.label ? ' — ' + ab.label : ''); }
   *useAbility(c, idx, evt) {
     const ab = this.getAb(c, idx); const ctx = { paid: [] };
-    c.used[idx] = ab.limit === 'turn' ? this.turnNo : true; if (ab.divine) this.players[c.owner].divine = true;
+    c.used[idx] = ab.limit === 'turn' ? this.turnNo : true; if (ab.divine) this.players[c.owner].divine = true; if (ab.unique) this.players[c.owner].fight.uq = 1;
     this.ev('ability', { iid: c.iid, idx, p: c.owner, no: c.no });
     this.tlog({ k: 'ab', iid: c.iid, no: c.no, p: c.owner, idx, zone: c.zone, type: ab.type, divine: !!ab.divine, fight: 1 });
     this.log('ใช้สกิล: ' + this.abilityLabel(c, idx), c.owner);
@@ -723,7 +737,7 @@ class Game {
     try {
       this.cur = { iid: c.iid, p: c.owner, cost: true, type: ab.type };
       this.cbDisc = this.discFor(c, idx); this.cbDiscCard = c;
-      try { if (ab.cost) for (const k of ab.cost) ctx.paid.push(yield* k.pay(this, c, evt)); } finally { this.cbDisc = 0; this.cbDiscCard = null; }
+      try { if (ab.cost && !(ab.type === 'auto' && isField(c.zone) && this.stat(c).autoFree)) for (const k of ab.cost) ctx.paid.push(yield* k.pay(this, c, evt)); } finally { this.cbDisc = 0; this.cbDiscCard = null; }
       this.cur = { iid: c.iid, p: c.owner, cost: false, type: ab.type, divine: !!ab.divine };
       if (ab.type === 'act') this.emit('actUsed', { iid: c.iid, p: c.owner, zone: c.zone });
       yield* ab.run(this, c, evt || {}, ctx);
@@ -1146,7 +1160,7 @@ class Game {
   }
   /* the effect of a persona ride: draw a card, front row +10000 for this turn */
   activatePersona(p) {
-    const P = this.players[p]; this.tf['persona' + p] = 1;
+    const P = this.players[p]; this.tf['persona' + p] = 1; P.fight.prf = 1;
     this.ev('persona', { p });
     this.emit('personaRide', { p });
     const plus = this.hasFlag(p, 'personaPlus'); const pw15 = plus || this.hasFlag(p, 'personaPw');   // personaPw: only the +15000   // "when you persona ride, draw two cards instead of one, +15000 instead of +10000"
@@ -1174,7 +1188,7 @@ class Game {
       const c = this.cards[i], d = this.def(c);
       { const vd = this.def(this.vg(p)); if (vd.callFilter && d.type === 'unit' && !VG.fx.mf(this, c, c, vd.callFilter)) continue; }
       { const of = this.players[p].order.map(i => this.def(this.cards[i]).ozCallF).find(Boolean); if (of && d.type === 'unit' && !VG.fx.mf(this, c, c, of)) continue; }   // an order-zone card bars calling some cards   // the vanguard bars calling some cards
-      if (d.type === 'unit' && (this.grade(c) <= g || (this.def(this.vg(p)).callAnyF && VG.fx.mf(this, c, c, this.def(this.vg(p)).callAnyF))) && !d.noNormalCall && !(this.tf['nocall' + p] && this.tf['nocall' + p].includes(d.name)) && !(d.callBar && d.callBar(this, c)) && !(d.normOnly && !d.normOnly(this, c)) && !(d.callCost && !d.callCost.every(k => k.can(this, c)))) {
+      if (d.type === 'unit' && (this.grade(c) <= g || (this.def(this.vg(p)).callAnyF && VG.fx.mf(this, c, c, this.def(this.vg(p)).callAnyF))) && !d.noNormalCall && !(this.tf['nocall' + p] && this.tf['nocall' + p].includes(d.name)) && !((P.fight.nocallNh || []).some(n => d.name.includes(n))) && !(d.callBar && d.callBar(this, c)) && !(d.normOnly && !d.normOnly(this, c)) && !(d.callCost && !d.callCost.every(k => k.can(this, c)))) {
  for (const k of RCS) { if (d.onlyBC && k !== 'BC') continue; if (k === 'BC' && this.bcBlocked(p)) continue; if (d.callOnMarker && !this.markerCount(p, k, d.callOnMarker)) continue; const ex = this.at(p, k); if (d.callOnTok && !(ex && (ex.token || this.def(ex).tokenAs))) continue; if (d.callOnTop && !(ex && VG.fx.mf(this, c, ex, d.callOnTop))) continue; if (d.egF && ex && !ex.locked && VG.fx.mf(this, c, ex, d.egF)) opts.push({ a: 'call', iid: i, circle: k, eg: true }); if (!ex || !ex.locked) opts.push({ a: 'call', iid: i, circle: k }); } }
       if (d.type === 'order' && d.orderKind !== 'blitz' && this.canPlayOrder(p, c)) opts.push({ a: 'order', iid: i });
       if (d.volundr && this.canVolundr(p, c)) opts.push({ a: 'varm', iid: i });   // Völundr: play this unit card as an equip order onto the named vanguard

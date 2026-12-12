@@ -231,6 +231,8 @@ class P {
     if ((m = new RegExp('^for every ' + N + ' of (your opponent\'s|your) ').exec(s))) { const d = this.ud(s.slice(m[0].length)); if (d) return [['div', ['u', m[2].includes('opponent') ? 'o' : 'm', d[0].k, d[0].f], num(m[1])], m[0].length + d[1]]; }
     if ((m = /^for each of your opponent's open \(rc\)/.exec(s))) return [['oopen'], m[0].length];
     if ((m = /^for each of this unit's originaldress/.exec(s))) return [['odc'], m[0].length];
+    if ((m = /^for each arcana marker in order zone/.exec(s))) return [['arcn'], m[0].length];
+    if ((m = /^for each («\d+») arcana marker in order zone/.exec(s))) return [['arcn', this.name(m[1]).replace(/^(?:0|[ivxlc]+)\.? +/i, '').toLowerCase()], m[0].length];
     if ((m = /^for each (?:of your )?([a-z][a-z' -]*?) markers? on \(rc\)/.exec(s))) return [['mkn', m[1]], m[0].length];
     if ((m = /^for each \(rc\) with (?:your |an? )?([a-z][a-z' -]*?) markers?/.exec(s))) return [['mkn', m[1], 'rc'], m[0].length];
     if ((m = /^for each (face up )?card in damage zone/.exec(s))) return [[m[1] ? 'dmgUp' : 'z', 'damage'], m[0].length];
@@ -282,10 +284,16 @@ class P {
       [/^your world is (not )?(dark night or abyssal dark night|abyssal dark night|dark night)/, m => { const n = ['world', m[2] === 'dark night' ? 'd' : m[2] === 'abyssal dark night' ? 'a' : 'da']; return m[1] ? ['not', n] : n; }],
       [/^you went second/, () => ['second']],
       [/^you persona rode this turn/, () => ['persona']],
+      [/^you persona rode this fight/, () => ['prf']],
+      [/^you did not resolve the \[auto\] ability of a card with the same card name as this (?:unit|card) this turn/, () => ['snab']],
+      [new RegExp('^this unit has ' + N + ' (?:or more )?persona gauges?'), m => ['cmp', ['gzme', 'per'], '>=', num(m[1])]],
+      [new RegExp('^(?:order zone has|you have) ' + N + ' (?:or more )?(«\\d+») arcana markers?(?: in order zone)?'), m => ['arcc', nm(m[2]).replace(/^(?:0|[ivxlc]+)\.? +/i, '').toLowerCase(), '>=', num(m[1])]],
+      [new RegExp('^(?:order zone has|you have) ' + N + ' (?:or more )?arcana markers?(?: in order zone)?'), m => ['arcc', null, '>=', num(m[1])]],
+      [/^this unit is in the persona state|^you have a persona gauge/, () => ['cmp', ['gz', 'per'], '>=', 1]],
       [/^you did not ride this turn/, () => ['noRide']],
       [/^you did not \[(counter-charge|soul-charge)\] this turn/, m => ['not', ['tl', m[1][0] === 'c' ? 'cc' : 'sc']]],
       [/^you \[(counter-charge|soul-charge)\](?:ed)? this turn/, m => ['tl', m[1][0] === 'c' ? 'cc' : 'sc']],
-      [/^the attacking unit's \[critical\] is (\d+) or greater, and its \[critical\] is increased by a non-trigger effect ability or its original \[critical\] is \d+ or greater/, m => ['atkCritFx', +m[1]]],
+      [/^the attacking unit's \[critical\] is (\d+) or greater, and its \[critical\] (?:is|was) increased by (?:a non-trigger effect ability|abilities other than trigger effects) or its original \[critical\] is \d+ or greater/, m => ['atkCritFx', +m[1]]],
       [new RegExp('^(soul|drop|bind zone|order zone|hand) has ' + N + ' or more cards with different (grades|card name)'), m => ['cntD', ZWORD[m[1]], m[3][0] === 'g' ? 'g' : 'n', num(m[2])]],
       [/^you do not have a rear-guard with the same card name as (?:that|the revealed|the chosen) card/, () => ['noSameIt']],
       [/^you put (?:it |a card )?from (hand|drop|soul|deck)/, m => ['whereIs', ZWORD[m[1]]]],
@@ -401,6 +409,7 @@ class P {
     if (/^\[.*\]$/.test(t) && bracketEnd(t, 0) === t.length - 1 && !/^\[(rest|stand)\]/.test(t)) t = t.slice(1, -1).trim();
     if ((m = /^counter-blast (\d+)$/.exec(t))) return ['cb', +m[1]];
     if (t === 'counter-blast') return ['cb', 1];
+    if (t === 'say persona') return ['sayp'];
     if ((m = /^soul-blast (\d+)$/.exec(t))) return ['sb', +m[1]];
     if (t === 'soul-blast') return ['sb', 1];
     if ((m = /^energy-blast (\d+)$/.exec(t))) return ['eb', +m[1]];
@@ -519,6 +528,17 @@ class P {
     let m;
     if ((m = /^you get («\d+»)(?: until end of (turn|that turn|this turn|this fight))?(?=,|$| and )/.exec(s))) { const g = this.nestedCont(this.name(m[1])); const d = m[2] ? (m[2] === 'this fight' ? 'f' : 't') : this.dur; if (g && (d === 't' || d === 'f')) return [['pget', g, d], m[0].length]; }
     if ((m = new RegExp('^draw ' + N + ' cards?').exec(s))) return [['draw', num(m[1])], m[0].length];
+    if ((m = /^put an? (?:«(\d+)»|([^,«»]+?)) token as (this unit's|your vanguard's|that unit's|its) persona gauge/.exec(s))) return [['gztk', m[1] != null ? this.names[+m[1]] : m[2].trim(), 1, m[3] === "this unit's" ? 'me' : m[3] === "your vanguard's" ? 'vg' : 'it', 'per'], m[0].length];
+    if ((m = /^choose an? \[skill\] from this unit's persona gauge,? and use it/.exec(s))) return [['useSk'], m[0].length];
+    if ((m = /^until end of this fight, you become («\d+»)(?:, and cannot call unit cards with («\d+») in its card name)?/.exec(s))) return [['become', this.name(m[1]), m[2] ? this.name(m[2]) : null], m[0].length];
+    if ((m = /^(its|this unit's|that unit's) original \[power\] becomes (\d+)(?: until end of (turn|that battle))?/.exec(s))) return [['bf', m[1] === "this unit's" ? 'me' : 'it', { basePw: +m[2] }, m[3] === 'that battle' ? 'b' : 't'], m[0].length];
+    if ((m = /^this unit battles all of your opponent's front row units for that battle/.exec(s))) return [['bf', 'me', { atkAllFront: 1 }, 'b'], m[0].length];
+    if ((m = /^(this unit|it) also gets /.exec(s))) { const r = this.step(m[1] + ' gets ' + s.slice(m[0].length)); if (r) { let st = r[0]; while (Array.isArray(st) && st.length === 1 && Array.isArray(st[0])) st = st[0]; if (Array.isArray(st) && Array.isArray(st[0])) st = ['seq', st]; return [st, r[1] + 5]; } }
+    if ((m = /^put an? (?:«(\d+)»|([^,«»]+?)) token in order zone/.exec(s))) return [['otk', m[1] != null ? this.names[+m[1]] : m[2].trim()], m[0].length];
+    if ((m = /^awaken (that unit's|this unit's|that) persona gauge/.exec(s))) return [['rein', 'a', m[1] === "this unit's" ? 'me' : m[1] === 'that' ? 'evt' : 'it'], m[0].length];
+    if ((m = /^(transfigure|transform|awaken) all of your <([a-z0-9]+)> units' persona gauges that can (?:transfigure|transform|awaken)/.exec(s))) return [['rein', m[1] === 'awaken' ? 'a' : m[1] === 'transfigure' ? 'f' : 'm', 'all', { rc: m[2] }], m[0].length];
+    if ((m = /^put an arcana marker (?:that corresponds|corresponding) to (that unit's|this unit's|its) arcana in order zone/.exec(s))) return [['arcm', m[1] === "this unit's" ? 'me' : 'evt'], m[0].length];
+    if ((m = /^put an? («\d+») arcana marker in order zone/.exec(s))) return [['arcm', 'nm', this.names[+m[1].slice(1, -1)].replace(/^(?:0|[ivxlc]+)\.? +/i, '').toLowerCase()], m[0].length];
     if ((m = /^\[soul-charge (\d+)\]/.exec(s))) return [['sc', +m[1]], m[0].length];
     if ((m = /^\[counter-charge (\d+)\]/.exec(s))) return [['cc', +m[1]], m[0].length];
     if ((m = /^\[energy-charge (\d+)\]/.exec(s))) return [['ec', +m[1]], m[0].length];
@@ -714,7 +734,8 @@ class P {
     if (T(/^when this unit is placed (?:on \(vc\) )?by riding (?:from|on) a grade (\d+)( or greater| or less)?(?: card| unit)?/)) return tail({ e: 'rideFrom', f: { g: gspec(+m[1], m[2]) } }, m[0].length, []);
     if (T(/^when this unit is placed by riding/)) return tail({ e: 'placeVC', ride: 1 }, m[0].length, []);
     if (T(/^when this unit is placed on \(vc\)/)) return tail({ e: 'placeVC' }, m[0].length, []);
-    if (T(/^when this (?:unit|card) is put on \(gc\)/)) return tail({ e: 'placeGC' }, m[0].length, ['from']);
+    if (T(/^when this (?:unit|card) is (?:put|placed) on \(gc\)/)) return tail({ e: 'placeGC' }, m[0].length, ['from']);
+    if (T(/^when your g unit strides/)) return tail({ e: 'strd' }, m[0].length, []);   // stride bonus
     if (T(/^when this unit intercepts/)) return tail({ e: 'placeGC', ic: 1 }, m[0].length, []);
     if (T(/^when this unit attacks or boosts/)) return tail({ e: 'atk', ob: 1 }, m[0].length, []);
     if (T(/^when this unit attacks while boosted by/)) { const [f, l] = tgt(s.slice(m[0].length)); if (!f) return null; return tail({ e: 'atk', bo: 1, bof: f }, m[0].length + l, []); }
@@ -807,7 +828,7 @@ class P {
     if (type === 'auto') { const t = this.trigger(s); if (!t) throw new Fail(s.split(',')[0], 'trigger'); ab.on = t[0]; s = t[1]; }
     for (;;) { const ic = this.ifc(s); if (!ic) break; conds.push(ic[0]); s = ic[1]; }
     if (conds.length) ab.c = conds;
-    if (/^\[cost\]\[/.test(s)) { const [k, rest] = this.eatCost(s); ab.k = k; s = rest.replace(/^(?:, and |, | and )/, ''); }
+    if (/^\[cost\]\[/.test(s)) { const [k, rest] = this.eatCost(s); ab.k = k; s = rest.replace(/^(?:, and |, | and | (?=[a-z]))/, ''); }
     ab.d = this.text(s);
     this.modal(ab.d, bullets, s);
     if (!ab.d.length) throw new Fail(body, 'empty');
@@ -848,7 +869,7 @@ class P {
   /* "<subject> gets A, can B and cannot C (for each …)" → { s: target, m: mod, per, subText } */
   contBody(s) {
     const FLAGS = [[/^cannot be chosen by your opponent's card's ability/, { resist: 1 }], [/^cannot be retired by your opponent's card's ability/, { noRetOpp: 1 }], [/^cannot be chosen or retired by your opponent's card's ability/, { resist: 1, noRetOpp: 1 }],
-      [/^can attack from the back row/, { backAtk: 1 }], [/^can intercept from the back row/, { backInt: 1, intercept: 1 }], [/^cannot be hit/, { cantBeHit: 1 }], [/^cannot attack/, { cantAttack: 1 }], [/^cannot intercept/, { cantIntercept: 1 }], [/^cannot boost/, { cantBoost: 1 }]];
+      [/^can attack from the back row/, { backAtk: 1 }], [/^can intercept from the back row/, { backInt: 1, intercept: 1 }], [/^cannot be hit/, { cantBeHit: 1 }], [/^cannot attack/, { cantAttack: 1 }], [/^cannot intercept/, { cantIntercept: 1 }], [/^cannot boost/, { cantBoost: 1 }], [/^cannot \[stand\] during (?:the|your|its|their) (?:next )?stand phase/, { noStand: 1 }]];
     let m = new RegExp('^when your opponent would call cards (?:from (?:their )?hand )?to \\(gc\\)(?: from (?:their )?hand)?, they must call ' + N + ' or more at the same time$').exec(s);
     if (m) return { s: this.condsAttack ? 'me' : 'all', m: { guardMin: num(m[1]) }, subText: 'this unit' };
     const sub = this.subject(s); if (!sub) return null; let i = sub[1]; const mod = {}; let per = null; let any = false;
@@ -950,6 +971,7 @@ export function compileCard(rec, races) {
     const hkey = lineKey(l, bullets);
     try {
       let m;
+      if (HANDAST.has(hkey) && /^\[skill\]/.test(l)) { HANDUSED.add(hkey); const sm = /^\[skill\] ?(.+?) ?- ?/.exec(l); (out.sk = out.sk || []).push(Object.assign({ n: sm[1].trim() }, JSON.parse(JSON.stringify(HANDAST.get(hkey))))); continue; }   // a persona [Skill] written by hand: {c, k, d}
       if (HANDAST.has(hkey)) {
         HANDUSED.add(hkey); const hm = HDR.exec(l); let head = null;
         if (hm) { head = { t: hm[1] === 'auto' ? 'a' : hm[1] === 'act' ? 'k' : 'c', l: !!hm[4] }; try { const z = p.zone((hm[3] || '').replace(/\/$/, ''), hm[2]); if (z && z.length) head.z = z; } catch (e) { if (!(e instanceof Fail)) throw e; } }
@@ -963,7 +985,7 @@ export function compileCard(rec, races) {
       if (/^regalis piece$/.test(l)) { out.rp = 1; continue; }
       if (/^updated: ?text$/.test(l)) continue;                                           // a note of the card list, not card wording
       // name plates that carry no ability of their own (other cards may look for them): kept as tags
-      if (/^(?:\[(?:prisoner|happy toys|ace unit)\]|power ?\d+|skill ?\d+|⟦position\|[a-z ]+⟧|super finishing attack ?: ?«\d+»|finishing attack ?: ?[a-z]+|<[a-z0-9' !:@.&-]+>)$/.test(l) && !/ world>$/.test(l)) { (out.tg = out.tg || []).push(l.replace(/[\[\]<>⟦⟧]/g, '').replace(/«(\d+)»/g, (x, k) => names[+k]).replace(/^position\|/, '')); continue; }
+      if (/^(?:\[(?:prisoner|happy toys|ace unit|colorful melody)\]|power ?\d+|skill ?\d+|⟦position\|[a-z ]+⟧|super finishing attack ?: ?«\d+»|finishing attack ?: ?[a-z]+|<[a-z0-9' !:@.&-]+>)$/.test(l) && !/ world>$/.test(l)) { (out.tg = out.tg || []).push(l.replace(/[\[\]<>⟦⟧]/g, '').replace(/«(\d+)»/g, (x, k) => names[+k]).replace(/^position\|/, '')); continue; }
       if ((m = /^dressup ?- ?(«\d+»)$/.exec(l))) { out.as = p.name(m[1]); continue; }      // during the fight also regarded as the named card
       if ((m = /^\[cont\]\s*:\s*during your opponent's turn's guard step, this card can be called to \(gc\) as a trigger unit, and it becomes a grade 0\/\[shield\] ?(\d+) guardian\.?$/.exec(l))) { out.og = +m[1]; continue; }
       if (/^\[cont\]\s*:\s*this card cannot be played\.?$/.test(l)) { out.np = 1; continue; }
@@ -989,6 +1011,65 @@ export function compileCard(rec, races) {
         out.od = Object.assign({ p: parts }, x ? { x: 1 } : {}); continue;
       }
       if (/^\[cont\]order zone:if order zone only has world cards, the following effects are active according to the number of cards in order zone\.?$/.test(l) && bullets.length === 2 && /1 card ?- ?your world becomes dark night/.test(bullets[0]) && /2 or more cards ?- ?your world becomes abyssal dark night/.test(bullets[1])) { out.world = 1; continue; }
+      // ---- PERSONA (DZ-TBP02, comprehensive rules 17.19) ----
+      // "Arcana: XX Judgement" (several with "/"): the card's Arcana names (the number means nothing in the game)
+      if ((m = /^arcana ?: ?(.+)$/.exec(l))) { out.arc = m[1].split('/').map(x => x.trim().replace(/^(?:0|[ivxlc]+)\.? +/, '').trim()).filter(Boolean); continue; }
+      // persona tokens: "Awaken: Isis" / "Transfigure: X" / "Transform: X" (the persona it may change into)
+      if ((m = /^(awaken|transfigure|transform) ?: ?([^.]+?)\.?$/.exec(l))) { out.rein = { k: m[1] === 'awaken' ? 'a' : m[1] === 'transfigure' ? 'f' : 'm', to: m[2].trim() }; continue; }
+      // "[Skill] Agi - [COST][Energy-Blast 1], and this unit gets …": used by "choose a [Skill] from this unit's Persona Gauge, and use it" (this unit = the unit with the gauge)
+      if ((m = /^\[skill\] ?(.+?) ?- ?(.+)$/.exec(l))) {
+        const ab = p.ability('act', undefined, '', false, m[2], []); const one = Array.isArray(ab) ? ab[0] : ab;
+        (out.sk = out.sk || []).push({ n: m[1].trim(), c: one.c, k: one.k, d: one.d }); continue;
+      }
+      // a persona token's own ability: "During your turn, the unit with this card as its Persona Gauge gets …" → works from the gauge zone on its host unit
+      if ((m = /^\[cont\]\s*:\s*(during your turn, )?the unit with this card as its persona gauge gets (.+?)\.?$/.exec(l))) {
+        const pre = m[1] || ''; const mm = /^(.+?)(?:,? and if (.+?), it also gets (.+))?$/.exec(m[2]);
+        const toHost = txt => { const ab = p.ability('cont', undefined, 'rc', false, txt, []); for (const a of (Array.isArray(ab) ? ab : [ab])) { a.z = 'Z'; a.s = { s: 'm', k: 'u', f: { hostme: 1 } }; out.a.push(a); } };
+        const stats = [];
+        for (const it of mm[1].split(/,? and /)) {
+          const q = /^«(\d+)»$/.exec(it.trim());
+          if (q && /^\[(auto|act|cont)\]/i.test(names[+q[1]])) { const ab = p.nested(names[+q[1]]); if (!ab) throw new Fail(it, 'persona grant'); (out.pga = out.pga || []).push({ c: pre ? [['my']] : [], a: Array.isArray(ab) ? ab : [ab] }); }
+          else stats.push(it.trim());
+        }
+        if (stats.length) toHost(pre + 'this unit gets ' + stats.join(' and '));
+        if (mm[2]) toHost(pre + 'if ' + mm[2] + ', this unit gets ' + mm[3]);
+        continue;
+      }
+      // token set orders SEES / Investigation Team / The Phantom Thieves of Hearts: up to three Arcana markers of a name
+      if (/^\[cont\]\s*order zone\s*:\s*you can put up to three arcana markers with the same card name in order zone\.?$/.test(l)) { out.arc3 = 1; continue; }
+      // "[CONT](RC): If you have a vanguard with "P3P Protagonist" in its card name, this unit gets "Arcana: I The Magician"."
+      if ((m = /^\[cont\]\s*\(rc\)\s*:\s*if you have a vanguard with («\d+») in its card name, this unit gets («\d+»)\.?$/.exec(l)) && /^arcana ?:/i.test(p.name(m[2]))) {
+        const an = p.name(m[2]).replace(/^arcana ?: ?/i, '').trim().replace(/^(?:0|[ivxlc]+)\.? +/i, '').toLowerCase();
+        out.a.push({ t: 'c', z: 'R', c: [['vg', { nh: p.name(m[1]) }]], m: { arc: an } }); continue;
+      }
+      // "… this card gets all of the following according to the number of "XIX The Sun" Arcana markers in your order zone." + "・One or more - [CONT](RC):…" bullets
+      if ((m = /^\[cont\]\s*:\s*(.*)this card gets all of the following according to the number of («\d+») arcana markers in order zone\.?$/.exec(l)) && bullets.length) {
+        let pre = m[1].trim(); const conds = []; const an = p.name(m[2]).trim().replace(/^(?:0|[ivxlc]+)\.? +/i, '').toLowerCase();
+        while (pre) { const ic = p.ifc(pre.endsWith(', ') || pre.endsWith(',') ? pre + ' x' : pre + ', x'); if (!ic) throw new Fail(pre, 'group cond'); conds.push(ic[0]); pre = ic[1] === 'x' ? '' : ic[1].replace(/,? ?x$/, ''); }
+        for (const b of bullets) {
+          const bm = /^・?(one|two|three|four|five) or more ?- ?(.*)$/.exec(b); const n = bm ? { one: 1, two: 2, three: 3, four: 4, five: 5 }[bm[1]] : 0;
+          const bk = lineKey(b, []);
+          try {
+            if (HANDAST.has(bk)) { HANDUSED.add(bk); const tmp = { a: [] }; applyHand(tmp, HANDAST.get(bk), names, isOrder, null); for (const a of tmp.a) { a.c = conds.concat([['arcc', an, '>=', n]], a.c || []); out.a.push(a); } continue; }
+            const hm = bm && HDR.exec(bm[2]); if (!hm) throw new Fail(b.slice(0, 60), 'arcana tier');
+            { const body = hm[5].trim().replace(/\.$/, ''); let mod = null;
+              if (/^th(?:e|is) costs of this unit's \[auto\] abilit(?:y|ies) (?:are|is) lost$/.test(body)) mod = { autoFree: 1 };
+              else if (/^when you would \[energy-charge (\d)\] by this unit's \[auto\] ability, \[energy-charge \d\] instead$/.test(body)) mod = { ecUp: 1 };
+              else if (/^when you would \[soul-charge (\d)\] by this unit's \[auto\] ability, \[soul-charge \d\] instead$/.test(body)) mod = { scUp: 1 };
+              else if (/^when you would choose your opponent's rear-guards? for this unit's \[auto\] ability, choose up to two instead of one$/.test(body)) mod = { chUp: 1 };
+              if (mod) { out.a.push({ t: 'c', z: 'R', c: conds.concat([['arcc', an, '>=', n]]), m: mod }); continue; } }
+            const ab = p.ability(hm[1], hm[2], hm[3], !!hm[4], hm[5], []);
+            for (const a of (Array.isArray(ab) ? ab : [ab])) { a.c = conds.concat([['arcc', an, '>=', n]], a.c || []); out.a.push(a); }
+          } catch (e2) { if (!(e2 instanceof Fail)) throw e2; const nm = {}; for (const x of b.matchAll(/«(\d+)»/g)) nm[x[1]] = names[+x[1]]; fails.push({ at: e2.at, why: e2.why, line: b, as: false, key: bk, bullets: [], nm }); }
+        }
+        continue;
+      }
+      // trigger orders (Persona): "… can be called to (GC) as a trigger unit, becomes a Grade 0/[Shield]15000 guardian, and gets "[AUTO]: …"" → the quoted ability works on (GC)
+      if ((m = /^\[cont\]\s*:\s*during your opponent's turn's guard step, this card can be called to \(gc\) as a trigger unit, (?:and )?(?:it )?becomes a grade 0\/\[shield\] ?(\d+) guardian(?:, and gets («\d+»))?\.?$/.exec(l))) {
+        out.og = +m[1];
+        if (m[2]) { const ab = p.nested(p.name(m[2]).replace(/(if you have an? <[^>]+> vanguard), (the attacking unit's)/i, '$1, and $2')); if (!ab) throw new Fail(l.slice(0, 60), 'guardian ability'); for (const a of (Array.isArray(ab) ? ab : [ab])) { a.z = 'G'; out.a.push(a); } }
+        continue;
+      }
       // "[CONT]: If X, this card gets all of the following" + bulleted abilities
       if ((m = /^\[cont\]\s*:\s*(.*)this (?:card|unit) gets all of the following\.?$/.exec(l)) && bullets.length) {
         let pre = m[1].trim(); const conds = [];
@@ -1000,9 +1081,11 @@ export function compileCard(rec, races) {
         }
         continue;
       }
+      let gbN = 0; { const g = /^(\[(?:auto|act|cont)\][^:\[]*(?:\[1\/turn\])?)\s*\[generation break (\d)\]\s*:/.exec(l); if (g) { gbN = +g[2]; l = g[1] + ':' + l.slice(g[0].length); } }   // [Generation Break N] in the header: the ability works only with N face-up G units
       m = HDR.exec(l);
       if (m) {
         const ab = p.ability(m[1], m[2], m[3], !!m[4], m[5], wantsBullets ? bullets : []);
+        if (gbN) for (const a of (Array.isArray(ab) ? ab : [ab])) a.c = [['gb', gbN]].concat(a.c || []);
         if (bullets.length && !wantsBullets) throw new Fail(bullets[0].slice(0, 60), 'stray bullets');
         for (const a of (Array.isArray(ab) ? ab : [ab])) { if (isOrder && !a.z) a.z = 'O'; out.a.push(a); }
         continue;
@@ -1040,9 +1123,12 @@ export function compileCard(rec, races) {
       if (inPlay && !as) playFailed = true;
       { const nm = {}; for (const m of (l + ' ' + bullets.join(' ')).matchAll(/«(\d+)»/g)) nm[m[1]] = names[+m[1]]; fails.push({ at: e.at, why: e.why, line: l, as: !!as, key: hkey, bullets, nm }); }
     } finally {
-      if (label) for (let k = n0; k < out.a.length; k++) { const a = out.a[k]; if (label === 'divine skill') a.dv = 1; const w = /^(white|black) wings$/.exec(label); if (w) a.c = [['wings', w[1][0]]].concat(a.c || []); }
+      if (label) for (let k = n0; k < out.a.length; k++) { const a = out.a[k]; if (label === 'divine skill') a.dv = 1; if (label === 'unique skill') a.us = 1; const w = /^(white|black) wings$/.exec(label); if (w) a.c = [['wings', w[1][0]]].concat(a.c || []); }
     }
   }
+  // token names with a bracket ("Orpheus (Male)") lose it in canonLines: take them back from the card's own text
+  { const full = new Map(); for (const m of String(rec.effect || '').matchAll(/put an? ([^,."“”]+?) token/gi)) { const f = m[1].trim(); full.set(f.toLowerCase().replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim(), f); }
+    if (full.size) { const fix = x => { if (Array.isArray(x)) { if ((x[0] === 'gztk' || x[0] === 'otk' || x[0] === 'tk') && typeof x[1] === 'string' && full.has(x[1].toLowerCase().trim()) && full.get(x[1].toLowerCase().trim()).toLowerCase() !== x[1].toLowerCase()) x[1] = full.get(x[1].toLowerCase().trim()); x.forEach(fix); } else if (x && typeof x === 'object') Object.values(x).forEach(fix); }; fix(out); } }
   if (fails.length) {
     // some abilities were understood and some were not: the understood ones can still run (the card is marked as partly automatic)
     const usable = !playFailed && (out.a.length > 0 || (isOrder && out.p && out.p.d.length > 0));

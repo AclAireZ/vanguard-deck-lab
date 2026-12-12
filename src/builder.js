@@ -44,6 +44,7 @@ function matches() {
   const words = B.q.toLowerCase().split(/\s+/).filter(Boolean);
   return VG.DB.rows.filter(r => {
     if (r.t === 'X' && !isG(r)) return false;
+    if (/\/T\d+(EN)?$/.test(r.no)) return false;   // token cards (token set orders such as SEES) are made by skills, not put in decks
     if (VG.DB.jp && !r.jno && !isG(r)) return false;   // the pool is the Japanese card list
     if (B.nation && r.nation && r.nation !== B.nation) return false;
     if (B.grade !== 'all') { if (r.grade == null) return false; if (B.grade === '4' ? r.grade < 4 : r.grade !== +B.grade) return false; }

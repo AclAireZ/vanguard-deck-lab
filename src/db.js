@@ -40,10 +40,15 @@ VG.presets = function () {
     const main = cards.map(([n, k]) => ({ no: no(n), n: k })).concat([{ no: sent.no, n: 4 }, { no: crit[0].no, n: 4 }, { no: crit[1].no, n: 4 }, { no: front[0].no, n: 4 }, { no: heal[0].no, n: 4 }]);
     VG.DECKS[id] = { id, name, source, nation, ride: ride.map(no).concat(crest ? [crest.no] : []), main };
   };
+  { // Persona 30th Anniversary: P3 (SEES) — a sample list built from the set, not an official one
+    const L = (n, k) => [no(n), k]; const ride = ['P3 Protagonist: The Start of the Dark Hour', 'P3 Protagonist: One Who Signed the Contract', 'P3 Protagonist: SEES', 'P3 Protagonist: One Who Confronts "Death"'];
+    const main = [L('Palladion, activate!', 4), L('Go for it, Hermes!', 4), L('Lend me your strength, Nemesis!', 4), L('Lucia', 4), L('Fuuka Yamagishi: Specialized Support', 4), L('P3 Protagonist: One Who Confronts "Death"', 3), L('Yukari Takeba: Searching for the Truth of Her Father\'s Death', 4), L('Junpei Iori: Explosively Braggadocious Slugger', 4), L('Aigis: Mechanical Maiden', 4), L('Akinari Kamiki: Dying Young Man', 4), L('Pharos: Mysterious Boy', 2), L('Elizabeth: One Who Seeks', 2), L('Mitsuru Kirijo: Peerless Student Council President', 3), L('Akihiko Sanada: Undefeated Boxer', 2), L('Koromaru: Loyal Canine', 2)];
+    if (ride.every(n => no(n)) && main.every(x => x[0])) VG.DECKS.P3 = { id: 'P3', name: 'Persona 3 — SEES (เด็คตัวอย่าง)', source: 'ประกอบจากชุด Persona 30th Anniversary เพื่อทดสอบระบบ Persona — ไม่ใช่ลิสต์ทางการ', nation: 'Persona Series', ride: ride.map(no), main: main.map(([n, k]) => ({ no: n, n: k })) };
+  }
   make('VARGA', 'Varga "Heavenwake" (เด็คตัวอย่าง)', 'ประกอบจากการ์ดตระกูล Varga เพื่อทดสอบสกิล — ไม่ใช่ลิสต์ทางการ', 'Dragon Empire',
     ['Heated Blade, Ardart', 'Blazembar Dragon, "Touen"', 'Boulder Axe Dragon, "Fugen"', 'Unparalleled Rakshasa Dragon, Varga Dragres "Heavenwake"'],
     [['Unparalleled Rakshasa Dragon, Varga Dragres "Heavenwake"', 3], ['Fated One of Unparalleled, Varga Dragres', 2], ['Unparalleled Drekasleif, Varga Dragres "Rakshasa"', 1], ['Dragritter of Ashen Flower, Shuura', 4],
-      ['Boulder Axe Dragon, "Fugen"', 3], ['Blazembar Dragon, "Touen"', 3], ['Dragritter, Nabilla', 4], ['Mythisch of Unparalleled, Zalva Dragnia', 3], ['Dragritter, Mutawari', 2], ['Aero Halberd Dragon', 2], ['Valorous Blade Dragon', 2], ['Obduracy Glaive Dragon', 1]]);
+      ['Boulder Axe Dragon, "Fugen"', 3], ['Blazembar Dragon, "Touen"', 3], ['Dragritter, Nabilla', 4], ['Mythisch of Unparalleled, Zalva Dragnia', 3], ['Dragritter, Mutawalli', 2], ['Aero Halberd Dragon', 2], ['Valorous Blade Dragon', 2], ['Obduracy Glaive Dragon', 1]]);
 };
 VG.loadJP = function (jp) {
   if (!jp || !Array.isArray(jp.link)) return;
@@ -159,6 +164,7 @@ VG.inspectDeck = function (deck) {
     else if (c.type === 'unit') k.g[Math.min(c.grade || 0, 4)] += e.n;
     if (c.sentinel) k.sent += e.n;
   }
+  { let ace = 0; for (const e of deck.main) { const c = VG.card(e.no); if (c && (c.tags || []).includes('ace unit')) ace += e.n; } for (const no of deck.ride) { const c = VG.card(no); if (c && (c.tags || []).includes('ace unit')) ace++; } if (ace > 1) errs.push('ใส่ Ace Unit ในเด็คได้แค่ 1 ใบ (ตอนนี้มี ' + ace + ')'); }   // [Ace Unit] (Persona): one in a deck
   const rg = [0, 0, 0, 0]; let crest = 0, rdTE = 0;
   for (const no of deck.ride) {
     const c = VG.card(no); if (!c) { errs.push('ไม่รู้จักการ์ด ' + no); continue; }

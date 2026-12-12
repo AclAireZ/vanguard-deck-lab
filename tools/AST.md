@@ -267,3 +267,11 @@ mk · tag · gv 1|2 · ot (other) · tk · col · row f|b · st s|r · dist (dif
 - Tags made by mkdb from the card itself: `ritual` (text "Ritual N" or a Ritual condition), `hollow` (has the hollow state step) → filters `{"tag":"ritual"}` / `{"tag":"hollow"}`.
 - Lines with `[generation break N]` or `ritual N` in the header: the header is not read; write `t`, `z`, `l` in the entry.
 - `node tools/gl.mjs <card regexp>` lists the unreadable lines of cards outside the Japanese pool.
+
+## Version 75 additions (Persona, Stride Decksets, Colorful Melody)
+- Persona: card keys `arc` (Arcana name), `rein {k:'a'|'f'|'m', to}`, `sk [{n,c,k,d}]` ([Skill] list), `pga` (abilities a persona token gives its host), `arc3`; cond `arcc name|any op n`, `prf`, `snab`, `pawk`, `arcMe`, `vgper`, `vgpn`; count `arcn`; cost `sayp`; steps `useSk`, `rein`, `arcm`, `seesAwk`, `become`, `seq`, `gztk persona n host`; ability flag `us` (Unique Skill); mods autoFree/ecUp/scUp/chUp for arcana tiers.
+- `[generation break N]` in a line header is read now (adds `["gb",N]`); trigger "when your G unit strides" = `{"e":"strd"}` (+ `ph`).
+- Mark `[Colorful Melody]` → tag `colorful melody`; filter `{"tag":"colorful melody"}`.
+- Mod key `u1: "<id>"`: mods with the same id count once per unit (granted "more of this ability cannot be gotten").
+- Cond `["rdup"]`: two or more of your rear-guards share a card name. Step `["srcl"]`: for each card in it, search the deck for up to one card with its name (it = the found cards).
+- Stride Deckset G units: mkupd sets `scost {g:[3,3], nh}` from the wiki's {{Stride|D2|X}}.

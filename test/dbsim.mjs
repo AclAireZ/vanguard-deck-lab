@@ -5,7 +5,7 @@ import { play, mulb } from './sim.mjs';
 const VG = globalThis.VG;
 const N = +process.argv[2] || 200; const only = process.argv[3];
 const rows = VG.DB.rows;
-const byNation = {}; for (const r of rows) { if (!r.nation || r.t === 'C' || r.t === 'X') continue; (byNation[r.nation] = byNation[r.nation] || []).push(r); }
+const byNation = {}; for (const r of rows) { if (!r.nation || r.t === 'C' || r.t === 'X' || /\/T\d+(EN)?$/.test(r.no)) continue; (byNation[r.nation] = byNation[r.nation] || []).push(r); }
 const nations = Object.keys(byNation).filter(n => byNation[n].length > 150);
 function deck(nation, rng, pref) {
   const L = byNation[nation]; const pick = a => a[Math.floor(rng() * a.length)];

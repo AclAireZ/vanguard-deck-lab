@@ -12,7 +12,8 @@ const TOKENS = { 'shadow army': 'TOKEN/ShadowArmy', plant: 'TOKEN/Plant' };
 /* clans of a card: its icon, or (cards that say so) the vanguard's clan while the vanguard has only that one */
 function clansOf(G, c) { const d = G.def(c); if (d.clans && d.clans.length) return d.clans; if (d.clanIf && c.owner != null && G.players[c.owner]) { const v = G.vg(c.owner); const vc = v ? G.def(v).clans || [] : []; if (vc.length === 1 && vc[0] === d.clanIf) return [d.clanIf]; } return []; }
 function tokNo(name) { const k = String(name).toLowerCase(); if (TOKENS[k]) return TOKENS[k]; if (VG.XTOK && VG.XTOK[k]) return 'TOKEN/x:' + k; const r = VG.DB.rows.find(x => x.t === 'X' && x.power != null && x.name.toLowerCase() === k); return r ? r.no : null; }
-const GK = { bf: '', g: '', regress: 'Regress', automod: 'AutoMOD', plant: 'Plant', astral: 'Astral Plane', undercover: 'Undercover', charm: 'Protection Charm', arma: 'Arma', bs: 'Buddy Soul', scout: 'Scout (เบส)', station: 'Toy Hangar', attach: 'Attach', garden: 'Garden (Engage)', growth: 'Growth Factor' };
+const GK = { per: 'Persona', bf: '', g: '', regress: 'Regress', automod: 'AutoMOD', plant: 'Plant', astral: 'Astral Plane', undercover: 'Undercover', charm: 'Protection Charm', arma: 'Arma', bs: 'Buddy Soul', scout: 'Scout (เบส)', station: 'Toy Hangar', attach: 'Attach', garden: 'Garden (Engage)', growth: 'Growth Factor' };
+const titleC = x => String(x || '').replace(/\b\w/g, y => y.toUpperCase());
 const gkTh = k => 'เกจ' + (GK[k] ? ' ' + GK[k] : '');
 const gzHost = (ctx, h) => (h === 'me' || h === 1 ? ctx.me.iid : h === 'it' ? ctx.it[0] : h === 'h' ? ((ctx.v && ctx.v.$h) || [])[0] : typeof h === 'string' && h[0] === '$' ? ((ctx.v && ctx.v[h]) || [])[0] : null);
 const gzDestTh = d => { const [a, kind, hs] = String(d).split(':'); return 'ไปเป็น' + gkTh(kind) + (hs === 'me' ? 'ของการ์ดนี้' : hs ? 'ของยูนิทที่เลือกไว้' : 'ของคุณ') + (a === 'gzfd' ? ' แบบคว่ำหน้า' : ''); };
@@ -71,6 +72,7 @@ function mf(G, me, c, F) {
   if (F.rty && !d.retry) return false;
   if (F.nrg && G.rcs(me.owner).some(u => u.iid !== c.iid && G.def(u).name === d.name)) return false;   // no rear-guard of mine has its name   // has the [Retry] ability
   if (F.egs && !(isField(c.zone) && G.gaugeOf(c.iid, 'growth').length)) return false;   // in the [Explosive Growth] state   // a pickup gacha card   // a G unit
+  if (F.rc2 && !hasRace(d, F.rc2)) return false;   // a second race ("with <P3> and <Ally>")
   if (F.rc && !hasRace(d, F.rc) && !(F.rc === 'crimson moon' && d.cmDeck && deckIf(G, c, d.cmDeck)) && !(d.raceDeck && F.rc === d.raceDeck.rc && c.zone === 'deck' && ev(G, mkCtx(c), ['vg', d.raceDeck.vg]))) return false;   // "while revealed from deck … regarded as a crimson moon card"
   if (F.na && d.nation !== F.na && d.nation2 !== F.na) return false;
   if (F.dn && d.name === G.def(me).name) return false;
@@ -213,6 +215,7 @@ function zoneCards(G, ctx, zones) {
   return out;
 }
 /* a number written in a skill: plain, or computed from the table (a count expression) */
+const ownAuto = (G, ctx, k) => !!(ctx.me && isField(ctx.me.zone) && G.cur && G.cur.iid === ctx.me.iid && G.cur.type === 'auto' && G.stat(ctx.me)[k]);   // a modifier on this unit for its own [AUTO] abilities (Persona tier-3 bonuses)
 function nv(G, ctx, x) { return Array.isArray(x) ? count(G, ctx, x) : x; }
 /* one unit named by a word: me, it (first chosen), vg, ovg, atk (attacker), tgt (attacked), bst (booster) */
 function unitOf(G, ctx, w) {
@@ -303,6 +306,7 @@ function count(G, ctx, c) {
     case 'odpw': return (ctx.me.dress || []).reduce((n, i) => n + (G.cards[i] ? (G.def(G.cards[i]).power || 0) : 0), 0);   // printed power of this unit's originalDress cards, added up
     case 'lockn': return (c[1] === 'm' ? [p] : c[1] === 'o' ? [1 - p] : [0, 1]).reduce((a, q) => a + RCS.filter(k => { const u = G.at(q, k); return u && u.locked; }).length, 0);   // locked cards (m / o / x)
     case 'energy': return P.energy || 0;
+    case 'arcn': return G.arcCount(p, c[1] || null);   // Arcana markers in your order zone
     case 'bno': return G.battleNo || 0;
     case 'vcn': return ['V', 'V2'].filter(k => G.players[c[1] === 'o' ? 1 - p : p].circles[k] != null).length;   // cards on (VC)
     case 'formula': return G.formula(c[1] === 'o' ? 1 - ctx.p : ctx.p);   // your formula count
@@ -373,6 +377,13 @@ function ev(G, ctx, c) {
     case 'vgLe': return G.grade(G.vg(p)) <= G.grade(G.vg(1 - p));
     case 'second': return G.first !== p;
     case 'persona': return !!G.tf['persona' + p]; case 'opersona': return !!G.tf['persona' + (1 - p)];
+    case 'prf': return !!G.players[p].fight.prf;   // you persona rode this fight
+    case 'vgper': { const v = G.vg(p); return !!v && G.gaugeOf(v.iid, 'per').some(i => G.def(G.cards[i]).name.toLowerCase() === String(c[1]).toLowerCase()); }   // your vanguard has that persona as its Persona Gauge
+    case 'vgpn': { const v = G.vg(p); return cmp(v ? G.gaugeOf(v.iid, 'per').length : 0, c[1] || '>=', c[2] == null ? 1 : c[2]); }   // how many Persona Gauges your vanguard has
+    case 'vgper': return 'แวนการ์ดของคุณมี "' + c[1] + '" เป็น Persona Gauge'; case 'vgpn': return 'แวนการ์ดของคุณมี Persona Gauge ' + op(c[1] || '>=', c[2] == null ? 1 : c[2], 'ใบ'); case 'arcMe': return cmp(Math.max(0, ...G.arcOf(me).map(a => G.arcCount(p, a))), c[1] || '>=', c[2] == null ? 1 : c[2]);   // Arcana markers of this card's own Arcana
+    case 'arcc': return cmp(G.arcCount(p, c[1]), c[2] || '>=', c[3] == null ? 1 : c[3]);   // Arcana markers (of a name) in your order zone
+    case 'snab': { let n = 0; for (const r of G.tl || []) if (r.k === 'ab' && r.p === p && r.type === 'auto' && r.no && VG.card(r.no) && VG.card(r.no).name === G.def(me).name) n++; if (G.cur && G.cur.iid === me.iid && G.cur.type === 'auto') n--; return n <= 0; }   // you did not resolve the [AUTO] of a card with this card's name this turn
+    case 'pawk': { const nm = c[1] === 'evt' ? (ctx.evt && ctx.evt.iid != null && G.cards[ctx.evt.iid] ? G.def(G.cards[ctx.evt.iid]).name : '') : c[1]; return !!((G.players[p].fight.awk || []).includes(String(nm || '').toLowerCase())); }   // a persona of that name was awakened by the SEES ability this fight
     case 'ods': return isField(me.zone) && mf(G, me, me, { ods: c[1] });
     case 'evod': return !!(ctx.evt && ctx.evt.od);
     case 'nopst': return !G.tf['pst' + p];
@@ -422,6 +433,7 @@ function ev(G, ctx, c) {
     case 'phase': return (c[2] === 'x' || G.active === p) && G.phase[0] === c[1];   // ['phase', m|b|r|s, 'x' = either player's]
     case 'trigPw': return c[1] === 'me' ? me.mods.some(m => m.trig && m.power) : G.units(p).some(u => u.iid !== ctx.me.iid && u.mods.some(m => m.trig && m.power > 0));   // another unit of yours got power from a trigger this turn
     case 'my': return G.active === p;
+    case 'rdup': { const ns = G.rcs(p).map(u => G.def(u).name); return ns.some((n, i) => ns.indexOf(n) !== i); }   // two or more of your rear-guards share a card name
     case 'opp': return G.active !== p;
     case 'attacking': return !!b && b.attacker === me.iid;
     case 'gfirst': return !!(ctx.evt && ctx.evt.gfirst);   // the guardian(s) placed first in this battle
@@ -526,6 +538,7 @@ function mkCost(k) {
       return { label: 'นำการ์ดจากมือ ' + k[1] + ' ใบเข้า Monster BOX แบบหงาย', can: (G, me) => src(G, me).length >= k[1], *pay(G, me) { const sel = yield* G.chooseCards(me.owner, src(G, me), { min: k[1], max: k[1], title: 'คอสต์: นำการ์ดจากมือเข้า Monster BOX', hint: 'discard', zone: 'hand' }); for (const i of sel) G.move(i, 'mbox', { reason: 'cost' }); return sel; } }; }
     case 'ozd': { const [, n, F, mn0] = k; const mn = mn0 == null ? n : mn0; const src = (G, me) => G.players[me.owner].order.filter(i => mf(G, me, G.cards[i], F || {}));   // put cards from my order zone into drop: ['ozd', n, F, min]
       return { label: 'นำ' + thF(F || {}, 0).trim() + 'จากออเดอร์โซนลงดรอป' + (n >= 99 ? ' ' + mn + ' ใบขึ้นไป' : ' ' + n + ' ใบ'), can: (G, me) => src(G, me).length >= mn, *pay(G, me) { const s0 = src(G, me); const sel = yield* G.chooseCards(me.owner, s0, { min: mn, max: Math.min(n, s0.length), title: 'คอสต์: นำการ์ดจากออเดอร์โซนลงดรอป', hint: 'discard', zone: 'order', noAuto: true }); for (const i of sel) G.move(i, 'drop', { reason: 'cost' }); return sel; } }; }
+    case 'sayp': return { label: 'พูดว่า "Persona!"', can: () => true, *pay(G, me) { G.log('Persona!', me.owner); return 1; } };
     case 'fin': return { label: 'ประกาศ Final Phase', can: (G, me) => true, *pay(G, me) { G.tf['fin' + me.owner] = 1; G.players[me.owner].fight.imp = 1; G.log('ประกาศ Final Phase!', me.owner); G.tlog({ k: 'cost', kind: 'fin', p: me.owner, by: me.iid }); return 1; } };   // declare the final phase (impact)
     case 'gzc': { const [, n, F, froms, kind, o0] = k; const o = o0 || {}; const dest = (o.fd ? 'gzfd:' : 'gz:') + kind + (o.host ? ':me' : '');   // put cards as a gauge: ['gzc', n, F, [zones | 'rc'], kind, { self: 1, host: 1, fd: 1, min, inc }]
       if (o.self) return { label: 'นำการ์ดนี้ไปเป็น' + gkTh(kind) + (o.fd ? ' แบบคว่ำหน้า' : ''), can: (G, me) => me.zone !== 'gauge' && me.zone !== 'gone' && G.canGauge(me.owner, kind), *pay(G, me) { G.move(me.iid, dest, { reason: 'cost' }); return [me.iid]; } };
@@ -640,6 +653,7 @@ function* moveTo(G, ctx, iid, dest, reveal) {
 function* callOne(G, ctx, iid, o) {
   const c = G.cards[iid]; if (!c || c.zone === 'gone') return false; const d = G.def(c); const p = c.owner;
   if (!(d.type === 'unit' || d.type === 'token' || (o.asu && d.type === 'order'))) return false;
+  if (d.type === 'unit' && (G.players[p].fight.nocallNh || []).some(n => d.name.includes(n))) { G.log('คอล ' + G.name(c) + ' ไม่ได้ (ถูกห้ามคอลการ์ดชื่อนี้ในไฟท์นี้)', p); return false; }
   if (d.noCall && !o.gc && iid !== ctx.me.iid && !G.tf['ncont' + iid]) return false;
   if (d.mateVg && !(G.vg(p) && G.def(G.vg(p)).name.includes(d.mateVg))) return false;
   if (c.zone === 'drop' && G.tf['ncd' + p]) return false;   // "you cannot call cards from drop this turn"   // "cannot be called other than by this card's own ability"
@@ -673,9 +687,9 @@ function* callOne(G, ctx, iid, o) {
 const PFX_TH = { noAutoP: 'ใช้สกิล AUTO ของการ์ดตัวเองไม่ได้', rideTax: 'ตอนเริ่มไรด์เฟส เลือกการ์ดในมือ 1 ใบแล้วทิ้งได้ ถ้าไม่ทิ้ง ไรด์และสไตรด์ไม่ได้จนจบเทิร์น', personaBack: 'เพอร์โซน่าไรด์ของคุณเพิ่มพลังให้ยูนิทแถวหลังด้วย', jailNa: 'เมื่อคู่ต่อสู้คอลยูนิทด้วยสกิลของพริซันของคุณ AUTO ของยูนิทนั้นไม่ทำงานจากการคอลนั้น', noTrigPwB: 'เพิ่มพลังด้วยเอฟเฟกต์ทริกเกอร์ที่มีไอคอนเดียวกับการ์ดในไบนด์โซนของคู่ต่อสู้ไม่ได้', rowMv: 'ในเมนเฟส ย้าย/สลับเรียร์การ์ดภายในแถวเดียวกันได้ด้วย', noJail: 'คอลการ์ดออกจากพริซันด้วยความสามารถของพริซันไม่ได้', bindSafe: 'การ์ดในไบนด์โซนของคุณไม่ถูกย้ายด้วยสกิลการ์ดของคู่ต่อสู้', noAutoAll: 'ใช้ AUTO ของการ์ดตัวเองไม่ได้', noBlitz: 'เพลย์บลิทซ์ออเดอร์ไม่ได้', lose7: 'แพ้เมื่อดาเมจถึง 7 ใบ (แทน 6)', bothWings: 'White Wings และ Black Wings ของการ์ดคุณทำงานทั้งคู่', scPlus: 'โซลชาร์จด้วยสกิลการ์ดของคุณเพิ่มขึ้น', rearDrive: 'เรียร์การ์ดของคุณทำไดรฟ์เช็คได้', trigPlus: 'พลังที่ได้จากทริกเกอร์ในไดรฟ์เช็คของคุณเพิ่มขึ้น' };
 const X = {
   *draw(G, ctx, s) { ctx.drew = G.draw(ctx.p, nv(G, ctx, s[1])); },
-  *sc(G, ctx, s) { const S = G.players[ctx.p].soul; const n0 = S.length; G.soulCharge(ctx.p, nv(G, ctx, s[1])); ctx.it = S.slice(n0); ctx.got = ctx.it.length > 0; ctx.count = ctx.it.length; },
+  *sc(G, ctx, s) { const S = G.players[ctx.p].soul; const n0 = S.length; G.soulCharge(ctx.p, nv(G, ctx, s[1]) + (ownAuto(G, ctx, 'scUp') ? 1 : 0)); ctx.it = S.slice(n0); ctx.got = ctx.it.length > 0; ctx.count = ctx.it.length; },
   *cc(G, ctx, s) { G.counterCharge(ctx.p, nv(G, ctx, s[1])); },
-  *ec(G, ctx, s) { G.energyCharge(ctx.p, nv(G, ctx, s[1])); },
+  *ec(G, ctx, s) { G.energyCharge(ctx.p, nv(G, ctx, s[1]) + (ownAuto(G, ctx, 'ecUp') ? 1 : 0)); },
   /* ----- general building blocks for hand-written lines ----- */
   *set(G, ctx, s) { (ctx.v = ctx.v || {})[s[1]] = nv(G, ctx, s[2]); },
   *keep(G, ctx, s) { (ctx.v = ctx.v || {})['$' + s[1]] = ctx.it.slice(); },                      // remember the chosen cards under a name
@@ -847,7 +861,39 @@ const X = {
   *gzt(G, ctx, s) { const o = s[3] || {}; const n = nv(G, ctx, s[1]); const host = o.host ? gzHost(ctx, o.host) : null; if (o.host && host == null) { ctx.got = false; return; } const ids = G.players[ctx.p].deck.slice(0, n); let k = 0; for (const i of ids) if (G.toGauge(i, s[2], host, !!o.fd)) k++; ctx.it = ids.filter(i => G.cards[i].zone === 'gauge'); ctx.got = k > 0; ctx.count = k; },   // ['gzt', n, kind, { fd, host: 'me'|'it'|'h' }]: the top n cards of my deck become gauges
   *gzre(G, ctx, s) { const h = ctx.it[0]; if (h == null || !G.cards[h] || !isField(G.cards[h].zone)) { ctx.got = false; return; } for (const i of G.players[ctx.p].gauge) if (G.cards[i].gk === s[1]) { G.cards[i].gh = h; G.cards[i].faceup = true; } },   // all my gauges of that kind go onto the chosen unit
   *gzok(G, ctx, s) { const P = G.players[ctx.p]; (P.fight.gz = P.fight.gz || []).push(s[1]); },   // until the end of the fight I can have gauges of that kind
-  *gztk(G, ctx, s) { const host = gzHost(ctx, s[3] || 'it'); const no = tokNo(s[1]); if (host == null || !no) { ctx.got = false; return; } let k = 0; const N = nv(G, ctx, s[2]); for (let i = 0; i < N; i++) { const t = G.newCard(no, ctx.p, 'new', true); if (G.toGauge(t.iid, s[4] || 'plant', host, false)) k++; } ctx.got = k > 0; ctx.count = k; },   // n tokens are put straight in as plant gauges of the host
+  *gztk(G, ctx, s) { const host = s[3] === 'vg' ? (G.vg(ctx.p) || {}).iid : gzHost(ctx, s[3] || 'it'); const no = tokNo(s[1]); if (host == null || !no) { ctx.got = false; return; } let k = 0; const N = nv(G, ctx, s[2]); for (let i = 0; i < N; i++) { const t = G.newCard(no, ctx.p, 'new', true); if (G.toGauge(t.iid, s[4] || 'plant', host, false)) k++; } ctx.got = k > 0; ctx.count = k; },   // n tokens are put straight in as plant gauges of the host
+  /* PERSONA: use one [Skill] of this unit's Persona Gauges */
+  *useSk(G, ctx) { const host = ctx.me; const P = G.players[ctx.p]; const list = [];
+    for (const gi of P.gauge) { const g = G.cards[gi]; if (g.gh !== host.iid || g.gk !== 'per') continue; for (const sk of G.def(g).skills || []) if (sk.ok(G, host)) list.push(sk); }
+    if (!list.length) { ctx.got = false; return; }
+    let sk = list[0]; if (list.length > 1) { const id = yield* G.chooseOption(ctx.p, 'เลือก [Skill] จาก Persona Gauge ของ ' + G.name(host), list.map((x, i) => ({ id: String(i), label: x.n + ' — ' + x.label })), { iid: host.iid }); sk = list[+id] || list[0]; }
+    G.log('[Skill] ' + sk.n + '!', ctx.p); G.tlog({ k: 'skill', p: ctx.p, iid: host.iid, n: sk.n });
+    const c2 = mkCtx(host, ctx.evt); if (sk.k) { yield* X.pay(G, c2, ['pay', sk.k]); if (c2.stop) return; } yield* run(G, c2, sk.d); ctx.got = true; },
+  /* PERSONA: awaken (a) / transfigure (f) / transform (m) a Persona Gauge: put the persona its gauge names as another gauge of the same unit */
+  *rein(G, ctx, s) { const kind = s[1]; const p = ctx.p; let hosts = [];
+    const only = []; const pick = i => { const c = G.cards[i]; if (!c) return; if (c.zone === 'gauge') { if (c.gh != null) { hosts.push(c.gh); only.push(c.iid); } } else hosts.push(c.iid); };
+    if (s[2] === 'all') hosts = G.units(p).filter(u => !s[3] || mf(G, ctx.me, u, s[3])).map(u => u.iid); else if (s[2] === 'me') pick(ctx.me.iid); else if (s[2] === 'evt') pick(ctx.evt && (ctx.evt.iid != null ? ctx.evt.iid : null)); else for (const i of ctx.it) pick(i);
+    let k = 0;
+    for (const h of [...new Set(hosts)]) { const hc = G.cards[h]; if (!hc || !isField(hc.zone)) continue;
+      const mine = G.gaugeOf(h, 'per'); const names = mine.map(i => G.def(G.cards[i]).name.toLowerCase());
+      for (const gi of mine) { if (only.length && !only.includes(gi)) continue; const rd = G.def(G.cards[gi]).rein; if (!rd || rd.k !== kind || names.includes(rd.to.toLowerCase())) continue;
+        if (kind !== 'a' && !G.arcOf(hc).some(a => G.arcCount(p, a) >= 3)) continue;
+        const no = tokNo(rd.to); if (!no) continue; const t = G.newCard(no, p, 'new', true);
+        if (G.toGauge(t.iid, 'per', h, false)) { k++; names.push(rd.to.toLowerCase()); G.log((kind === 'a' ? 'ปลุกพลัง (Awaken)' : kind === 'f' ? 'Transfigure' : 'Transform') + ': ' + G.name(hc) + ' ได้ Persona "' + G.def(t).name + '"', p); if (kind === 'a') (G.players[p].fight.awk = G.players[p].fight.awk || []).push(G.def(G.cards[gi]).name.toLowerCase()); } } }
+    ctx.got = k > 0; ctx.count = k; },
+  /* PERSONA: put an Arcana marker (of that unit's Arcana, or a named one) in your order zone */
+  *arcm(G, ctx, s) { let names = []; if (s[1] === 'nm') names = [s[2]]; else { const i = s[1] === 'me' ? ctx.me.iid : s[1] === 'it' ? ctx.it[0] : ctx.evt && ctx.evt.iid; const c = i != null ? G.cards[i] : null; if (c) names = G.arcOf(c); } ctx.got = names.length ? yield* G.addArc(ctx.p, names) : false; },
+  /* "until end of this fight, you become "X", and cannot call unit cards with "Y" in their card names" (Persona) */
+  *become(G, ctx, s) { yield* X.state(G, ctx, ['state', s[1], 'f']); if (s[2]) { const F = G.players[ctx.p].fight; (F.nocallNh = F.nocallNh || []).push(s[2]); } },
+  /* SEES [ACT]: choose a <P3> rear-guard with one Persona Gauge, bind a card with its name from soul or drop, awaken its gauge */
+  *seesAwk(G, ctx) { const p = ctx.p; const P = G.players[p];
+    const cands = G.rcs(p).filter(u => mf(G, ctx.me, u, { rc: 'p3' }) && G.gaugeOf(u.iid, 'per').length === 1 && P.soul.concat(P.drop).some(i => G.def(G.cards[i]).name === G.def(u).name) && G.gaugeOf(u.iid, 'per').some(gi => { const rd = G.def(G.cards[gi]).rein; return rd && rd.k === 'a'; }));
+    if (!cands.length) { ctx.got = false; return; }
+    const sel = yield* G.chooseCards(p, cands.map(u => u.iid), { min: 0, max: 1, title: 'SEES: เลือกเรียร์การ์ด <P3> ที่มี Persona Gauge 1 ใบ เพื่อปลุกพลัง (Awaken)', zone: 'field', noAuto: true }); if (!sel.length) { ctx.got = false; return; }
+    const u = G.cards[sel[0]]; const pool = P.soul.concat(P.drop).filter(i => G.def(G.cards[i]).name === G.def(u).name);
+    const b = yield* G.chooseCards(p, pool, { min: 0, max: 1, title: 'คอสต์: ไบนด์การ์ดชื่อ ' + G.name(u) + ' จากโซลหรือดรอป', noAuto: true }); if (!b.length) { ctx.got = false; return; }
+    G.move(b[0], 'bind', { reason: 'cost' }); ctx.it = [u.iid]; yield* X.rein(G, ctx, ['rein', 'a', 'it']); },
+  *seq(G, ctx, s) { yield* run(G, ctx, s[1]); },   // several steps read as one
   *gless(G, ctx) { G.tf['gless' + ctx.p] = 1; },   // the next order I play costs one gauge less
   *noact(G, ctx, s) { const k = 'noact' + ctx.p; const nm = s[1] === 'sn' ? G.def(ctx.me).name : s[1]; (G.tf[k] = G.tf[k] || []).push(nm); G.log('จนจบเทิร์น ใช้ ACT ของ ' + nm + ' ไม่ได้', ctx.p); },   // ['noact', 'sn' | name]
   *noride(G, ctx) { G.tf['noride' + ctx.p] = 1; },
@@ -871,6 +917,7 @@ const X = {
   *say(G, ctx, s) { G.log(s[1], ctx.p); },
   *shuf(G, ctx) { G.shuffle(ctx.p); },
   *pay(G, ctx, s) {
+    if (ownAuto(G, ctx, 'autoFree')) { ctx.did = true; (ctx.v = ctx.v || {}).$paid = []; G.log('ไม่ต้องจ่ายคอสต์ (คอสต์ของ AUTO ของยูนิทนี้หายไป)', ctx.p); return; }
     const ks = s[1].map(mkCost);
     if (!ks.every(k => k.can(G, ctx.me, ctx.evt))) { ctx.stop = true; ctx.did = false; return; }
     const y = yield* G.yesNo(ctx.p, { title: 'จ่ายคอสต์เพื่อใช้สกิลของ ' + G.name(ctx.me) + '?', sub: 'คอสต์: ' + ks.map(k => k.label).join(' + '), iid: ctx.me.iid });
@@ -889,7 +936,7 @@ const X = {
     const c2 = Object.assign({}, ctx, { paid: res, it: [], stop: false }); yield* run(G, c2, S.d);
   },
   *ch(G, ctx, s, next) {
-    const sel0 = s[1]; const X = pkxFor(G, ctx, ['field'], nv(G, ctx, sel0.n)); const sel = X ? Object.assign({}, sel0, { n: X.to, up: 1 }) : sel0; const list = unitsOf(G, ctx, sel).map(c => c.iid); const n = Math.min(nv(G, ctx, sel.n), list.length);
+    const sel0 = s[1]; const X = pkxFor(G, ctx, ['field'], nv(G, ctx, sel0.n)); let sel = X ? Object.assign({}, sel0, { n: X.to, up: 1 }) : sel0; if (ownAuto(G, ctx, 'chUp') && sel.s === 'o' && !Array.isArray(sel.n)) sel = Object.assign({}, sel, { n: (sel.n || 1) + 1, up: 1 }); const list = unitsOf(G, ctx, sel).map(c => c.iid); const n = Math.min(nv(G, ctx, sel.n), list.length);
     const o1 = { title: 'เลือก' + thSel(sel), hint: hintFor(next, sel.s !== 'o'), zone: 'field' };
     ctx.it = sel.f && (sel.f.dist || sel.f.distg) && n > 1 ? yield* pickDistinct(G, ctx, list, n, sel.up, o1, !!sel.f.distg) : yield* G.chooseCards(ctx.p, list, Object.assign(o1, { min: sel.up ? 0 : n, max: n, noAuto: !!sel.up }));
     ctx.got = ctx.it.length > 0;
@@ -932,6 +979,8 @@ const X = {
     for (const i of rest) { if (s[1] === 'bottom') G.move(i, 'deck', { bottom: true, reason: 'effect' }); else if (s[1] === 'drop') G.move(i, 'drop', { reason: 'discard' }); else if (s[1] === 'soul') G.move(i, 'soul', { reason: 'effect' }); else if (s[1] === 'bind' || s[1] === 'hand' || s[1] === 'removed') G.move(i, s[1], { reason: 'effect' }); }
     ctx.looked = []; ctx.count = rest.length; ctx.rest = rest.length;
   },
+  /* for each chosen card: search the deck for up to one card with the same card name (it = the found cards) */
+  *srcl(G, ctx) { const out = []; for (const i of ctx.it.slice()) { const c = G.cards[i]; if (!c) continue; const nm = G.def(c).name; const pool = G.players[ctx.p].deck.filter(x => !out.includes(x) && G.def(G.cards[x]).name === nm); if (!pool.length) continue; const sel = yield* G.chooseCards(ctx.p, pool, { min: 0, max: 1, noAuto: true, title: 'ค้นหา "' + nm + '" จากเด็ค', hint: 'search', zone: 'deck' }); if (sel[0] != null) out.push(sel[0]); } ctx.it = out; ctx.got = out.length > 0; },
   *cl(G, ctx, s) {
     const ids = s[1] === 'me' ? [ctx.me.iid] : ctx.it.slice(); let n = 0;
     for (const i of ids) if (yield* callOne(G, ctx, i, s[2] || {})) n++;
@@ -1150,13 +1199,15 @@ function mkTrig(t, z) {
     case 'armd': return t.me ? self('armed', (G, me, e) => phOk(G, me, t.ph), null) : any('armed', (G, me, e) => e.p === me.owner && (!t.wf || mf(G, me, G.cards[e.iid], t.wf)));   // this card is armed / my vanguard is armed
     case 'gzd': return t.me ? self('gauged', (G, me, e) => (!t.gk || e.gk === t.gk) && phOk(G, me, t.ph) && byOk(G, me, t, e) && (!t.from || t.from.includes(e.from)), null)   // this card is put as a gauge ({ gk, ph, by, from })
       : any('gauged', (G, me, e) => e.p === me.owner && (!t.gk || e.gk === t.gk) && (!t.ot || e.iid !== me.iid) && phOk(G, me, t.ph) && byOk(G, me, t, e) && (!t.from || t.from.includes(e.from)) && (!t.col || (e.from === 'RC' && me.pos && COL[e.fromPos] === COL[me.pos])) && (!t.hf || (e.gh != null && G.cards[e.gh] && mf(G, me, G.cards[e.gh], t.hf))));   // a card of mine is put as a gauge ({ gk, ot, col, hf: its host matches })
+    case 'arcPut': return any('arcPut', (G, me, e) => e.p === me.owner);   // your Arcana marker is put
     case 'gzdisc': return t.me ? self('ungauged', (G, me, e) => e.to === 'drop' && (!t.gk || e.gkWas === t.gk) && phOk(G, me, t.ph) && (!t.cost || e.reason === 'cost'), null) : any('gdisc', (G, me, e) => e.p === me.owner && (!t.gk || e.gk === t.gk) && e.n >= (t.n || 1));   // this gauge is discarded / n or more gauges are discarded for a cost
     case 'unmoor': return self('unmoor', () => true, zone || 'field');   // this unit unmoors (moved to another RC, or told to)
     case 'cbd': return any('cbpaid', (G, me, e) => e.p === me.owner);   // you counter-blast (["ev","n"] = how many)
     case 'lockd': return any('locked', (G, me, e) => (t.s === 'm' ? e.p === me.owner : e.p !== me.owner) && byOk(G, me, t, e));   // a card is locked ({ s: 'o' (default) | 'm', by, byf })
     case 'unlockd': return t.me ? self('unlocked', (G, me, e) => phOk(G, me, t.ph), zone || 'field') : any('unlocked', (G, me, e) => (t.s === 'o' ? e.p !== me.owner : t.s === 'x' ? true : e.p === me.owner) && (!t.ot || e.iid !== me.iid) && (!t.wf || mf(G, me, G.cards[e.iid], t.wf)) && phOk(G, me, t.ph) && (!t.end || G.phase === 'end'));   // a card is unlocked ({ me, s, ot, wf, ph, end })   // this card is put in the trigger zone (drive or damage check)
     case 'uboost': return any('boost', (G, me, e) => (t.s === 'x' || (t.s === 'o' ? e.p !== me.owner : e.p === me.owner)) && (!t.ot || e.iid !== me.iid) && (!t.wf || mf(G, me, G.cards[e.iid], t.wf)) && (!t.tg || tgOk(G, me, t.tg, e.attacker)));   // a unit of yours boosts ({ tg: the boosted unit, ot })
-    case 'scd': return any('soulCharged', (G, me, e) => e.p === me.owner && e.byP === me.owner);   // you soul-charged by your card's ability
+    case 'scd': return any('soulCharged', (G, me, e) => e.p === me.owner && e.byP === me.owner && (!t.me || (e.by === me.iid && e.type === 'auto')) && (!t.n || e.n >= t.n));   // you soul-charged by your card's ability (me: by this unit's [AUTO])
+    case 'ebd': return any('ebPaid', (G, me, e) => e.p === me.owner && (!t.me || (e.by === me.iid && e.type === 'auto')) && (!t.n || e.n >= t.n));   // you energy-blasted (me: for this unit's [AUTO] ability)
     case 'actd': return any('actUsed', (G, me, e) => e.p === me.owner && (!t.zone || e.zone === t.zone) && (!t.f || mf(G, me, G.cards[e.iid], t.f)));   // you used an [ACT] ({ zone, f })
     case 'pwup': return self('powerUp', (G, me, e) => (!t.act || e.act) && byOk(G, me, t, e), zone || 'field');   // this unit's power was raised by an ability ({ act: 1, by, byf })
     case 'uchosen': return any('chosen', (G, me, e) => { const c = G.cards[e.iid]; return !!c && c.owner === me.owner && (t.my ? e.byP === me.owner && choseOk(G, me, t.by, { by: e.by, z: e.byZone, no: G.cards[e.by] && G.cards[e.by].no }) : e.byP !== me.owner) && (!t.k || (t.k === 'v' ? c.zone === 'VC' : (t.k === 'r') === (c.zone === 'RC'))) && (!t.wf || mf(G, me, c, t.wf)); });   // a unit of yours was chosen by the opponent's card's ability
@@ -1212,14 +1263,14 @@ function mkTrig(t, z) {
     case 'endChk': return any('battleEnd', (G, me, e) => e.p === me.owner && (e.checks || []).some(i => mf(G, me, G.cards[i], t.f)));
     case 'uDisc': return any('discard', (G, me, e) => e.p === me.owner && e.iid !== me.iid && e.from === 'hand' && phOk(G, me, t.ph) && byOk(G, me, t, e));
     case 'uAtk': case 'uPlace': case 'uStood': case 'uRet': case 'uAtked': case 'uHit': case 'uSoul': case 'uBounce': {
-      const evn = { uAtk: 'attack', uPlace: ['placeRC', 'placeVC'], uStood: 'stood', uRet: t.gc ? ['leaveRC', 'retireGC'] : 'leaveRC', uAtked: 'attack', uHit: 'hit', uSoul: 'toSoul', uBounce: 'leaveRC' }[t.e];
+      const evn = { uAtk: 'attack', uPlace: ['placeRC', 'placeVC', 'placeGC'], uStood: 'stood', uRet: t.gc ? ['leaveRC', 'retireGC'] : 'leaveRC', uAtked: 'attack', uHit: 'hit', uSoul: 'toSoul', uBounce: 'leaveRC' }[t.e];
       return any(evn, (G, me, e) => {
         const id = t.e === 'uAtked' ? e.target : e.iid; const c = G.cards[id]; if (!c) return false;
         if (t.s === 'm' && c.owner !== me.owner) return false; if (t.s === 'o' && c.owner === me.owner) return false;
         if (t.e === 'uRet' && e.reason !== 'retire' && e.name !== 'retireGC') return false;
         if (t.e === 'uBounce' && e.wanted !== 'hand') return false;
         if (t.e === 'uSoul' && e.from !== 'RC') return false;
-        if (t.e === 'uPlace') { if (t.k === 'v' && e.to !== 'VC') return false; if (t.k === 'r' && e.to !== 'RC') return false; if (t.from && !t.from.includes(e.from)) return false; if (t.nfrom && t.nfrom.includes(e.from)) return false; }
+        if (t.e === 'uPlace') { if ((t.k === 'g') !== (e.name === 'placeGC')) return false; if (t.k === 'v' && e.to !== 'VC') return false; if (t.k === 'r' && e.to !== 'RC') return false; if (t.from && !t.from.includes(e.from)) return false; if (t.nfrom && t.nfrom.includes(e.from)) return false; }
         else if (t.e === 'uRet' || t.e === 'uSoul') { if (t.k === 'v') return false; }
         else { const z = t.e === 'uAtked' ? e.targetZone : c.zone; if (t.k === 'v' && z !== 'VC') return false; if (t.k === 'r' && z !== 'RC') return false; }
         if (t.wf && !mf(G, me, c, t.wf)) return false;
@@ -1270,8 +1321,8 @@ function mkAbility(a, def) {
   const label = a.as ? 'กึ่งออโต้ — ทำเอฟเฟกต์เอง' + (a.mc ? ' (ตรวจเงื่อนไขบนการ์ดเอง)' : '') + (a.mk ? ' (จ่ายคอสต์เอง)' : '') : thSteps(a.d).slice(0, 46);
   /* "paid" = how many cards the costs took (counter- / soul- / energy-blast numbers are not cards chosen for the cost) */
   const runner = function* (G, me, evt, used) { const ctx = mkCtx(me, evt); if (used && used.paid) { ctx.paid = used.paid; ctx.count = used.paid.reduce((n, x, i) => n + (a.k && a.k[i] && ['cb', 'sb', 'eb'].includes(a.k[i][0]) ? 0 : typeof x === 'number' ? x : Array.isArray(x) ? pdLen(G, me, x) : 0), 0); ctx.did = true; } yield* run(G, ctx, a.d); };
-  if (a.t === 'k') { const ab = { type: 'act', zone: zone || (isOrder ? 'order' : 'field'), limit: a.l === 'f' ? 'fight' : a.l ? 'turn' : undefined, cost, cond, label, run: runner, src: a }; if (a.lk) ab.lkey = 'K' + a.lk; if (a.as) ab.assist = true; if (a.dv) ab.divine = true; if ([].concat(ab.zone).some(z => ['drop', 'soul', 'hand', 'bind', 'damage', 'gauge', 'mbox'].includes(z))) def.actOff = true; return ab; }
-  const mk = t => { const tr = mkTrig(t, a.z); if (isOrder && tr.who === 'any' && !a.z) tr.zone = 'order'; return Object.assign({ type: 'auto', limit: a.l === 'f' ? 'fight' : a.l ? 'turn' : undefined, cost, cond, label, run: runner, src: a }, a.as ? { assist: true, optional: true } : {}, a.dv ? { divine: true } : {}, tr); };
+  if (a.t === 'k') { const ab = { type: 'act', zone: zone || (isOrder ? 'order' : 'field'), limit: a.l === 'f' ? 'fight' : a.l ? 'turn' : undefined, cost, cond, label, run: runner, src: a }; if (a.us) ab.unique = true; if (a.lk) ab.lkey = 'K' + a.lk; if (a.as) ab.assist = true; if (a.dv) ab.divine = true; if ([].concat(ab.zone).some(z => ['drop', 'soul', 'hand', 'bind', 'damage', 'gauge', 'mbox'].includes(z))) def.actOff = true; return ab; }
+  const mk = t => { const tr = mkTrig(t, a.z); if (isOrder && tr.who === 'any' && !a.z) tr.zone = 'order'; return Object.assign({ type: 'auto', limit: a.l === 'f' ? 'fight' : a.l ? 'turn' : undefined, cost, cond, label, run: runner, src: a }, a.as ? { assist: true, optional: true } : {}, a.dv ? { divine: true } : {}, a.us ? { unique: true } : {}, tr); };
   if (a.on.alt) { const k = 'L' + (LK++); const x = mk(a.on), y = mk(a.on.alt); if (a.l) { x.lkey = k + 'a'; y.lkey = k + 'a'; } return [x, y]; }
   return mk(a.on);
 }
@@ -1279,6 +1330,7 @@ function mkAbility(a, def) {
 const ABS_CACHE = new WeakMap();
 VG.fx_absCopy = function (ab, alt) { let m = ABS_CACHE.get(ab); if (!m) ABS_CACHE.set(ab, m = {}); const k = alt ? JSON.stringify(alt) : '-'; if (m[k]) return m[k]; const o = Object.assign({}, ab, { zone: 'VC' }); if (alt && ab.src && ab.src.k) o.cost = [mkCost(['alt', ab.src.k, alt])]; return (m[k] = o); };   // a copy of an ability for the vanguard (alt: its cost may also be paid that way)
 VG.fx = {
+  evAll(G, me, cs) { const ctx = mkCtx(me); return cs.every(c => ev(G, ctx, c)); },
   apply(def, ast) {
     def.abilities = (def.abilities || []).slice(); def.text = (def.text || []).slice();
     for (const a of ast.a || []) { const ab = mkAbility(a, def); if (Array.isArray(ab)) def.abilities.push(...ab); else def.abilities.push(ab); def.text.push(thAbility(a)); }
@@ -1299,6 +1351,15 @@ VG.fx = {
     }
     if (ast.o) { def.overEffect = function* (G, p, c) { yield* run(G, mkCtx(c), ast.o); }; def.text.push('เอฟเฟกต์เพิ่มเติม (เฉพาะไดรฟ์เช็ค): ' + thSteps(ast.o)); }
     if (ast.gl) def.glitter = true;
+    // PERSONA (rules 17.19)
+    if (ast.arc) { def.arc = ast.arc.map(x => x.toLowerCase()); def.text.unshift('อาร์คานา: ' + ast.arc.map(x => x.replace(/\b\w/g, y => y.toUpperCase())).join(' / ')); }
+    if (ast.rein) { def.rein = ast.rein; def.text.unshift((ast.rein.k === 'a' ? 'Awaken' : ast.rein.k === 'f' ? 'Transfigure' : 'Transform') + ': ' + ast.rein.to.replace(/\b\w/g, y => y.toUpperCase()) + (ast.rein.k === 'a' ? ' (ปลุกได้ด้วยสกิลของโทเคนออเดอร์)' : ' (เมื่อมี Arcana marker ตรงกับอาร์คานาของยูนิทนั้น 3 อันขึ้นไป)')); }
+    if (ast.arc3) { def.arc3 = 1; def.text.push('CONT (ออเดอร์โซน): วาง Arcana marker ชื่อเดียวกันในออเดอร์โซนได้สูงสุด 3 อัน'); }
+    if (ast.sk) { def.skills = ast.sk.map(k => ({ n: k.n.replace(/\b\w/g, y => y.toUpperCase()), k: k.k || null, d: k.d || [], label: (k.c ? 'ถ้า' + k.c.map(thC).join(' และ') + ' ' : '') + (k.k ? 'คอสต์ ' + k.k.map(x => mkCost(x).label).join(' + ') + ' → ' : '') + thSteps(k.d || []),
+      ok: (G, host) => { const ctx = mkCtx(host); return (!k.c || k.c.every(c => ev(G, ctx, c))) && (!k.k || k.k.map(mkCost).every(x => x.can(G, host))); } }));
+      for (const k of def.skills) def.text.push('[Skill] ' + k.n + ' — ' + k.label); }
+    if (ast.pga) { def.perGrant = ast.pga.map(g => ({ c: g.c, abs: g.a.map(a => mkAbility(a, def)).flat() }));
+      for (const g of ast.pga) def.text.push('CONT: ' + (g.c && g.c.length ? 'ในเทิร์นของคุณ ' : '') + 'ยูนิทที่มีการ์ดนี้เป็น Persona Gauge ได้รับ "' + g.a.map(thAbility).join(' / ') + '"'); }
     if (ast.nr) { def.noRide = true; def.text.unshift('CONT: การ์ดใบนี้ไรด์ไม่ได้' + (ast.bc ? ' และคอลได้เฉพาะเซอร์เคิลแถวหลังตรงกลาง' : ast.nc ? ' และคอลลง (RC) ไม่ได้' : ast.nnc ? ' และคอลปกติจากมือไม่ได้' : '')); }
     else if (ast.nnc) def.text.unshift('CONT: การ์ดใบนี้คอลปกติลง (RC) ไม่ได้');
     if (ast.ncm) { def.callOnMarker = ast.ncm; def.text.unshift('CONT: คอลปกติได้เฉพาะบน RC ที่มี ' + ast.ncm + ' marker'); }
@@ -1450,7 +1511,7 @@ function thFtail(F) {
   if (F.gmin) a.push('เกรด ' + F.gmin + ' ขึ้นไป');
   if (F.nm) a.push('"' + jn(F.nm) + '"');
   if (F.nh) a.push('ที่มีชื่อ "' + F.nh + '"' + (F.nh2 ? ' หรือ "' + F.nh2 + '"' : ''));
-  if (F.rc) a.push('<' + F.rc + '>'); if (F.na) a.push('เนชั่น ' + F.na); if (F.gl) a.push('[Glitter]'); if (F.op) a.push('พลังตั้งต้น ' + F.op[1] + (F.op[0] === '>=' ? ' ขึ้นไป' : ' หรือต่ำกว่า')); if (F.dn) a.push('ชื่อต่างจากการ์ดนี้'); if (F.dnv) a.push('ชื่อต่างจากแวนการ์ด'); if (F.sit) a.push('ชื่อเดียวกับใบที่เลือกไว้'); if (F.dist) a.push('ชื่อไม่ซ้ำกัน'); if (F.distg) a.push('เกรดไม่ซ้ำกัน'); if (F.colit) a.push('ในคอลัมน์เดียวกับใบที่เลือก');
+  if (F.rc) a.push('<' + F.rc + '>'); if (F.rc2) a.push('และ <' + F.rc2 + '>'); if (F.na) a.push('เนชั่น ' + F.na); if (F.gl) a.push('[Glitter]'); if (F.op) a.push('พลังตั้งต้น ' + F.op[1] + (F.op[0] === '>=' ? ' ขึ้นไป' : ' หรือต่ำกว่า')); if (F.dn) a.push('ชื่อต่างจากการ์ดนี้'); if (F.dnv) a.push('ชื่อต่างจากแวนการ์ด'); if (F.sit) a.push('ชื่อเดียวกับใบที่เลือกไว้'); if (F.dist) a.push('ชื่อไม่ซ้ำกัน'); if (F.distg) a.push('เกรดไม่ซ้ำกัน'); if (F.colit) a.push('ในคอลัมน์เดียวกับใบที่เลือก');
   if (F.tr) a.push(F.tr.map(t => VG.TRIG_TH[t]).join('หรือ'));
   if (F.sn) a.push('ชื่อเดียวกับการ์ดนี้'); if (F.snv) a.push('ชื่อเดียวกับแวนการ์ด');
   if (F.ns) a.push('ที่ไม่ใช่เซนทิเนล'); if (F.sen) a.push('ที่เป็นเซนทิเนล'); if (F.nov) a.push('ที่ไม่ใช่โอเวอร์ทริกเกอร์'); if (F.nn) a.push('ที่ไม่ใช่ "' + jn(F.nn) + '"');
@@ -1498,6 +1559,7 @@ function thSel(sel) {
 function thMod(m) {
   const a = [];
   if (m.power) a.push('พลัง ' + (m.power > 0 ? '+' : '') + fmtN(m.power)); if (m.shield) a.push('ชิลด์ ' + (m.shield > 0 ? '+' : '') + m.shield); if (m.crit) a.push('คริติคอล ' + (m.crit > 0 ? '+' : '') + m.crit); if (m.drive) a.push('ไดรฟ์ ' + (m.drive > 0 ? '+' : '') + m.drive);
+  if (m.autoFree) a.push('คอสต์ของ AUTO ของยูนิทนี้หายไป'); if (m.ecUp) a.push('เมื่อจะเอเนอร์จีชาร์จด้วย AUTO ของยูนิทนี้ ชาร์จเพิ่มอีก 1'); if (m.scUp) a.push('เมื่อจะโซลชาร์จด้วย AUTO ของยูนิทนี้ ชาร์จเพิ่มอีก 1'); if (m.chUp) a.push('เมื่อ AUTO ของยูนิทนี้เลือกเรียร์การ์ดของคู่ต่อสู้ เลือกได้เพิ่มอีก 1'); if (m.arc) a.push('ได้อาร์คานา "' + titleC(m.arc) + '"');
   if (m.boost) a.push('ได้ "บูสต์"'); if (m.intercept && !m.backInt) a.push('ได้ "อินเตอร์เซปต์"'); if (m.driveMin) a.push(m.driveMin === 3 ? 'ได้ "ทริปเปิลไดรฟ์"' : 'ได้ "ทวินไดรฟ์"');
   if (m.cantBeHit) a.push('ไม่ถูกโจมตีโดน'); if (m.cantAttack) a.push('โจมตีไม่ได้'); if (m.cantIntercept) a.push('อินเตอร์เซปต์ไม่ได้'); if (m.cantBoost) a.push('บูสต์ไม่ได้');
   if (m.guardMin) a.push('คู่ต่อสู้ต้องคอลการ์ดเดี้ยน' + (m.guardNs ? 'ที่ไม่ใช่เซนทิเนล' : '') + 'จากมือครั้งละ ' + m.guardMin + ' ใบขึ้นไป' + (m.guardDg ? ' โดยเกรดไม่ซ้ำกัน' : '')); if (m.noRetOpp) a.push('ไม่ถูกรีไทร์ด้วยเอฟเฟกต์การ์ดของคู่ต่อสู้');
@@ -1583,7 +1645,7 @@ function thNum(c) {
     case 'chby': return 'จำนวนครั้งที่ยูนิทของคุณถูกเลือกในเทิร์นนี้ด้วยสกิลของ' + thF(c[1] || {}, 0).trim() + (c[2] === 'order' ? 'ในออเดอร์โซน' : '');
     case 'ofdv': return 'จำนวนการ์ดในออเดอร์โซนที่ถูกคว่ำหน้าในเทิร์นนี้ด้วยสกิลแวนการ์ด' + (c[1] ? 'ที่มีชื่อ "' + c[1] + '"' : '') + 'ของคุณ';
     case 'jailn': return 'การ์ดของคู่ต่อสู้ที่ถูกขังในพริซันของคุณ';
-    case 'gz': return gkTh(c[1]) + 'ของคุณ' + (c[2] ? thFtail(c[2]) : ''); case 'gzme': return 'เกจของการ์ดนี้'; case 'memd': return 'จำนวน <Quintuplet> ชื่อต่างกันในเมมโมรี่'; case 'memn': return 'จำนวน <Quintuplet> ในเมมโมรี่'; case 'gzu': return 'จำนวนการ์ดหงายใน G โซน' + (c[1] === 'o' ? 'ของคู่ต่อสู้' : 'ของคุณ'); case 'gzit': return 'เกจของยูนิทนั้น'; case 'gztr': return 'ชนิดทริกเกอร์ที่ต่างกันในเกจของเซ็ตออเดอร์ "' + jn(c[1]) + '" ของคุณ';
+    case 'gz': return gkTh(c[1]) + 'ของคุณ' + (c[2] ? thFtail(c[2]) : ''); case 'gzme': return 'เกจของการ์ดนี้'; case 'arcn': return 'Arcana marker' + (c[1] ? ' "' + titleC(c[1]) + '"' : '') + 'ในออเดอร์โซนของคุณ'; case 'memd': return 'จำนวน <Quintuplet> ชื่อต่างกันในเมมโมรี่'; case 'memn': return 'จำนวน <Quintuplet> ในเมมโมรี่'; case 'gzu': return 'จำนวนการ์ดหงายใน G โซน' + (c[1] === 'o' ? 'ของคู่ต่อสู้' : 'ของคุณ'); case 'gzit': return 'เกจของยูนิทนั้น'; case 'gztr': return 'ชนิดทริกเกอร์ที่ต่างกันในเกจของเซ็ตออเดอร์ "' + jn(c[1]) + '" ของคุณ';
     case 'itsn': return 'การ์ดชื่อเดียวกับใบที่เลือกใน' + [].concat(c[1]).map(zth).join('/'); case 'odn': return 'originalDress ของยูนิทนี้'; case 'odpw': return 'พลังดั้งเดิมรวมของ originalDress ของยูนิทนี้'; case 'lockn': return 'การ์ดที่ถูกล็อก' + (c[1] === 'm' ? 'ของคุณ' : c[1] === 'o' ? 'ของคู่ต่อสู้' : 'ของผู้เล่นทุกคน'); case 'energy': return 'เอเนอร์จีของคุณ'; case 'bno': return 'ลำดับแบทเทิลของเทิร์นนี้'; case 'formula': return 'Formula Count ของคุณ'; case 'turn': return 'ลำดับเทิร์น'; case 'open': return 'จำนวน RC ที่ว่างของคุณ'; case 'ff': case 'tf': return 'จำนวนครั้งที่นับไว้ (' + c[1] + ')';
     case 'zd': return 'จำนวน' + (c[2] === 'g' ? 'เกรด' : 'ชื่อ') + 'ที่ต่างกันของ' + thF(c[3], 0).trim() + 'ใน' + [].concat(c[1]).map(zth).join('/');
     case 'zs': return 'จำนวน' + thF(c[2], 0).trim() + 'ใน' + [].concat(c[1]).map(zth).join('/');
@@ -1659,6 +1721,7 @@ function thC(c) {
     case 'evby': return 'สิ่งนี้เกิดขึ้น' + ({ v: 'ด้วยสกิลแวนการ์ดของคุณ', a: 'ด้วยสกิลการ์ดของคุณ', o: 'ด้วยสกิลการ์ดของคู่ต่อสู้', c: 'เป็นคอสต์ของสกิลคุณ', x: 'ด้วยสกิลการ์ด', me: 'ด้วยสกิลของการ์ดนี้เอง' }[c[1]] || '') + (c[2] ? ' (' + thFtail(c[2]).trim() + ')' : '');
     case 'wings': return c[1] === 'w' ?
  'White Wings (ไบนด์โซนของคุณมีแต่การ์ดเกรดคี่)' : 'Black Wings (ไบนด์โซนของคุณมีแต่การ์ดเกรดคู่)';
+    case 'prf': return 'คุณเพอร์โซน่าไรด์ในไฟท์นี้'; case 'arcc': return 'ออเดอร์โซนของคุณมี Arcana marker' + (c[1] ? ' "' + titleC(c[1]) + '"' : '') + ' ' + op(c[2] || '>=', c[3] == null ? 1 : c[3], 'อัน'); case 'snab': return 'ในเทิร์นนี้คุณยังไม่ได้ใช้ AUTO ของการ์ดชื่อเดียวกับการ์ดนี้'; case 'arcMe': return 'ออเดอร์โซนของคุณมี Arcana marker ตามอาร์คานาของการ์ดนี้ ' + op(c[1] || '>=', c[2] == null ? 1 : c[2], 'อัน'); case 'pawk': return (c[1] === 'evt' ? 'Persona ชื่อเดียวกับเกจนั้น' : 'Persona "' + titleC(c[1]) + '"') + ' เคยถูกปลุก (Awaken) ด้วยสกิลของการ์ดนี้ในไฟท์นี้';
     case 'second': return 'คุณเล่นทีหลัง'; case 'persona': return 'คุณเพอร์โซน่าไรด์ในเทิร์นนี้'; case 'opersona': return 'คู่ต่อสู้เพอร์โซน่าไรด์ในเทิร์นนี้'; case 'noRide': return 'คุณยังไม่ได้ไรด์ในเทิร์นนี้';
     case 'ord': return 'คุณเพลย์' + ({ n: 'นอร์มอลออเดอร์', s: 'เซ็ตออเดอร์', b: 'บลิตซ์ออเดอร์' }[c[1]] || 'ออเดอร์') + 'ในเทิร์นนี้'; case 'noOrd': return 'คุณยังไม่ได้เพลย์ออเดอร์ในเทิร์นนี้';
     case 'cnt': return ZONE_TH[c[1]] + 'ของคุณมี ' + op(c[2], c[3], 'ใบ'); case 'ocnt': return ZONE_TH[c[1]] + 'ของคู่ต่อสู้มี ' + op(c[2], c[3], 'ใบ');
@@ -1673,6 +1736,7 @@ function thC(c) {
     case 'atkVG': return 'โจมตีแวนการ์ด'; case 'didHit': return 'การโจมตีโดน'; case 'noHit': return 'การโจมตีไม่โดน'; case 'dleg': return 'แวนการ์ดของคุณอยู่ในสถานะ D-Legion'; case 'stw': return 'การ์ดนี้อยู่ในสถานะ ' + c[1] + ' ตอนออกจากสนาม'; case 'dlegd': return 'คุณ D-Legion ในเทิร์นนี้'; case 'candl': return 'D-Legion ได้'; case 'hitV': return 'การโจมตีนั้นโดนแวนการ์ด';
     case 'atk2': return 'ยูนิทที่โจมตีโจมตีมาแล้ว 2 ครั้งขึ้นไปในเทิร์นนี้'; case 'noGuard': return 'ไม่มีการ์ดถูกวางบน GC ในแบทเทิลนี้';
     case 'oretT': return 'เรียร์การ์ดคู่ต่อสู้ถูกรีไทร์ในเทิร์นนี้'; case 'otrigT': return 'คู่ต่อสู้เปิดได้ทริกเกอร์ในเทิร์นนี้';
+    case 'rdup': return 'มีเรียร์การ์ดชื่อเดียวกัน 2 ใบขึ้นไป';
     case 'phase': return 'อยู่ใน' + { m: 'เมนเฟส', b: 'แบทเทิลเฟส', r: 'ไรด์เฟส', s: 'สแตนด์เฟส', e: 'เอนด์เฟส', d: 'ดรอว์เฟส' }[c[1]] + (c[2] === 'x' ? '' : 'ของคุณ'); case 'trigPw': return c[1] === 'me' ? 'พลังของยูนิทนี้ถูกเปลี่ยนด้วยทริกเกอร์ในเทิร์นนี้' : 'ยูนิทอื่นของคุณได้รับพลังจากทริกเกอร์ในเทิร์นนี้'; case 'my': return 'ในเทิร์นของคุณ'; case 'opp': return 'ในเทิร์นของคู่ต่อสู้';
     case 'attacking': return 'ระหว่างแบทเทิลที่ยูนิทนี้โจมตี'; case 'gfirst': return 'เป็นการ์เดี้ยนที่วางเป็นอันดับแรกในแบทเทิลนี้'; case 'boosting': return 'ระหว่างแบทเทิลที่ยูนิทนี้บูสต์'; case 'bstIs': return 'ยูนิทที่ถูกบูสต์เป็น' + thF(c[1], 1);
     case 'has': return ZONE_TH[c[1]] + 'ของคุณมี' + thF(c[3], 0).trim() + ' ' + c[2] + ' ใบขึ้นไป';
@@ -1706,6 +1770,7 @@ function thStep(s) {
     case 'pksum': return 'เลือก' + thF(s[3], 0).trim() + ' สูงสุด ' + s[2] + ' ใบ ชื่อไม่ซ้ำกัน ผลรวมเกรดไม่เกิน ' + thN(s[4]).replace(/^เท่ากับ/, '') + ' จาก' + s[1].map(zth).join('หรือ');
     case 'copyab': return 'ยูนิทนี้ได้รับสกิลทั้งหมดของการ์ดที่เลือก' + (s[1] === 'f' ? ' จนจบไฟท์' : ' จนจบเทิร์น'); case 'tgall': return 'การโจมตีนี้สู้กับยูนิท' + (s[1] === 'front' ? 'แถวหน้า' : '') + 'ทั้งหมดของคู่ต่อสู้'; case 'itev': return 'สำหรับการ์ดใบนั้น'; case 'note': return '(จดไว้ว่าใช้แล้ว)'; case 'bst': return 'ยูนิทนี้บูสต์ยูนิทที่กำลังโจมตี'; case 'retarget': return 'เปลี่ยนยูนิทที่ถูกโจมตีเป็นยูนิทที่เลือก'; case 'mboost': return 'ให้' + tgt(s[1]) + 'ทั้งหมดบูสต์ยูนิทนี้พร้อมกัน'; case 'itpd': return 'สำหรับการ์ดที่ใช้จ่ายคอสต์'; case 'sina': return 'ใช้ Sinastery ของ' + (s[1] === 'it' ? 'การ์ดใบนั้น' : 'ยูนิทนี้') + ' (จ่ายคอสต์ของมันก่อน)';
     case 'itgr': return 'เฉพาะใบที่เกรด' + (s[2] === 'ne' ? 'ไม่ใช่ ' : '') + thN(s[1]); case 'itnk': return s[2] === 'same' ? 'เฉพาะใบที่ชื่อเดียวกับใบที่จำไว้' : 'เฉพาะใบที่ชื่อต่างจากใบที่จำไว้'; case 'match': return s[1] === 'rev' ? 'พลังของยูนิทนี้เท่ากับใบที่เลือกจนจบเทิร์น' : 'พลังและคริติคอลของใบที่เลือกเท่ากับยูนิทนี้จนจบเทิร์น'; case 'mv': return 'ย้าย' + (s[1] === 'me' ? 'ยูนิทนี้' : 'ใบที่เลือก') + 'ไป RC อื่น' + (s[2] && s[2].row ? (s[2].row === 'f' ? 'แถวหน้า' : 'แถวหลัง') : '') + 'ที่ว่าง';
+    case 'srcl': return 'ค้นหาการ์ดชื่อเดียวกับการ์ดที่เลือกจากเด็ค ใบละไม่เกิน 1 ใบ';
     case 'chpd': return 'สำหรับการ์ดแต่ละใบที่จ่ายคอสต์ เลือกเรียร์การ์ดชื่อเดียวกันได้ 1 ใบ'; case 'cbless': return 'เคาน์เตอร์บลาสต์ของสกิลใบนั้นลดลง ' + (s[1] || 1) + ' ในเทิร์นนี้'; case 'statto': return (s[1] === 'me' ? 'ยูนิทนี้' : 'ใบที่เลือก') + 'มี' + Object.entries(s[2]).map(([k, v]) => ({ power: 'พลัง', crit: 'คริติคอล', drive: 'ไดรฟ์', shield: 'ชิลด์' }[k] + 'เป็น ' + v)).join(' / ') + ' จนจบเทิร์น'; case 'xbattle': return 'คุณได้แบทเทิลเฟสเพิ่มอีก 1 ครั้งหลังแบทเทิลเฟสนี้';
     case 'swap': return s[1] === 'me' ? 'สลับตำแหน่งใบที่เลือกกับยูนิทนี้' : 'สลับตำแหน่งของ 2 ใบที่เลือก'; case 'actfree': return 'เลือก ACT ดั้งเดิมของใบนั้น 1 ข้อ ใช้โดยไม่จ่ายคอสต์';
     case 'declare': return 'ประกาศ 1 อย่าง (' + s[1].join(' / ') + ')';
@@ -1713,7 +1778,7 @@ function thStep(s) {
     case 'pkn': return 'เลือก' + thFn(s[4], s[2], s[3]) + 'ชื่อเดียวกันจาก' + s[1].map(zth).join('หรือ');
     case 'trset': return 'เลือก' + thF(s[2], 0).trim() + ' จากออเดอร์โซน จำนวนเท่ากับ' + thCount(s[3]) + ' จนจบเทิร์นถัดไปของคู่ต่อสู้ พลังที่เพิ่มจากทริกเกอร์ที่มีไอคอนเดียวกับเกจของการ์ดเหล่านั้นจากไดรฟ์เช็คหรือดาเมจเช็คของคุณกลายเป็น +' + s[1]; case 'dmgless': return 'จนจบเทิร์นถัดไปของคู่ต่อสู้ ดาเมจที่แวนการ์ดของคุณได้รับจากความสามารถของการ์ดลดลง ' + (s[1] || 1); case 'bsdrop': return 'นำบัดดี้โซลทั้งหมดของการ์ดนั้นลงดรอป'; case 'npm': return 'ในไฟต์นี้ คุณเพลย์ "' + (s[1] || 'การ์ดชื่อเดียวกับการ์ดนี้') + '" ในเมนเฟสของคุณไม่ได้'; case 'obindh': return 'คู่ต่อสู้เลือกการ์ดจากมือ 1 ใบ แล้วไบนด์แบบคว่ำหน้า'; case 'oreth': return 'คู่ต่อสู้นำการ์ดที่ถูกไบนด์ด้วยความสามารถของยูนิทนี้ขึ้นมือ'; case 'swaphm': return 'เลือกการ์ดจากมือ 1 ใบ และจาก Monster BOX 1 ใบ แล้วสลับที่กัน'; case 'pcf': return 'คุณและคู่ต่อสู้เปิดเผยการ์ด 3 ใบบนสุดของเด็คแล้ววางไว้ล่างสุด ถ้าเกรดรวมของคุณสูงกว่า คุณจั่ว 1 ใบ เท่ากัน ทั้งสองฝ่ายจั่ว 1 ใบ ต่ำกว่า คู่ต่อสู้จั่ว 1 ใบ'; case 'oallbot': return 'คู่ต่อสู้นำเรียร์การ์ดแถวหน้าทั้งหมดของตนไว้ล่างสุดของเด็คตามลำดับที่ต้องการ'; case 'osb1': return 'คู่ต่อสู้เลือกการ์ดจากโซลของตน 1 ใบลงดรอป'; case 'togc': return 'ย้ายยูนิทที่เลือกไปที่ GC'; case 'cset': return 'จนจบเทิร์น คอสต์ของสกิล ' + s[1].toUpperCase() + ' ดั้งเดิมของยูนิทนั้นกลายเป็น [' + s[2].map(k => mkCost(k).label).join(' + ') + ']'; case 'nofs': return 'ในไฟต์นี้ คุณจ่ายคอสต์ของสกิล FantômeSkill ของยูนิทชื่อเดียวกับการ์ดนี้ไม่ได้'; case 'markrb': return ''; case 'riderb': return 'ไรด์การ์ดที่ไบนด์เป็นคอสต์นั้นแบบเรสต์'; case 'gcas': return 'คอลการ์ดนั้นลง GC เป็นทริกเกอร์ยูนิทเกรด 0 ชิลด์ ' + (s[1] || 0) + (s[2] ? ' และจนจบแบทเทิลนั้น เมื่อจะถูกรีไทร์จาก GC ให้ไบนด์แทน' : ''); case 'mgc': return 'ย้ายการ์ดนี้ไปที่ GC'; case 'xtgt': return 'จนจบเทิร์น เมื่อยูนิทนี้โจมตีแวนการ์ด จะสู้กับแวนการ์ดและยูนิทบน RC ของใบที่เลือกด้วย'; case 'musto': return 'ตอนเอนด์เฟสของเทิร์นนั้น เมื่อมิวสิกนั้นจะลงดรอปจาก RC ให้นำเข้าโซลแทน'; case 'vgc4': return 'จนจบเทิร์น ถ้าเป็นแบทเทิลที่ 4 ของเทิร์น สกิล CONT ทั้งหมดของแวนการ์ดของคุณถูกยกเลิก'; case 'swapsg': return 'ถ้าเปิดเผยแล้ว เลือกยูนิทเกรดเดียวกันจาก Monster BOX แล้วสลับกับการ์ดนั้น'; case 'nooc': return 'ในไฟต์นี้ ใช้สกิล Overcharge ของการ์ดชื่อเดียวกับการ์ดนี้ไม่ได้'; case 'ngg': return 'ในแบทเทิลที่ยูนิทนี้โจมตีในเทิร์นนี้ คู่ต่อสู้คอลการ์ดเกรดเดียวกับยูนิทที่เลือกจากมือลง GC ไม่ได้'; case 'rtsg': return 'เลือกเรียร์การ์ดของคู่ต่อสู้ที่มีเกรดเท่ากับการ์ดที่คอลใบใดใบหนึ่ง แล้วรีไทร์'; case 'pwmatch': return 'เพิ่มหรือลดพลังของยูนิทที่เลือกให้เท่ากับพลังของยูนิทนี้จนจบเทิร์น'; case 'pw0': return 'จนจบเทิร์น เพิ่มหรือลดพลังของยูนิทแถวหน้าทั้งหมดของคู่ต่อสู้ให้เป็น 0'; case 'pkg1': return ''; case 'omvf': return 'คู่ต่อสู้เลือกเรียร์การ์ดแถวหลังของตน 1 ใบ แล้วย้ายไป RC แถวหน้าที่ว่าง'; case 'or2': return 'จนจบเทิร์น เมื่อทำเอฟเฟกต์ "เลือก 1 อย่าง" ของ "' + s[1] + '" ให้ทำ 2 อย่างแทน'; case 'less': return 'จนจบเทิร์น ' + (s[1].it ? 'การ์ดที่ใช้สกิลของยูนิทที่เลือก' : 'การ์ดที่' + (s[1].kind === 'rem' ? 'นำออกจากเกม' : 'ทิ้งจากมือ') + 'เป็นคอสต์ของ "' + s[1].nm + '"') + ' ลดลง ' + (s[1].n || 1) + ' ใบ' + (s[1].keep ? '' : ' (ครั้งถัดไป)'); case 'pkx': return 'จนจบเทิร์น เมื่อสกิลของ' + (s[1].it ? 'ยูนิทที่เลือก' : ' "' + s[1].nm + '"') + 'ต้องเลือกการ์ด 1 ใบจาก' + (s[1].zone === 'field' ? 'ยูนิท' : ZONE_TH[s[1].zone]) + ' ให้เลือกได้สูงสุด ' + s[1].to + ' ใบแทน'; case 'ncd': return 'จนจบเทิร์น คุณคอลการ์ดจากดรอปไม่ได้'; case 'asset': return 'การ์ดนั้นนับเป็นเซ็ตออเดอร์จนจบไฟต์นี้'; case 'malg': return 'ค้นหาทริกเกอร์การ์ดได้สูงสุด 1 ใบจากเด็ค มือ หรือดรอป วางแบบหงายเป็นเกจของการ์ดนั้น แล้วสับเด็ค' + ((s[1] || []).length ? ' ถ้านำมาจาก' + s[1].map(z => ZONE_TH[z]).join('หรือ') + ' จั่วการ์ด 1 ใบ' : ''); case 'alccb': return 'ในเทิร์นนี้ ครั้งถัดไปที่คุณ Alchemagic คอสต์ลดลง เคาน์เตอร์บลาสต์ ' + (s[1] || 1); case 'cbl': return 'จนจบเทิร์น เคาน์เตอร์บลาสต์' + (s[1].keep ? '' : 'ครั้งถัดไป') + 'ที่จ่าย' + (s[1].play ? 'เพื่อเพลย์' : 'เป็นคอสต์สกิลของ') + (s[1].nm ? ' "' + jn(s[1].nm) + '"' : s[1].nh ? 'การ์ดที่มีชื่อ "' + s[1].nh + '"' : s[1].rc ? ' <' + s[1].rc + '>' : 'การ์ด') + ' ลดลง ' + (s[1].n || 1);
     case 'otk': return 'วาง "' + jn(s[1]) + '" โทเคนในออเดอร์โซน';
-    case 'rideonly': return 'จนจบไฟท์นี้ คุณไรด์การ์ด' + (s[1].gmin ? 'เกรด ' + s[1].gmin + ' ขึ้นไป' : '') + 'ที่ไม่มี "' + s[1].nh + '" ในชื่อไม่ได้'; case 'nocall': return 'จนจบเทิร์น คุณคอลการ์ด' + (s[1] === 'sn' ? 'ชื่อเดียวกับยูนิทนี้' : ' "' + jn(s[1]) + '"') + 'จากมือลง RC ไม่ได้'; case 'itrd': return 'สำหรับการ์ดที่ทิ้งตอนไรด์จากไรด์เด็คในเทิร์นนี้';
+    case 'rideonly': return 'จนจบไฟท์นี้ คุณไรด์การ์ด' + (s[1].gmin ? 'เกรด ' + s[1].gmin + ' ขึ้นไป' : '') + 'ที่ไม่มี "' + s[1].nh + '" ในชื่อไม่ได้'; case 'become': return 'จนจบไฟท์นี้ คุณเป็น "' + s[1] + '"' + (s[2] ? ' และคอลการ์ดยูนิทที่มี "' + s[2] + '" ในชื่อไม่ได้' : ''); case 'nocall': return 'จนจบเทิร์น คุณคอลการ์ด' + (s[1] === 'sn' ? 'ชื่อเดียวกับยูนิทนี้' : ' "' + jn(s[1]) + '"') + 'จากมือลง RC ไม่ได้'; case 'itrd': return 'สำหรับการ์ดที่ทิ้งตอนไรด์จากไรด์เด็คในเทิร์นนี้';
     case 'itgin': return 'เฉพาะใบที่เกรดตรงกับการ์ดที่เปิดได้'; case 'stx': return 'ยูนิทเหล่านั้นออกจากสถานะ ' + s[1];
     case 'od': return 'overDress ' + (s[1] === 'me' ? 'การ์ดนี้' : 'การ์ดใบนั้น') + 'ทับ' + thF(s[2], 1).trim() + 'บน RC ของคุณ (สแตนด์)';
     case 'win': return 'คุณชนะไฟท์นี้'; case 'regoff': return 'การ์ดนี้ไม่นับเป็น Regalis Piece ของไฟท์นี้'; case 'fus': return 'เลือกการ์ดบนเซอร์เคิลของคุณ 1 ใบ หงายหน้าแล้วสแตนด์';
@@ -1736,7 +1801,7 @@ function thStep(s) {
     case 'opt': return thSteps(s[1]); case 'sb': return 'โซลบลาสต์ ' + thN(s[1]); case 'asn': return 'จนจบเทิร์น การ์ดนี้เปลี่ยนชื่อเป็น "' + jn(s[1]) + '"'; case 'gzun': return ''; case 'ith': return '';
     case 'xturn': { const o = s[1] || {}; return 'คุณได้เทิร์นเพิ่มเติม 1 เทิร์น' + (o.skipRM ? ' (ข้ามไรด์เฟสและเมนเฟส' + (o.vmod && o.vmod.drive ? ' และแวนการ์ดได้ไดรฟ์ ' + o.vmod.drive : '') + ')' : '') + (o.skipR ? ' (ข้ามไรด์เฟส' + (o.noStr ? ' และสไตรด์ไม่ได้' : '') + ')' : ''); }
     case 'gzt': { const o = s[3] || {}; return 'นำการ์ด ' + thN(s[1]) + ' ใบจากบนสุดของเด็คไปเป็น' + gkTh(s[2]) + (o.host === 'me' ? 'ของการ์ดนี้' : o.host ? 'ของยูนิทนั้น' : '') + (o.fd ? ' แบบคว่ำหน้า' : ' แบบหงายหน้า'); }
-    case 'gzre': return 'นำ' + gkTh(s[1]) + 'ทั้งหมดของคุณไปไว้ที่ยูนิทนั้น'; case 'gzok': return 'จนจบไฟท์ คุณมี' + gkTh(s[1]) + 'ได้'; case 'gztk': return 'นำ ' + s[1].replace(/\b\w/g, x => x.toUpperCase()) + ' โทเคน ' + thN(s[2]) + ' ใบไปเป็นเกจ Plant ของยูนิทนั้น'; case 'gless': return 'จนจบเทิร์น ออเดอร์ใบถัดไปที่คุณเพลย์ลดคอสต์เกจลง 1';
+    case 'gzre': return 'นำ' + gkTh(s[1]) + 'ทั้งหมดของคุณไปไว้ที่ยูนิทนั้น'; case 'gzok': return 'จนจบไฟท์ คุณมี' + gkTh(s[1]) + 'ได้'; case 'seesAwk': return 'เลือกเรียร์การ์ด <P3> ที่มี Persona Gauge 1 ใบ แล้ว [คอสต์: ไบนด์การ์ดชื่อเดียวกับยูนิทนั้นจากโซลหรือดรอป 1 ใบ] ปลุกพลัง (Awaken) Persona Gauge ของยูนิทนั้น'; case 'seq': return thSteps(s[1]); case 'useSk': return 'เลือก [Skill] 1 อย่างจาก Persona Gauge ของยูนิทนี้แล้วใช้'; case 'rein': return (s[1] === 'a' ? 'ปลุกพลัง (Awaken)' : s[1] === 'f' ? 'Transfigure' : 'Transform') + ' Persona Gauge ' + (s[2] === 'all' ? 'ทั้งหมดที่ทำได้ของยูนิท' + thF(s[3] || {}, 0) + 'ของคุณ' : s[2] === 'me' ? 'ของยูนิทนี้' : 'นั้น') + ' (วางโทเคน Persona ที่ตรงกันเป็นเกจของยูนิทเดิม)'; case 'arcm': return 'วาง Arcana marker ' + (s[1] === 'nm' ? '"' + titleC(s[2]) + '" ' : 'ตามอาร์คานาของ' + (s[1] === 'me' ? 'ยูนิทนี้' : 'ยูนิทนั้น') + ' ') + 'ในออเดอร์โซนของคุณ'; case 'gztk': return s[4] === 'per' ? 'วางโทเคน ' + titleC(s[1]) + ' เป็น Persona Gauge ของ' + (s[3] === 'me' ? 'ยูนิทนี้' : s[3] === 'vg' ? 'แวนการ์ดของคุณ' : 'ยูนิทนั้น') : 'นำ ' + s[1].replace(/\b\w/g, x => x.toUpperCase()) + ' โทเคน ' + thN(s[2]) + ' ใบไปเป็นเกจ Plant ของยูนิทนั้น'; case 'gless': return 'จนจบเทิร์น ออเดอร์ใบถัดไปที่คุณเพลย์ลดคอสต์เกจลง 1';
     case 'noact': return 'จนจบเทิร์น คุณใช้ ACT ของ' + (s[1] === 'sn' ? 'การ์ดชื่อเดียวกับใบนี้' : ' "' + jn(s[1]) + '"') + 'ไม่ได้';
     case 'itin': return 'เฉพาะใบที่ยังอยู่ใน' + [].concat(s[1]).map(z => ZONE_TH[z] || z).join('/'); case 'rvu': return 'เปิดเผยการ์ดจากบนสุดของเด็คจนกว่าจะเจอ' + thF(s[1], 0).trim(); case 'persona': return 'เพอร์โซน่าไรด์ทำงาน (จั่ว 1 ใบ แถวหน้า +10000)'; case 'noride': return 'คุณไรด์ไม่ได้อีกจนจบเทิร์น';
     case 'opp': return 'คู่ต่อสู้: ' + thSteps(s[1]); case 'each': return 'ทำกับแต่ละใบ: ' + thSteps(s[1]); case 'rep': return 'ทำซ้ำ ' + thN(s[1]) + ' ครั้ง: ' + thSteps(s[2]); case 'stop': return 'จบเอฟเฟกต์';
@@ -1806,7 +1871,7 @@ function thTrig(t) {
     case 'ustate': s = 'เมื่อยูนิทนี้เข้าสู่สถานะ ' + t.n + ph; break;
     case 'unlockd': s = 'เมื่อ' + (t.me ? 'ยูนิทนี้' : (t.s === 'o' ? 'เรียร์การ์ดของคู่ต่อสู้' : 'ยูนิท' + (t.ot ? 'อื่น' : '') + 'ของคุณ') + thFtail(t.wf)) + 'ถูกปลดล็อก' + (t.end ? 'ในเอนด์เฟส' : '') + ph; break;
     case 'uboost': s = 'เมื่อยูนิท' + (t.ot ? 'อื่น' : '') + (t.s === 'x' ? 'ของผู้เล่นคนใดก็ตาม' : t.s === 'o' ? 'ของคู่ต่อสู้' : 'ของคุณ') + 'บูสต์' + thTg(t.tg); break;
-    case 'scd': s = 'เมื่อคุณโซลชาร์จด้วยสกิลการ์ดของคุณ'; break; case 'actd': s = 'เมื่อคุณใช้ ACT' + (t.zone === 'order' ? ' ของการ์ดในออเดอร์โซน' : '') + (t.f ? ' (' + thF(t.f, 0).trim() + ')' : ''); break;
+    case 'scd': s = t.me ? 'เมื่อคุณโซลชาร์จด้วย AUTO ของยูนิทนี้' : 'เมื่อคุณโซลชาร์จด้วยสกิลการ์ดของคุณ'; break; case 'ebd': s = t.me ? 'เมื่อคุณจ่ายเอเนอร์จีบลาสต์เป็นคอสต์ของ AUTO ของยูนิทนี้' : 'เมื่อคุณจ่ายเอเนอร์จีบลาสต์'; break; case 'arcPut': s = 'เมื่อ Arcana marker ของคุณถูกวาง'; break; case 'actd': s = 'เมื่อคุณใช้ ACT' + (t.zone === 'order' ? ' ของการ์ดในออเดอร์โซน' : '') + (t.f ? ' (' + thF(t.f, 0).trim() + ')' : ''); break;
     case 'pwup': s = 'เมื่อพลังของยูนิทนี้ถูกเพิ่มด้วย' + (t.act ? ' ACT' : 'สกิล') + by; break; case 'uchosen': s = 'เมื่อ' + (t.k === 'r' ? 'เรียร์การ์ด' : 'ยูนิท') + 'ของคุณ' + thFtail(t.wf) + 'ถูกเลือกด้วยสกิล' + (t.my ? 'ของ' + thBy(t.by) : 'การ์ดของคู่ต่อสู้'); break;
     case 'restd': s = 'เมื่อยูนิทนี้ถูกเรสต์' + by; break;
     case 'rvd': s = 'เมื่อการ์ด' + ({ o: 'ของคู่ต่อสู้', x: '' }[t.s] || 'ของคุณ') + thFtail(t.f) + 'ถูกเปิดเผย' + by; break;
@@ -1862,7 +1927,7 @@ function thConds(list) {
   return (when.length ? when.map(thC).join(' ') + ' ' : '') + (rest.length ? 'ถ้า' + rest.map(thC).join(' และ') + ' ' : '');
 }
 function thAbility(a) {
-  const head = { a: 'AUTO', k: 'ACT', c: 'CONT' }[a.t] + (a.z ? ' (' + (Array.isArray(a.z) ? a.z.map(z => ZTH[z]).join('/') : ZTH[a.z]) + ')' : '') + (a.l === 'f' ? ' 1/ไฟท์' : a.l ? ' 1/เทิร์น' : '') + (a.dv ? ' [Divine Skill — ใช้ได้ 1 ครั้งต่อไฟท์]' : '') + ': ';
+  const head = { a: 'AUTO', k: 'ACT', c: 'CONT' }[a.t] + (a.z ? ' (' + (Array.isArray(a.z) ? a.z.map(z => ZTH[z]).join('/') : ZTH[a.z]) + ')' : '') + (a.l === 'f' ? ' 1/ไฟท์' : a.l ? ' 1/เทิร์น' : '') + (a.us ? ' [Unique Skill — การ์ดทุกใบของคุณรวมกันใช้ Unique Skill ได้ 1 ครั้งต่อไฟท์]' : '') + (a.dv ? ' [Divine Skill — ใช้ได้ 1 ครั้งต่อไฟท์]' : '') + ': ';
   const cond = thConds(a.c);
   const cost = a.k ? '[' + a.k.map(k => mkCost(k).label).join(' + ') + '] → ' : '';
   if (a.t === 'c') return head + cond + (a.s ? thT(a.s) : 'ยูนิทนี้') + ' ' + thMod(a.m) + (a.per ? ' ต่อ' + thCount(a.per) : '');
