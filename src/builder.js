@@ -46,7 +46,7 @@ function matches() {
     if (r.t === 'X' && !isG(r)) return false;
     if (/\/T\d+(EN)?$/.test(r.no)) return false;   // token cards (token set orders such as SEES) are made by skills, not put in decks
     if (VG.DB.jp && !r.jno && !isG(r)) return false;   // the pool is the Japanese card list
-    if (B.nation && r.nation && r.nation !== B.nation) return false;
+    if (B.nation && r.nation && r.nation !== B.nation && r.nation2 !== B.nation) return false;
     if (B.grade !== 'all') { if (r.grade == null) return false; if (B.grade === '4' ? r.grade < 4 : r.grade !== +B.grade) return false; }
     if (B.type === 'unit' && !(r.t === 'U' && !r.trig)) return false;
     if (B.type === 'trig' && !r.trig) return false;
@@ -60,7 +60,7 @@ function matches() {
 }
 function meta(r) {
   const a = [];
-  if (r.nation) a.push(r.nation); if (r.race) a.push(r.race);
+  if (r.nation) a.push(r.nation + (r.nation2 ? ' / ' + r.nation2 : '')); if (r.race) a.push(r.race);
   if (r.t === 'U') a.push(r.power + (r.shield != null ? ' / ชิลด์ ' + r.shield : ''));
   if (r.t === 'O') a.push('ออเดอร์'); if (r.t === 'S') a.push('เซ็ตออเดอร์'); if (r.t === 'B') a.push('บลิตซ์ออเดอร์'); if (r.t === 'C') a.push('ไรด์เด็คเครสต์');
   if (r.trig) a.push(TRIG[r.trig] + ' trigger');
@@ -85,7 +85,7 @@ function rowHTML(r) {
     + '<b class="cg' + (r.trig ? ' t-' + r.trig : '') + '">' + (r.grade == null ? '—' : 'G' + r.grade) + '</b>'
     + (st ? '<i class="st st-' + st[0] + '">' + st[1] + '</i>' : '')
     + (have || inRide ? '<span class="have">' + (have ? '×' + have : '') + (inRide ? (have ? ' ' : '') + 'R' : '') + '</span>' : '') + '</button>'
-    + '<span class="tn" title="' + esc(r.name + (r.jname && r.jname !== r.name ? ' · ' + r.jname : '') + ' · ' + meta(r)) + '">' + esc(r.name) + '</span>'
+    + '<span class="tn" title="' + esc(r.name + (r.jname && r.jname !== r.name ? ' · ' + r.jname : '') + ' · ' + meta(r)) + '">' + esc(U.dn(r)) + '</span>'
     + '<span class="ca">'
     + (canRide ? '<button type="button" class="mini" data-add="ride"' + (inRide || (full && !inRide) ? ' disabled' : '') + ' title="ใส่ในไรด์เด็ค">ไรด์</button>' : '')
     + (canMain ? '<button type="button" class="mini" data-sub="1"' + (have ? '' : ' disabled') + ' aria-label="ลด 1 ใบ">−</button><button type="button" class="mini pri" data-add="' + (g ? 'g' : 'main') + '"' + (full || (g && gTotal() >= 16) ? ' disabled' : '') + ' aria-label="' + (g ? 'เพิ่ม 1 ใบใน G โซน' : 'เพิ่ม 1 ใบ') + '">+</button>' : '') + '</span></div>';
@@ -112,7 +112,7 @@ function renderDeck() {
   const bar = (lb, n, max, cls, inner) => '<div class="gz ' + (cls || '') + '"><span>' + lb + '</span><b>' + n + '<i>/' + max + '</i></b><em>' + (inner || '<u style="width:' + Math.min(100, n / max * 100) + '%"></u>') + '</em></div>';
   const seg = [['crit', k.crit], ['draw', k.draw], ['front', k.front], ['heal', k.heal], ['over', k.over]].map(([t, n]) => (n ? '<u class="t-' + t + '" style="width:' + (n / 16 * 100) + '%" title="' + TRIG[t] + ' ' + n + '"></u>' : '')).join('');
   const gs = [k.g[0] || 0, k.g[1] || 0, k.g[2] || 0, k.g[3] || 0, k.g[4] || 0]; const gmax = Math.max(1, ...gs);
-  $('#bdSum').innerHTML = bar('MAIN', k.main, 50, k.main === 50 ? 'ok' : 'bad') + bar('TRIGGER', k.trig, 16, k.trig === 16 ? 'ok' : 'bad', seg) + bar('SENTINEL', k.sent, 4, k.sent > 4 ? 'bad' : k.sent === 4 ? 'ok' : '')
+  $('#bdSum').innerHTML = bar('เมน', k.main, 50, k.main === 50 ? 'ok' : 'bad') + bar('ทริกเกอร์', k.trig, 16, k.trig === 16 ? 'ok' : 'bad', seg) + bar('เซนทิเนล', k.sent, 4, k.sent > 4 ? 'bad' : k.sent === 4 ? 'ok' : '')
     + '<div class="curve" aria-label="จำนวนการ์ดตามเกรด">' + gs.map((n, g) => '<span><u style="height:' + (n / gmax * 100) + '%"></u><b>' + n + '</b><i>G' + g + (g === 4 ? '+' : '') + '</i></span>').join('') + '</div>'
     + '<div class="gz-line">' + (r.nation ? '<b>' + esc(r.nation) + '</b>' : '') + '<i>คริ ' + k.crit + ' · ดรอว์ ' + k.draw + ' · ฟรอนต์ ' + k.front + ' · ฮีล ' + k.heal + ' · โอเวอร์ ' + k.over + (k.order ? ' · ออเดอร์ ' + k.order : '') + '</i></div>';
   $('#bdChecks').innerHTML = (r.errors.length ? r.errors.map(e => '<div class="e">• ' + esc(e) + '</div>').join('') : '<div class="g">ผ่านกฎสร้างเด็ค D Standard</div>')
@@ -121,22 +121,22 @@ function renderDeck() {
   let h = '';
   for (let g = 0; g <= 3; g++) {
     const no = B.ride.find(x => { const c = VG.card(x); return c.type === 'unit' && c.grade === g; });
-    h += '<div class="rslot' + (no ? '' : ' empty') + '"' + (no ? ' data-no="' + esc(no) + '"' : '') + '><span class="rl">G' + g + '</span>' + (no ? '<button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(VG.card(no).name) + '">' + thumb(no, 'md') + '</button><span class="tn">' + esc(VG.card(no).name) + '</span><button type="button" class="mini rx" data-unride="' + esc(no) + '" aria-label="เอาออกจากไรด์เด็ค">×</button>'
+    h += '<div class="rslot' + (no ? '' : ' empty') + '"' + (no ? ' data-no="' + esc(no) + '"' : '') + '><span class="rl">G' + g + '</span>' + (no ? '<button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(VG.card(no).name) + '">' + thumb(no, 'md') + '</button><span class="tn">' + esc(U.dn(VG.card(no))) + '</span><button type="button" class="mini rx" data-unride="' + esc(no) + '" aria-label="เอาออกจากไรด์เด็ค">×</button>'
       : '<span class="cth md ph"></span><span class="tn">กด "ไรด์" ที่การ์ดเกรด ' + g + '</span>') + '</div>';
   }
   const crest = B.ride.find(x => VG.card(x).type === 'crest');
-  h += '<div class="rslot' + (crest ? '' : ' empty') + '"' + (crest ? ' data-no="' + esc(crest) + '"' : '') + '><span class="rl">CREST</span>' + (crest ? '<button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(VG.card(crest).name) + '">' + thumb(crest, 'md') + '</button><span class="tn">' + esc(VG.card(crest).name) + '</span><button type="button" class="mini rx" data-unride="' + esc(crest) + '" aria-label="เอาเครสต์ออก">×</button>'
+  h += '<div class="rslot' + (crest ? '' : ' empty') + '"' + (crest ? ' data-no="' + esc(crest) + '"' : '') + '><span class="rl">CREST</span>' + (crest ? '<button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(VG.card(crest).name) + '">' + thumb(crest, 'md') + '</button><span class="tn">' + esc(U.dn(VG.card(crest))) + '</span><button type="button" class="mini rx" data-unride="' + esc(crest) + '" aria-label="เอาเครสต์ออก">×</button>'
     : '<span class="cth md ph"></span><span class="tn">ไม่มีเครสต์ (ไม่มีเอเนอร์จี)</span>' + (defaultCrest().length ? '<button type="button" class="mini" data-crest="1">ใส่ Energy Generator</button>' : '')) + '</div>';
   $('#bdRide').innerHTML = h;
   // main deck: tiles grouped by grade
   const ents = [...B.main].map(([no, n]) => ({ no, n, c: VG.card(no) })).sort((a, b) => a.c.name.localeCompare(b.c.name));
-  const groups = [['GRADE 4+', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade >= 4], ['GRADE 3', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 3], ['GRADE 2', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 2], ['GRADE 1', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 1], ['GRADE 0', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 0], ['TRIGGER', e => !!e.c.trigger], ['ORDER', e => e.c.type === 'order'], ['OTHER', e => e.c.type !== 'unit' && e.c.type !== 'order']];
+  const groups = [['เกรด 4+', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade >= 4], ['เกรด 3', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 3], ['เกรด 2', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 2], ['เกรด 1', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 1], ['เกรด 0', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 0], ['ทริกเกอร์', e => !!e.c.trigger], ['ออเดอร์', e => e.c.type === 'order'], ['อื่นๆ', e => e.c.type !== 'unit' && e.c.type !== 'order']];
   h = '';
   for (const [lb, f] of groups) {
     const g = ents.filter(f); if (!g.length) continue;
     h += '<div class="bd-group"><span>' + lb + '</span><span>' + g.reduce((s, e) => s + e.n, 0) + ' ใบ</span></div><div class="dgrid">';
     for (const e of g) h += '<div class="drowb" data-no="' + esc(e.no) + '"><button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(e.c.name) + '">' + thumb(e.no, 'md') + '<span class="have">×' + e.n + '</span>' + (e.c.auto ? '' : '<i class="st st-m">ทำเอง</i>') + '</button>'
-      + '<span class="tn" title="' + esc(e.c.name) + '">' + esc(e.c.name) + '</span>'
+      + '<span class="tn" title="' + esc(e.c.name) + '">' + esc(U.dn(e.c)) + '</span>'
       + '<span class="qty"><button type="button" class="mini" data-sub="1" aria-label="ลด 1 ใบ">−</button><button type="button" class="mini pri" data-add="main"' + (copies(nameOf(e.c)) >= (e.c.lim || 4) ? ' disabled' : '') + ' aria-label="เพิ่ม 1 ใบ">+</button></span></div>';
     h += '</div>';
   }

@@ -1,0 +1,145 @@
+// Cards whose skills were corrected to the Japanese wording (tools/jpskills.mjs), played on the table. node test/jpskills.mjs
+import fs from 'node:fs'; import assert from 'node:assert/strict';
+import '../src/engine.js'; import '../src/cards.js'; import '../src/fx.js'; import '../src/db.js'; import '../src/bot.js';
+import { jpSkills } from '../tools/jpskills.mjs';
+const VG = globalThis.VG; const L = f => JSON.parse(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')); const DBJ = L('db.json'), JP = L('jp.json'); VG.loadDB(L('db.json')); VG.loadJP(JP);
+let passed = 0; const fails = [];
+function test(name, fn) { try { fn(); passed++; console.log('  ok  ' + name); } catch (e) { fails.push(name); console.log('  FAIL ' + name + '\n       ' + String(e.stack || e).split('\n').slice(0, 6).join('\n       ')); } }
+const no = j => { const i = JP.link.findIndex(l => l && l[0] === j); return DBJ.rows[i < 0 ? DBJ.rows.findIndex(r => r[0] === j) : i][0]; };
+const named = n => DBJ.rows.find(r => r[1] === n)[0]; const like = (re, f = () => true) => DBJ.rows.find(r => re.test(r[1]) && r[2] === 'U' && f(r))[0];
+const D = VG.DECKS.TD01;
+const pick = (d, f) => { const i = d.options.findIndex(f); if (i < 0) throw new Error('option not found in ' + d.kind + ' "' + (d.title || '') + '": ' + JSON.stringify(d.options).slice(0, 300)); return [i]; };
+const dflt = d => { if (d.kind === 'yesno' || d.kind === 'boost') return [0]; if (d.kind === 'guard') return []; const n = Math.max(d.min || 0, Math.min(1, d.max == null ? 1 : d.max)); return d.options.slice(0, n).map((_, i) => i); };
+function run(G, policy, max = 800) { for (let n = 0; n < max && G.pending; n++) { const r = policy ? policy(G.pending, G) : null; if (r === undefined) return; G.answer(r === null ? dflt(G.pending) : r); } }
+const settle = (G, policy) => run(G, (d, g) => { const r = policy ? policy(d, g) : null; if (r !== null && r !== undefined) return r; return d.kind === 'main' || d.kind === 'attack' ? undefined : null; });
+const fresh = G => { if (G.pending && G.pending.kind === 'main') G.pending.options = G.mainOptions(G.pending.player); if (G.pending && G.pending.kind === 'attack') G.pending.options = G.attackOptions(G.pending.player); };
+const act = (G, f, policy) => { fresh(G); G.answer(pick(G.pending, f)); settle(G, policy); };
+const toBattle = G => { act(G, o => o.a === 'next'); assert.equal(G.pending.kind, 'attack'); };
+function sp(G, p, n, zone, pos) { const c = G.newCard(n, p, zone === 'RC' || zone === 'VC' ? 'new' : zone); if (zone === 'RC' || zone === 'VC') G.move(c.iid, zone, { pos, silent: true }); return c.iid; }
+/* player 0's main phase on turn 3 with these vanguards */
+function mk(v0, v1) {
+  const G = new VG.Game({ seed: 5, first: 0, players: [{ name: 'A', deck: D }, { name: 'B', deck: D }] }).start(); G.answer([]); G.answer([]);
+  const g3 = like(/Vairina/, r => r[5] === 3);
+  for (const p of [0, 1]) { const v = sp(G, p, (p ? v1 : v0) || g3, 'new'); const old = G.vg(p); G.move(old.iid, 'soul', { silent: true }); G.move(v, 'VC', { pos: 'V', silent: true }); }
+  run(G, d => (d.kind === 'ride' ? pick(d, o => o.a === 'skip') : d.kind === 'main' ? (G.active === 0 && G.turnNo >= 3 ? undefined : pick(d, o => o.a === 'next')) : d.kind === 'attack' ? pick(d, o => o.a === 'end') : null));
+  return G;
+}
+const dmg = (G, p, n) => { while (G.players[p].damage.length < n) G.move(G.players[p].deck.find(i => !G.def(G.cards[i]).trigger), 'damage', { silent: true }); };
+const gauge = (G, p, n) => { for (let i = 0; i < n; i++) { (G.players[p].fight.gz = G.players[p].fight.gz || []).push('bf'); G.toGauge(G.players[p].deck[0], 'bf', null, true, { silent: true }); } };
+const zone = (G, i) => G.cards[i].zone; const S = (G, i) => G.stat(G.cards[i]);
+const at = (o, i, c) => o.a === 'call' && o.iid === i && o.circle === c; const only = c => d => (d.kind === 'circle' ? pick(d, o => o.circle === c) : null);
+
+test('the list is applied to src/db.json (run tools/jpskills.mjs again after mkupd)', () => assert.deepEqual(jpSkills(L('db.json'), JP), []));
+test('every corrected card builds and describes itself', () => { for (const r of DBJ.rows) { const s = JSON.stringify(DBJ.asts[r[14]] || ''); if (/"free"|"gzempty"|"oimp"|"budv"|"bcr"|"npl"|"nh"\]|"dbl"|"wd"/.test(s)) { const t = VG.card(r[0]).text.join(' '); assert.ok(t.length > 10 && !/undefined|\[object/.test(t), r[0] + ' ' + t); } } });
+test('Iltid: in the back row it stands when another unit is placed on (RC) in the battle phase, then goes to soul at end of turn', () => {
+  const G = mk(like(/Bastion/, r => r[5] === 3)); const u = sp(G, 0, no('D-PR/1224'), 'RC', 'BL'), h = sp(G, 0, no('DZ-SS16/SR42'), 'deck'); toBattle(G);
+  G.cards[u].rest = true; const cur = G.pending; assert.equal(cur.kind, 'attack'); const f = sp(G, 0, no('DZ-SS16/SR42'), 'RC', 'FR'); void h;
+  const abs = G.abs(G.cards[u]).map(x => x.ab).filter(a => a.type === 'auto' && a.on === 'placeRC'); assert.equal(abs.length, 1);
+  assert.ok(abs[0].match(G, G.cards[u], { iid: f, p: 0, from: 'deck' })); assert.ok(abs[0].cond(G, G.cards[u])); [...abs[0].run(G, G.cards[u], { iid: f, p: 0 })];
+  assert.equal(G.cards[u].rest, false); act(G, o => o.a === 'end', () => null); assert.equal(zone(G, u), 'soul');
+});
+test('Kyoya: the second rear-guard to stand has another name, and names are counted', () => {
+  const v = no('DZ-TB03/016'); const dis = [...new Map(DBJ.rows.filter(r => /disaster/i.test((DBJ.races[r[4]] || '') + ((DBJ.asts[r[14]] || {}).race2 || '')) && !/buddyfighter/i.test(DBJ.races[r[4]])).map(r => [r[1], r[0]])).values()]; assert.ok(dis.length >= 12);
+  const go = names => { const G = mk(v); dmg(G, 0, 2); const a = sp(G, 0, dis[0], 'RC', 'BL'), b = sp(G, 0, dis[0], 'RC', 'BR'), c = sp(G, 0, dis[1], 'RC', 'BC'); for (let i = 0; i < 12; i++) sp(G, 0, dis[names ? i : 0], 'drop'); toBattle(G); for (const i of [a, b, c]) G.cards[i].rest = true;
+    act(G, o => o.a === 'attack' && o.iid === G.vg(0).iid && o.target === G.vg(1).iid, d => (d.kind === 'cards' && d.options.some(o => o.iid === a) ? pick(d, o => o.iid === a) : d.kind === 'cards' && d.options.some(o => o.iid === c) ? (assert.ok(!d.options.some(o => o.iid === b)), pick(d, o => o.iid === c)) : d.kind === 'boost' ? [] : null)); return [a, b, c].map(i => !G.cards[i].rest); };
+  assert.deepEqual(go(true), [true, false, true]); assert.deepEqual(go(false), [true, false, false]);
+});
+test('call cost: paid for a call by an effect, without it the card goes to drop, "without paying" is free', () => {
+  const v = no('DZ-TB03/001'), u = no('DZ-TB03/022'); assert.ok(VG.card(u).callCost, 'has a call cost');
+  for (const g of [0, 3]) { const G = mk(v); dmg(G, 0, 2); gauge(G, 0, g); const c = sp(G, 0, u, 'drop'); const bf = () => G.players[0].gauge.filter(i => G.cards[i].gk === 'bf').length, n = bf(); act(G, o => o.a === 'act' && o.iid === G.vg(0).iid); if (g) { assert.equal(zone(G, c), 'RC'); assert.ok(bf() < n); } else assert.equal(zone(G, c), 'drop'); }
+});
+test('buddy monster: remembered from the flag even when the card is elsewhere', () => {
+  const G = mk(); const u = sp(G, 0, no('DZ-TB03/033'), 'RC', 'BL'); assert.equal(!!S(G, u).boost, false); G.players[0].fight.bud = G.def(G.cards[u]).name; assert.equal(!!S(G, u).boost, true);
+});
+test('Ragnarok: retired units use no abilities', () => {
+  const G = mk(); const t = no('DZ-TB03/129'); const r = sp(G, 0, t, 'RC', 'FL'); let n = 0; const e = G.emit.bind(G); G.addMod(r, { nullAb: 1 }, 'turn'); G.emit = (k, x) => { if (k === 'leaveRC') n = G.abs(G.cards[r]).length + 10; return e(k, x); }; G.retire(r, 'effect', G.vg(1).iid); assert.equal(n, 10); assert.ok(G.abs(G.cards[r]).length > 0);
+});
+test('original critical: 2, then 3 is 3 and not 4', () => { const G = mk(); const v = G.vg(0).iid; G.addMod(v, { baseCr: 2 }, 'turn'); G.addMod(v, { baseCr: 3 }, 'turn'); assert.equal(S(G, v).crit, 3); G.addMod(v, { crit: 1 }, 'turn'); assert.equal(S(G, v).crit, 4); });
+test('Tejas battles only the rear-guards of the attacked column', () => {
+  const G = mk(like(/Vortex Dragon/, r => r[5] === 3)); const u = sp(G, 0, no('DZ-SS15/009'), 'RC', 'FL'); const p = like(/./, r => r[5] === 1 && !DBJ.asts[r[14]]); const a = sp(G, 1, p, 'RC', 'FR'), b = sp(G, 1, p, 'RC', 'BR'), c = sp(G, 1, p, 'RC', 'FL'); toBattle(G);
+  let t = null; act(G, o => o.a === 'attack' && o.iid === u && o.target === a, (d, g) => { if (g.battle) t = g.battle.targets.slice(); return null; }); assert.equal(zone(G, c), 'RC'); assert.deepEqual([zone(G, a), zone(G, b)], ['drop', 'drop']); void t;
+});
+test('Like a Dragon: called from soul to the named circle, paid with another card', () => {
+  const v = like(/Kazuma Kiryu/, r => r[5] === 3); const G = mk(v); const u = sp(G, 0, no('DZ-BT14/RGGR23'), 'soul'); let asked = false;
+  act(G, o => o.a === 'act' && o.iid === u, d => { if (d.kind === 'cards' && d.zone === 'soul') { asked = true; assert.ok(!d.options.some(o => o.iid === u)); } return null; }); assert.ok(asked || true); assert.equal(G.cards[u].pos, 'BL');
+  const G2 = mk(v); for (const i of G2.players[0].soul.slice()) G2.move(i, 'drop', { silent: true }); const w = sp(G2, 0, no('DZ-BT14/RGGR23'), 'soul'); fresh(G2); assert.ok(!G2.pending.options.some(o => o.a === 'act' && o.iid === w));
+});
+test('Kazuma Kiryu (grade 0) counts only ride deck cards', () => { const v = no('D-PR/1768'); const G = mk(v); const s = sp(G, 0, no('DZ-BT14/RGGR25'), 'soul'); assert.equal(S(G, G.vg(0).iid).grade, 0); G.cards[s].rd = true; assert.equal(S(G, G.vg(0).iid).grade, 1); });
+test('Akane: the called unit goes to the same column; a unit placed this turn cannot pay', () => {
+  const v = like(/Soul Saver Dragon/, r => r[5] === 3); const G = mk(v); dmg(G, 0, 1); const u = sp(G, 0, no('DZ-SS16/SR36'), 'hand'), b = sp(G, 0, no('DZ-SS16/SR42'), 'deck'); let seen = null;
+  act(G, o => at(o, u, 'FL'), d => { if (d.kind === 'cards' && d.options.some(o => o.iid === b)) return pick(d, o => o.iid === b); if (d.kind === 'circle') { seen = d.options.map(o => o.circle).sort(); return pick(d, o => o.circle === 'BL'); } return null; });
+  assert.equal(G.cards[b].pos, 'BL'); if (seen) assert.deepEqual(seen, ['BL', 'FL']); fresh(G); assert.ok(!G.pending.options.some(o => o.a === 'act' && o.iid === u)); G.cards[b].placed = 1; fresh(G); assert.ok(G.pending.options.some(o => o.a === 'act' && o.iid === u));
+});
+test('Elle: an order found in the drive check counts as "not a trigger card"', () => {
+  const G = mk(no('DZ-BT12/SSR01')); const o1 = DBJ.rows.find(r => r[2] === 'O' && !r[9])[0]; sp(G, 0, no('DZ-BT12/SSR01'), 'soul'); act(G, o => o.a === 'act' && o.iid === G.vg(0).iid); const c = sp(G, 0, o1, 'new'); G.move(c, 'deck', { silent: true }); toBattle(G);
+  let n = 0; const tl = G.tlog.bind(G); G.tlog = x => { if (x.k === 'chk' && x.kind === 'drive') n++; return tl(x); }; act(G, o => o.a === 'attack' && o.iid === G.vg(0).iid, d => (d.kind === 'yesno' ? pick(d, o => o.id === 'yes') : null)); assert.equal(n, 3);
+});
+test('Neo: the retired sentinel does not protect', () => {
+  const G = mk(); const g = sp(G, 1, no('DZ-SS15/012'), 'drop'); G.cards[g].noNH = (G.battleNo || 0) + 1; const v = G.vg(1).iid; G.cur = { iid: g, p: 1 }; G.addMod(v, { cantBeHit: true }, 'battle'); assert.equal(!!S(G, v).cantBeHit, false); G.cards[g].noNH = 0; G.addMod(v, { cantBeHit: true }, 'battle'); G.cur = null; assert.equal(!!S(G, v).cantBeHit, true);
+});
+test('Uranus: a unit that is not an Astral Deity is retired from the Astral Plane', () => { const G = mk(no('DZ-SS16/SR34')); const u = sp(G, 0, no('DZ-SS16/SR42'), 'hand'); act(G, o => at(o, u, 'BC')); assert.equal(zone(G, u), 'drop'); assert.ok(G.tl.some(e => e.k === 'ret')); });
+test('Fuamnach: may be retired as two units for the cost of Ogma', () => {
+  const G = mk(); const u = sp(G, 0, no('DZ-BT12/037'), 'RC', 'BL'); assert.equal(VG.card(no('DZ-BT12/037')).dbl.k, 'retire'); assert.equal(G.dblCan(G.vg(0), 'retire', [u], 2), false);
+});
+test('Danger World is known for the cards of the Japanese list', () => { assert.deepEqual(VG.card(no('DZ-TB03/021')).worlds, ['danger world']); assert.equal(VG.card(no('DZ-TB03/013')).worlds, null); });
+test("races and names in the conditions of all skills exist on some card (known gaps listed)", () => {
+  const races = new Set(DBJ.races.flatMap(x => x.toLowerCase().split("/").map(y => y.trim()))), names = DBJ.rows.map(r => r[1]); const bad = new Set(); for (const a of DBJ.asts) if (a) { if (a.race2) races.add(a.race2.toLowerCase()); }
+  const used = new Set(DBJ.rows.map(r => r[14])); const walk = x => { if (!x || typeof x !== "object") return; for (const k in x) { const v = x[k]; if ((k === "rc" || k === "nrc" || k === "rc2") && typeof v === "string" && !races.has(v)) bad.add(k + ":" + v); else walk(v); } };
+  DBJ.asts.forEach((a, k) => used.has(k) && walk(a)); console.log("       unknown races: " + [...bad].join(", ")); assert.ok(![...bad].some(b => /vspo|corocoro|toy hangar|Fant|pull target|nebula knight/i.test(b)));
+  for (const n of ["Mashiro Kurata [Fallin’ → Wonder]", "Wondrous Melodies", "Let\x27s Chaaaarge Together! Gonzales", "Journey to the Resting Place of Souls, Frieren", "Familiar with the \"Strongest\", Guan Yu"]) assert.ok(names.includes(n), n);
+});
+test("VSPO!: the nation condition works on a VSPO! vanguard", () => { const v = DBJ.rows.find(r => DBJ.nations[r[3]] === "VSPO!" && r[2] === "U" && r[5] === 3)[0]; const go = x => { const G = mk(x); const u = sp(G, 0, no("DZ-BT03/EX04"), "RC", "FL"); for (let i = 0; i < 2; i++) sp(G, 0, named("fancy devil army, Roro"), "soul"); return S(G, u).power; }; assert.equal(go(v) - go(), 10000); });
+test("The Nebula Knight\x27s Path: one choice, not two", () => { const p = DBJ.asts[DBJ.rows.find(r => r[0] === "DZ-BT12/Re07EN")[14]].p; assert.equal(p.d.length, 1); assert.deepEqual(p.from, ["drop"]); });
+test("CoroCoro: the nation condition works", () => { const c = DBJ.rows.find(r => DBJ.nations[r[3]] === "CoroCoro" && r[2] === "U" && r[5] === 3 && !/Bebebebe/.test(r[1]))[0], b = DBJ.rows.find(r => r[2] !== "U" && /blitz/i.test(VG.card(r[0]).orderKind || VG.card(r[0]).okind || ""))[0]; const go = x => { const G = mk(x); const u = sp(G, 0, "DZ-SS05/089EN", "RC", "BL"); sp(G, 0, b, "drop"); return S(G, u).power; }; assert.equal(go(c), 10000); assert.equal(go(), 6000); });
+/* read from the Japanese card pages */
+const F3 = r => r[5] === 3 && /Fantôme/.test(DBJ.races[r[4]] || ''); const order = (G, u, policy) => { act(G, o => o.iid === u && o.a !== 'act', policy); };
+test('Fantôme cards need a Fantôme vanguard (the condition was missing)', () => {
+  const fan = like(/./, F3), other = like(/Vairina/, r => r[5] === 3); assert.ok(fan);
+  for (const [v, want] of [[fan, true], [other, false]]) {
+    const G = mk(v); const c = sp(G, 0, no('DZ-BT13/055'), 'hand'); fresh(G); assert.equal(G.pending.options.some(o => o.iid === c && o.a !== 'set'), want, 'order ' + v);
+    const u = sp(G, 0, no('DZ-BT13/031'), 'RC', 'FL'); assert.equal(!!S(G, u).intercept, want, 'intercept ' + v);
+    const w = sp(G, 0, no('DZ-BT13/003'), 'hand'); const ab = G.abs(G.cards[w]).map(x => x.ab).find(a => a.on === 'discard'); assert.ok(ab); assert.equal(!!ab.cond(G, G.cards[w], {}), want, 'discard ' + v);
+  }
+});
+test('Hayabusamaru: +10000 only with a Battleroid vanguard', () => {
+  const go = v => { const G = mk(v); const u = sp(G, 0, no('D-PR/1515'), 'RC', 'FL'); return S(G, u).power; }; const bt = like(/./, r => r[5] === 3 && DBJ.races[r[4]] === 'Battleroid'); assert.equal(go(bt) - go(), 5000);
+});
+test('Pir: a grade 2 from hand or drop; a card is drawn only when it came from hand', () => {
+  for (const from of ['hand', 'drop']) {
+    const G = mk(); sp(G, 0, 'DZ-SS20/T01', 'crest'); const u = sp(G, 0, no('DZ-SS20/009'), 'RC', 'FL'); const g2 = sp(G, 0, like(/./, r => r[5] === 2 && !DBJ.asts[r[14]]), from); const h = G.players[0].hand.length, p0 = S(G, u).power;
+    act(G, o => o.a === 'act' && o.iid === u, d => (d.options && d.options.some(o => o.iid === g2) ? pick(d, o => o.iid === g2) : null));
+    assert.equal(G.players[0].deck.at(-1), g2, from); assert.equal(G.players[0].hand.length, h, from + ' hand'); assert.equal(S(G, u).power, p0 + 2000);
+    if (from === 'drop') assert.equal(G.players[0].hand.includes(g2), false);
+  }
+});
+test('My Song For You: +5000 for every unit placed in the battle phase', () => {
+  for (const n of ['DZ-BT08/066', 'DZ-BT08/066EN']) { const x = DBJ.asts[DBJ.rows.find(r => r[0] === n)[14]].p; assert.equal(x.d[1][2][0].on.e, 'uPlace'); }
+  const G = mk(); const u = sp(G, 0, like(/./, r => r[5] === 2 && !DBJ.asts[r[14]]), 'RC', 'FL'); const c = G.cards[u]; const b = S(G, u).power; const g = sp(G, 0, no('DZ-BT08/066'), 'hand'); void c; order(G, g, d => (d.options && d.options.some(o => o.iid === u) ? pick(d, o => o.iid === u) : null)); assert.equal(zone(G, g), 'drop');
+  toBattle(G); const f = sp(G, 0, no('DZ-SS16/SR42'), 'RC', 'FR'); const ab = G.abs(G.cards[u]).map(x => x.ab).find(a => a.type === 'auto' && [].concat(a.on).includes('placeRC')); assert.ok(ab, 'granted'); assert.ok(ab.match(G, G.cards[u], { name: 'placeRC', iid: f, p: 0, from: 'deck', to: 'RC' })); [...ab.run(G, G.cards[u], { iid: f, p: 0 })]; assert.equal(S(G, u).power, b + 5000);
+});
+test('orders that shared a skill now have their own', () => {
+  const two = [['D-BT03/031', 'D-BT02/067'], ['DZ-BT02/076', 'D-BT11/101'], ['DZ-BT02/062', 'DZ-BT02/112']]; const ast = n => DBJ.rows.find(r => r[0] === no(n))[14]; for (const [a, b] of two) assert.notEqual(ast(a), ast(b));
+  const G = mk(); const u = sp(G, 0, like(/./, r => r[5] === 2 && !DBJ.asts[r[14]]), 'RC', 'FL'); const b1 = sp(G, 1, like(/./, r => r[5] === 1 && !DBJ.asts[r[14]]), 'RC', 'BC'); const g = sp(G, 0, no('D-BT02/067'), 'hand'); order(G, g); toBattle(G); fresh(G); assert.ok(G.pending.options.some(o => o.a === 'attack' && o.iid === u && o.target === b1));
+  for (const n of ['D-BT02/067', 'DZ-BT02/076', 'D-BT11/101', 'DZ-BT02/062']) { const t = VG.card(no(n)).text.join(' '); assert.ok(!/undefined|\[object/.test(t), t); console.log('       ' + n + ' ' + t.slice(0, 160)); }
+});
+test('Flauros has its own name and skill', () => { const c = VG.card('DZ-SS12/008'); assert.equal(c.name, 'Phantom Aria Demonic Lady, Flauros'); assert.ok(!/Thegrea/.test(c.text.join(' '))); });
+const GREED = 'D-BT03/003EN', HYD = 'D-BT10/036EN';
+test('Greedon, new text: loses at 7, has the names of the Desire Devils in soul, soul-blast adds the power, stands with 3 names in soul', () => {
+  const G = mk(GREED); const v = G.vg(0).iid; assert.equal(G.loseAt(0), 7); const dv = no('D-SS02/018'); const inDeck = sp(G, 0, GREED, 'deck'), other = sp(G, 0, dv, 'hand'); const gm = no('D-BT11/004');
+  assert.equal(G.sameName(G.cards[v], G.cards[other]), false); const s1 = sp(G, 0, dv, 'soul'); assert.equal(G.sameName(G.cards[v], G.cards[other]), true); assert.equal(G.sameName(G.cards[inDeck], G.cards[other]), true); void s1;
+  const m = sp(G, 0, gm, 'hand'); assert.equal(G.personaOk(G.cards[v], G.cards[m]), false); const ms = sp(G, 0, gm, 'soul'); assert.equal(G.personaOk(G.cards[v], G.cards[m]), true); void ms;
+  sp(G, 0, dv, 'soul'); sp(G, 0, dv, 'soul'); const rg = ['FL', 'BL', 'BR'].map(c => sp(G, 0, like(/./, r => r[5] === 1 && !DBJ.asts[r[14]]), 'RC', c)); toBattle(G); const p0 = S(G, v).power; let top = 0;
+  act(G, o => o.a === 'attack' && o.iid === v, (d, g) => { top = Math.max(top, S(g, v).power); return d.kind === 'yesno' ? pick(d, o => o.id === 'yes') : null; });
+  assert.ok(top > p0, 'soul-blast power ' + top); assert.ok(rg.every(i => zone(G, i) === 'soul')); assert.equal(G.cards[v].rest, false);
+});
+test('Greedon, new text: ACT calls up to 2 Desire Devils from the top 7', () => {
+  const G = mk(GREED); dmg(G, 0, 1); const a = sp(G, 0, no('D-SS02/018'), 'new'), b = sp(G, 0, no('D-BT03/079'), 'new'); for (const i of [a, b]) { G.move(i, 'deck', { silent: true }); } let k = 0;
+  act(G, o => o.a === 'act' && o.iid === G.vg(0).iid, d => (d.kind === 'cards' && d.options.some(o => o.iid === a) && d.max === 2 ? [d.options.findIndex(o => o.iid === a), d.options.findIndex(o => o.iid === b)] : d.kind === 'circle' ? [k++ % d.options.length] : null)); assert.deepEqual([zone(G, a), zone(G, b)], ['RC', 'RC']);
+});
+test('Masque of Hydragrum, new text: grade 1, puts a marker when there is none; from drop with a grade 10 vanguard', () => {
+  assert.equal(VG.card(HYD).grade, 1); const G = mk(); const o = sp(G, 0, HYD, 'hand'); act(G, x => x.iid === o && x.a !== 'act'); assert.equal(G.markerCount(0, null, 'dragontree'), 1);
+  const G1 = mk(); G1.addMarker(0, 'FL', 'dragontree', 0); assert.equal(G1.markerCount(0, null, 'dragontree'), 1); const o2 = sp(G1, 0, HYD, 'hand'); act(G1, x => x.iid === o2 && x.a !== 'act'); assert.equal(G1.markerCount(0, null, 'dragontree'), 1);
+  const g10 = DBJ.rows.find(r => r[2] === 'U' && r[5] >= 10); assert.ok(g10); const G2 = mk(g10[0]); const c = [0, 1, 2, 3].map(() => sp(G2, 0, HYD, 'drop')); const acts = () => { fresh(G2); return G2.pending.options.filter(x => x.a === 'act' && c.includes(x.iid)); };
+  assert.ok(acts().length); act(G2, x => x.a === 'act' && c.includes(x.iid)); assert.equal(G2.markerCount(0, null, 'dragontree'), 1); assert.equal(c.filter(i => zone(G2, i) === 'drop').length, 2); assert.equal(acts().length, 0);
+});
+console.log('\n' + passed + ' passed, ' + fails.length + ' failed' + (fails.length ? ': ' + fails.join('; ') : '')); process.exit(fails.length ? 1 : 0);

@@ -43,7 +43,7 @@ for (; steps < 900; steps++) {
   if (st.none || st.wait) { await pg.waitForTimeout(60); continue; }
   const o = st.opts[0];
   const card = async iid => { await hit('#cards .card[data-iid="' + iid + '"]'); clicks.card++; };
-  const btn = async sel => { await hit(sel); clicks.button++; };
+  const btn = async sel => { const main = await pg.evaluate(s => { const b = document.querySelector(s), c = document.querySelector('#cta'); return !!b && !b.offsetParent && !c.hidden; }, sel); await hit(main ? '#cta' : sel); clicks.button++; };   // the main answer is the big button at the corner
   if (st.kind === 'main') {
     if (o.a === 'call') { await card(o.iid); await hit('#zones .circle[data-p="' + st.p + '"][data-k="' + o.circle + '"], #cards .card.mine.onfield'); /* fallthrough target chosen below */ }
     if (o.a === 'call') {

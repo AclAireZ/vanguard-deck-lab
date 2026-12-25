@@ -12,6 +12,8 @@ VG.loadDB = function (data) {
   DB.rows = data.rows.map(r => ({ no: r[0], name: r[1], t: r[2], nation: r[3] < 0 ? null : data.nations[r[3]], race: r[4] < 0 ? null : data.races[r[4]], grade: r[5], power: r[6], shield: r[7], flags: r[8] || '', trig: r[9] || null, kind: r[10] || '', lim: r[11] || 4, nos: r[12] || [], as: r[13] || null, ast: r[14] != null && data.asts ? data.asts[r[14]] : null, wiki: r[15] === 1, unofficial: r[15] === 2 }));
   if (data.sums) for (const i in data.sums) if (DB.rows[i]) DB.rows[i].sum = data.sums[i];
   if (data.wt) for (const i in data.wt) if (DB.rows[i]) DB.rows[i].wt = data.wt[i];
+  if (data.worlds) for (const w in data.worlds) for (const i of data.worlds[w]) if (DB.rows[i]) (DB.rows[i].worlds = DB.rows[i].worlds || []).push(w);   // Buddyfight Worlds (tools/jpskills.mjs)
+  if (data.n2) for (const i in data.n2) if (DB.rows[i]) DB.rows[i].nation2 = data.nations[data.n2[i]];   // cards of two nations (Japanese list)
   if (data.icons) for (const i in data.icons) if (DB.rows[i]) { DB.rows[i].icon = data.icons[i]; }   // character icon (Kai, Ren, Aichi, Shinemon, Chrono)
   if (data.clans) for (const i in data.clans) if (DB.rows[i]) { const c = data.clans[i]; if (c[0] === '~') DB.rows[i].clanIf = c.slice(1).toLowerCase(); else DB.rows[i].clan = c.toLowerCase(); }   // clan icon / conditional clan
   for (const r of DB.rows) {
@@ -110,12 +112,12 @@ function makeTok(no) {
 }
 function make(r, no) {
   const s = VG.BYNAME[r.name];
-  if (s) return Object.assign({}, s, { no, auto: true, lim: r.lim, official: r.no, jname: r.jname, jno: r.jno, jimg: r.jimg, wt: r.wt || null, clans: r.clan ? [r.clan] : [], clanIf: r.clanIf || null, icon: r.icon || null });
+  if (s) return Object.assign({}, s, { no, auto: true, worlds: r.worlds || null, nation2: r.nation2 || s.nation2 || null, lim: r.lim, official: r.no, jname: r.jname, jno: r.jno, jimg: r.jimg, wt: r.wt || null, clans: r.clan ? [r.clan] : [], clanIf: r.clanIf || null, icon: r.icon || null });
   const f = r.flags; const ord = r.t === 'O' || r.t === 'S' || r.t === 'B';
   const d = {
     no, name: r.name, type: r.t === 'U' ? 'unit' : r.t === 'C' ? 'crest' : r.t === 'M' ? 'special' : ord ? 'order' : r.t === 'X' && r.grade === 4 && r.power != null ? 'unit' : r.t === 'X' && r.power != null ? 'token' : 'other', gunit: r.t === 'X' && r.grade === 4 && r.power != null, special: r.t === 'M',   // grade-4 rows outside the deck are G units (G deck)   // a token row with a power is a token unit
     orderKind: r.t === 'S' ? 'set' : r.t === 'B' ? 'blitz' : r.t === 'O' ? 'normal' : undefined,
-    nation: r.nation, race: r.race, grade: r.grade, power: r.t === 'X' && r.power === 0 && TOKPW[r.name] ? TOKPW[r.name] : r.power, shield: r.shield, crit: f.includes('C') ? 2 : f.includes('Z') ? 0 : 1, as: r.as,
+    nation: r.nation, nation2: r.nation2 || null, worlds: r.worlds || null, race: r.race, grade: r.grade, power: r.t === 'X' && r.power === 0 && TOKPW[r.name] ? TOKPW[r.name] : r.power, shield: r.shield, crit: f.includes('C') ? 2 : f.includes('Z') ? 0 : 1, as: r.as,
     boost: f.includes('b') || (r.t === 'X' && r.power != null && (r.grade || 0) <= 1), intercept: f.includes('i'), drive: f.includes('3') ? 3 : f.includes('2') ? 2 : 1, persona: f.includes('p'), sentinel: f.includes('s'), glitter: f.includes('G'),
     trigger: r.trig, triggerPower: r.trig === 'over' ? 100000000 : 10000, text: [], abilities: [], auto: !!r.kind, lim: r.lim, official: r.no,
     jname: r.jname, jno: r.jno, jimg: r.jimg, jonly: !!r.jonly, wiki: !!r.wiki, unofficial: !!r.unofficial, sum: r.sum || null, wt: r.wt || null,
@@ -157,15 +159,15 @@ VG.unpackDeck = function (id, p) {
 };
 VG.deckNation = function (d) {
   const cnt = {};
-  for (const e of d.main) { const c = VG.card(e.no); if (c && c.nation) cnt[c.nation] = (cnt[c.nation] || 0) + e.n; }
-  for (const no of d.ride) { const c = VG.card(no); if (c && c.nation) cnt[c.nation] = (cnt[c.nation] || 0) + 1; }
+  for (const e of d.main) { const c = VG.card(e.no); if (c && c.nation) { cnt[c.nation] = (cnt[c.nation] || 0) + e.n; if (c.nation2) cnt[c.nation2] = (cnt[c.nation2] || 0) + e.n; } }
+  for (const no of d.ride) { const c = VG.card(no); if (c && c.nation) { cnt[c.nation] = (cnt[c.nation] || 0) + 1; if (c.nation2) cnt[c.nation2] = (cnt[c.nation2] || 0) + 1; } }
   return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
 };
 /* returns { errors: [...], counts: {...}, manual: [names], playable } — errors are rule problems; `playable` only needs a grade 0 to stand on and a deck to draw from */
 VG.inspectDeck = function (deck) {
   const errs = []; const names = {}; const k = { main: 0, trig: 0, crit: 0, draw: 0, front: 0, heal: 0, over: 0, sent: 0, order: 0, g: [0, 0, 0, 0, 0], kinds: 0, autoKinds: 0 };
   const manual = []; const nation = VG.deckNation(deck); const offNation = [];
-  const see = (c, n) => { const nm = c.as || c.name; names[nm] = (names[nm] || 0) + n; if (c.nation && nation && c.nation !== nation && !offNation.includes(c.name)) offNation.push(c.name); if (!c.auto && !manual.includes(c.name)) manual.push(c.name); k.kinds++; if (c.auto) k.autoKinds++; };
+  const see = (c, n) => { const nm = c.as || c.name; names[nm] = (names[nm] || 0) + n; if (c.nation && nation && c.nation !== nation && c.nation2 !== nation && !offNation.includes(c.name)) offNation.push(c.name); if (!c.auto && !manual.includes(c.name)) manual.push(c.name); k.kinds++; if (c.auto) k.autoKinds++; };
   for (const e of deck.main) {
     const c = VG.card(e.no); if (!c) { errs.push('ไม่รู้จักการ์ด ' + e.no); continue; }
     k.main += e.n; see(c, e.n);
@@ -176,6 +178,10 @@ VG.inspectDeck = function (deck) {
     if (c.sentinel) k.sent += e.n;
   }
   { let ace = 0; for (const e of deck.main) { const c = VG.card(e.no); if (c && (c.tags || []).includes('ace unit')) ace += e.n; } for (const no of deck.ride) { const c = VG.card(no); if (c && (c.tags || []).includes('ace unit')) ace++; } if (ace > 1) errs.push('ใส่ Ace Unit ในเด็คได้แค่ 1 ใบ (ตอนนี้มี ' + ace + ')'); }   // [Ace Unit] (Persona): one in a deck
+  { const all = deck.main.map(e => [VG.card(e.no), e.n]).concat(deck.ride.map(no => [VG.card(no), 1])).filter(x => x[0]); const cnt = f => all.reduce((n, [c, m]) => n + (f(c) ? m : 0), 0);
+    const reg = cnt(c => c.regalis), moon = cnt(c => c.type === 'order' && String(c.race || '').split('/').includes('Crimson Moon'));
+    if (reg > 1) errs.push('ใส่ Regalis Piece ในเด็คได้แค่ 1 ใบ (ตอนนี้มี ' + reg + ')');   // rules 8.1.8
+    if (moon > 4) errs.push('ออเดอร์ Crimson Moon รวมกันเกิน 4 ใบ (ตอนนี้ ' + moon + ')'); }   // rules 8.1.9
   const rg = [0, 0, 0, 0]; let crest = 0, rdTE = 0;
   for (const no of deck.ride) {
     const c = VG.card(no); if (!c) { errs.push('ไม่รู้จักการ์ด ' + no); continue; }

@@ -8,3 +8,4 @@ app/electron/dist/
 *.bak.*
 *.v[0-9]*.bak
 smoke.png
+*.pdf

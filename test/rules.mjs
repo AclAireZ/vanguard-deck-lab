@@ -45,7 +45,7 @@ test('first player draws on turn 1 and cannot attack', () => {
   const G = mk();
   assert.equal(G.turnNo, 1); assert.equal(G.players[0].hand.length, 6); assert.equal(G.pending.kind, 'ride');
   go(G, d => (d.kind === 'ride' ? opt(d, o => o.a === 'skip') : d.kind === 'main' ? opt(d, o => o.a === 'next') : undefined));
-  assert.equal(G.turnNo, 2, 'turn 1 has no battle phase'); assert.equal(G.active, 1);
+  assert.equal(G.turnNo, 2, 'nobody attacks on turn 1'); assert.equal(G.active, 1);
 });
 test('ride from ride deck costs one discard; G0 goes to soul', () => {
   const G = mk();
@@ -192,15 +192,47 @@ test('intercept: front-row grade 2 moves to GC, adds 5000, goes to drop after ba
   G.answer(opt(G.pending, o => o.a === 'intercept' && o.iid === i));
   assert.equal(G.players[1].damage.length, 0); assert.equal(G.cards[i].zone, 'drop'); assert.equal(G.at(1, 'FL'), null);
 });
-test('rear-guard hit is retired; guardians need grade <= vanguard grade', () => {
+test('rear-guard hit is retired; a guardian may be of any grade (rules 10.5.1.2.2.2)', () => {
   const G = battleSetup({ vg1: 'DZ-TD01/003EN', pre: g => { put(g, 1, YUMNA, 'RC', { pos: 'FR' }); put(g, 1, KAGE, 'hand'); put(g, 1, TCRIT, 'hand'); } });
   toBattle(G);
   G.answer(opt(G.pending, o => o.a === 'attack' && o.iid === G.vg(0).iid && o.target === G.at(1, 'FR').iid));
   go(G, d => (d.kind === 'yesno' ? [1] : undefined));
   assert.equal(G.pending.kind, 'guard');
-  assert.ok(!G.pending.options.some(o => G.cards[o.iid].no === KAGE), 'grade 2 cannot guard under a grade 1 vanguard');
+  assert.ok(G.pending.options.some(o => G.cards[o.iid].no === KAGE), 'a grade 2 guards under a grade 1 vanguard');
   G.answer([]);
   assert.equal(G.at(1, 'FR'), null); assert.equal(G.players[1].damage.length, 0);
+});
+
+console.log('comprehensive rules ver. 4.69');
+test('9.7.2: a normal ride may be of the same grade as the vanguard', () => {
+  const G = mk(); setVG(G, 0, G.cards[G.players[0].ride.find(i => G.grade(G.cards[i]) === 1)].no);
+  const same = G.players[0].deck.concat(G.players[0].hand).find(i => G.isUnit(G.cards[i]) && G.grade(G.cards[i]) === 1); G.move(same, 'hand', { silent: true });
+  go(G, d => (d.kind === 'ride' && d.player === 0 && G.turnNo >= 3 ? undefined : d.kind === 'ride' ? opt(d, o => o.a === 'skip') : d.kind === 'main' ? opt(d, o => o.a === 'next') : d.kind === 'attack' ? opt(d, o => o.a === 'end') : d.kind === 'guard' ? [] : 'bot'));
+  assert.equal(G.pending.kind, 'ride'); assert.ok(G.pending.options.some(o => o.a === 'ride' && G.grade(G.cards[o.iid]) === 1), 'grade 1 on grade 1');
+});
+test('9.2: "at the start of your turn" comes before standing and drawing; 10.3: the first turn has a battle phase without attacks', () => {
+  const G = mk(); const log = []; const ct = G.emit.bind(G); G.emit = (n, e) => { log.push(n + G.turnNo + ':' + G.players[G.active].hand.length); return ct(n, e); };
+  go(G, d => (d.kind === 'ride' ? opt(d, o => o.a === 'skip') : d.kind === 'main' && G.turnNo === 1 ? opt(d, o => o.a === 'next') : undefined));
+  assert.ok(log.some(x => x.startsWith('battleStart1')), 'battle phase of turn 1'); assert.equal(G.turnNo, 2); assert.ok(log.includes('turnStart2:5'), 'before the draw');
+});
+test('10.7: when the attack hits, the rear-guard and the guardians are still there; both are gone at the end of the battle', () => {
+  const G = battleSetup({ pre: g => { put(g, 1, YUMNA, 'RC', { pos: 'FR' }); put(g, 1, TCRIT, 'hand'); } }); toBattle(G);
+  const t = G.at(1, 'FR').iid; const seen = {}; const em = G.emit.bind(G); G.emit = (n, e) => { if (n === 'hit' || n === 'battleEnd') seen[n] = [G.cards[t].zone, G.players[1].GC.length]; return em(n, e); };
+  G.addMod(G.vg(0).iid, { power: 50000 }, 'turn');
+  G.answer(opt(G.pending, o => o.a === 'attack' && o.iid === G.vg(0).iid && o.target === t));
+  let once = 0; go(G, d => (d.kind === 'guard' ? (once++ ? [] : opt(d, o => o.a === 'guard')) : d.kind === 'attack' || d.kind === 'main' ? undefined : 'bot'));
+  assert.deepEqual(seen.hit, ['RC', 1]); assert.deepEqual(seen.battleEnd, ['drop', 0]);
+});
+test('6.2.4: with several attacked units a guardian guards only the chosen one', () => {
+  const G = battleSetup({ pre: g => { put(g, 1, YUMNA, 'RC', { pos: 'FR' }); put(g, 1, TCRIT, 'hand'); } }); toBattle(G);
+  const v = G.vg(1).iid, r = G.at(1, 'FR').iid; G.addMod(G.vg(0).iid, { atkAllFront: 1 }, 'turn');
+  G.answer(opt(G.pending, o => o.a === 'attack' && o.iid === G.vg(0).iid && o.target === v)); go(G, d => (d.kind === 'guard' ? undefined : 'bot'));
+  assert.deepEqual(G.battle.targets.slice().sort(), [v, r].sort()); const a0 = G.defensePower(G.cards[v]), b0 = G.defensePower(G.cards[r]);
+  G.answer(opt(G.pending, o => o.a === 'guard' && G.cards[o.iid].no === TCRIT)); assert.equal(G.pending.hint, 'guardFor'); G.answer(opt(G.pending, o => o.iid === r));
+  assert.equal(G.pending.kind, 'guard', 'the vanguard would still be hit'); assert.equal(G.defensePower(G.cards[v]), a0); assert.equal(G.defensePower(G.cards[r]), b0 + 15000);
+});
+test('1.2.3: both fighters losing at the same time is a draw', () => {
+  const G = mk(); dmg(G, 0, 6); dmg(G, 1, 6); assert.throws(() => G.ruleCheck()); assert.deepEqual(G.over, { winner: -1, reason: 'damage' });
 });
 
 console.log('Artisaria deck');
@@ -382,6 +414,23 @@ test('boost adds the booster power only for that battle; rested units cannot boo
   go(G, d => (d.kind === 'yesno' ? [1] : d.kind === 'cards' ? 'bot' : undefined));
   assert.equal(pw(G, G.vg(0).iid), 13000); assert.equal(G.vg(0).rest, true); assert.equal(G.at(0, 'BC').rest, true);
   assert.ok(!G.pending.options.some(o => o.iid === G.vg(0).iid));
+});
+/* an ability of its own on a card of the table, for rules no single card shows */
+const give = (G, c, ab) => { const d = G.def(c); const own = Object.assign({}, d, { abilities: [ab] }); const def = G.def.bind(G); G.def = x => (x && x.iid === c.iid ? own : def(x)); };
+test('12.3.2.2: a [1/turn] ability that changed nothing does not count as used', () => {
+  const G = battleSetup(); const v = G.vg(0); let n = 0, works = false;
+  give(G, v, { type: 'act', limit: 'turn', zone: 'VC', label: 'x', run: function* (g, c) { n++; if (works) g.move(g.players[0].deck[0], 'soul', { silent: true }); } });
+  const ab = G.getAb(v, 0); [...G.useAbility(v, 0)]; assert.equal(n, 1); assert.notEqual(v.used[0], G.turnNo);
+  assert.equal(G.limitOk(v, 0, ab), false, 'not offered again while the table is the same');
+  G.move(G.players[0].deck[0], 'drop', { silent: true }); assert.equal(G.limitOk(v, 0, ab), true);
+  works = true; [...G.useAbility(v, 0)]; assert.equal(v.used[0], G.turnNo); assert.equal(G.limitOk(v, 0, ab), false);
+});
+test('12.3.5: an automatic [1/turn] ability without a cost may be passed over and used later in the turn', () => {
+  const G = battleSetup(); const v = G.vg(0); let n = 0;
+  give(G, v, { type: 'auto', limit: 'turn', zone: 'VC', on: ['x'], label: 'x', run: function* (g) { n++; g.move(g.players[0].deck[0], 'soul', { silent: true }); } });
+  const e = { iid: v.iid, idx: 0, p: 0, evt: { name: 'x' } }; let asked = 0; const yn = G.yesNo; let say = false; G.yesNo = function* () { asked++; return say; };
+  [...G.resolveAuto(e)]; assert.equal(asked, 1); assert.equal(n, 0); assert.equal(G.limitOk(v, 0, G.getAb(v, 0)), true);
+  say = true; [...G.resolveAuto(e)]; assert.equal(n, 1); assert.equal(G.limitOk(v, 0, G.getAb(v, 0)), false); G.yesNo = yn;
 });
 test('replay of the answer log reproduces the same state', () => {
   const cfg = { seed: 77, players: [{ name: 'A', deck: VG.DECKS[A] }, { name: 'B', deck: VG.DECKS[T] }] };

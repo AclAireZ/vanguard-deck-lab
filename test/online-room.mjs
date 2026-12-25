@@ -32,11 +32,12 @@ const code = (await A.textContent('#roomCode')).trim();
 await B.selectOption('#deckSel0', 'TD01'); await B.fill('#codeIn', code); await B.click('#joinBtn');
 await A.waitForSelector('#table:not([hidden])', { timeout: 8000 }); await B.waitForSelector('#table:not([hidden])', { timeout: 8000 });
 const drive = pg => pg.evaluate(async () => {
-  const U = window.VGUI; const S = U.S; const t0 = Date.now(); let man = 0; const M = window.VG.MAN;
+  const U = window.VGUI; const S = U.S; const t0 = Date.now(); let man = 0, last = -1, moved = t0; const M = window.VG.MAN;
   const sig = g => g.players.map(P => [P.hand.length, P.deck.length, P.soul.length, P.drop.length, P.damage.length].join('.')).join('|');
-  while (Date.now() - t0 < 150000) {
+  while (Date.now() - t0 < 300000) {
     const g = S.game; if (!g) break; if (g.over) return { over: g.over, turn: g.turnNo, seat: S.seat, n: g.history.length, man, sig: sig(g) };
     const d = g.pending;
+    if (g.history.length !== last) { last = g.history.length; moved = Date.now(); } else if (Date.now() - moved > 20000) return { stalled: true, turn: g.turnNo, n: last, pending: d && d.kind, of: d && d.player, seat: S.seat, sending: S.sending };   // a long game takes minutes; a stuck one stops here
     if (d && d.player === S.seat && !S.running && !S.busy && !S.sending) {
       // now and then a "do it by hand" action goes through the room as well: draw a card, then put a hand card into the soul
       if (d.man && d.kind === 'main' && man < 4 && g.turnNo >= 2) { const a = man % 2 === 0 ? [-1, M.op.draw, 1] : [-1, M.op.mv, g.players[S.seat].hand[0], M.dest.indexOf('soul')]; if (!g.validate(a)) { man++; U.submit(a); await new Promise(r => setTimeout(r, 30)); continue; } }

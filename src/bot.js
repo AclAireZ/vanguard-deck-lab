@@ -30,6 +30,7 @@ function pickCards(G, d) {
   }
   if (hint === 'discard' || hint === 'soulblast') { by(o => -keepValue(G, card(o), p)); n = d.min; }
   else if (hint === 'retireOpp' || hint === 'lockOpp') by(o => G.stat(card(o)).power + (FRONT.includes(card(o).pos) ? 3000 : 0));
+  else if (hint === 'guardFor') return [0];   // the unit the shields were counted for
   else if (hint === 'protect') { const t = G.battle && G.battle.targets[0]; by(o => (o.iid === t ? 1 : 0)); n = 1; }
   else if (hint === 'heal') by(o => (card(o).faceup ? 0 : 1));
   else if (hint === 'preferHand') by(o => (card(o).zone === 'hand' ? 1 : 0));

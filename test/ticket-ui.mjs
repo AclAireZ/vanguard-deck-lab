@@ -6,13 +6,14 @@ const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 860 } });
 await ctx.route('http://vg.test/**', r => r.fulfill({ contentType: 'text/html', body: html }));
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
-await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
-await pg.selectOption('#deckSel0', 'VARGA'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
+const begin = async () => { await pg.evaluate(() => localStorage.clear()); await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
+await pg.selectOption('#deckSel0', 'VARGA'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; }); };
+await pg.goto('http://vg.test/');
 const idle = async () => { for (let n = 0; n < 400; n++) { if (await pg.evaluate(() => { const U = window.VGUI, g = U.S.game; return !!(g && (g.over || (g.pending && !U.S.busy && !U.S.running))); })) return; await pg.waitForTimeout(30); } };
 /* answer with `fn(game, decision)` (page side) until it returns null */
 const drive = async (fn, max = 600) => { for (let n = 0; n < max; n++) { await idle(); const r = await pg.evaluate(f => { const U = window.VGUI, g = U.S.game; if (g.over) return 'over'; const a = (new Function('g', 'd', 'VG', 'return (' + f + ')(g, d, VG)'))(g, g.pending, window.VG); if (a == null) return 'stop'; U.submit(a); return 'go'; }, fn.toString()); if (r !== 'go') return r; } return 'max'; };
-// to player 0's main phase with a grade 3 vanguard (bot plays both seats until then)
-await drive((g, d, VG) => (g.active === 0 && d.kind === 'main' && g.grade(g.vg(0)) >= 3 && g.grade(g.vg(1)) >= 2 ? null : VG.bot(g)));
+// to player 0's main phase with a grade 3 vanguard (bot plays both seats until then); a fight that is over before that starts again
+for (let t = 0; t < 5; t++) { await begin(); if (await drive((g, d, VG) => (g.active === 0 && d.kind === 'main' && g.grade(g.vg(0)) >= 3 && g.grade(g.vg(1)) >= 2 ? null : VG.bot(g))) === 'stop') break; }
 const setup = await pg.evaluate(() => {
   const U = window.VGUI, g = U.S.game, VG = window.VG; const no = VG.DB.byName['Dragritter, Nasruddin'].no;
   const k = ['BL', 'BR', 'BC', 'FL', 'FR'].find(c => !g.rcs(0).some(u => u.pos === c)) || 'BL';

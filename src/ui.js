@@ -4,10 +4,10 @@
 const VG = window.VG;
 const C = new Proxy({}, { get: (_, no) => VG.card(no) });
 /* the name and number a card is shown with: Japanese when the card is in the Japanese pool */
-const dn = d => (d ? d.name : '');                                               // shown name: English first; a card without an English name carries its Japanese name
-const dj = d => (d && d.jname && d.jname !== d.name ? d.jname : '');               // the Japanese name, as a second line
+const dn = d => (d ? (VG.showJp && d.jname) || d.name : '');                                               // shown name: English first; a card without an English name carries its Japanese name
+const dj = d => (d && d.jname && d.jname !== d.name ? (VG.showJp ? d.name : d.jname) : '');               // the Japanese name, as a second line
 const dno = d => (d ? d.jno || d.official || d.no : '');
-const dshort = d => (d.jonly ? d.name.split(/[ \u3000]/).pop() : d.name.split(',').pop().trim());
+const dshort = d => (VG.showJp && d.jname ? d.jname.split(/[ \u3000]/).pop() : d.jonly ? d.name.split(/[ \u3000]/).pop() : d.name.split(',').pop().trim());
 const OFFICIAL = 'https://en.cf-vanguard.com/cardlist/?cardno=';
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -19,7 +19,7 @@ const store = {
 };
 const NAT = { 'Lyrical Monasterio': 'lm', 'Dragon Empire': 'de', 'Dark States': 'ds', 'Brandt Gate': 'bg', 'Keter Sanctuary': 'ks', 'Stoicheia': 'st' };
 const TRIG = { crit: 'CRITICAL', draw: 'DRAW', front: 'FRONT', heal: 'HEAL', over: 'OVER' };
-const PHASES = [['stand', 'Stand'], ['draw', 'Draw'], ['ride', 'Ride'], ['main', 'Main'], ['battle', 'Battle'], ['end', 'End']];
+const PHASES = [['stand', 'สแตนด์'], ['draw', 'ดรอว์'], ['ride', 'ไรด์'], ['main', 'เมน'], ['battle', 'แบทเทิล'], ['end', 'เอนด์']];
 
 /* Table geometry. The field is a flat board (board units, origin top-left of the board) tilted away from the viewer around its near edge;
    hand, trigger check and HUD stay in screen space. cx/hy: where the middle of the near edge sits on the stage, th: tilt, D/oy: camera distance and eye height. */
@@ -30,7 +30,7 @@ const LAY = {
     deck: [1004, 664, 0.84], drop: [1004, 862, 0.84], ride: [1150, 664, 0.74], removed: [1212, 872, 0.52], bind: [1134, 872, 0.52], gauge: [1216, 770, 0.5], prison: [1296, 872, 0.5], gzone: [1296, 770, 0.5], memory: [1136, 770, 0.5], mbox: [1056, 770, 0.5],
     order: { x: 206, y: 616, s: 0.62, step: 33 }, damage: { x: 272, y: 738, step: 40, s: 0.62 }, crest: [118, 620, 0.5],
     gc: { y: 500, s: 0.86, step: 104, w: 560, h: 132 },
-    hand: { x: 952, y: 828, w: 600, s: 1.02, arc: 110 }, oppHand: { x: 952, y: 26, w: 360, s: 0.46 }, trigger: [1330, 356, 1.34],
+    hand: { x: 990, y: 828, w: 590, s: 1.02, arc: 110 }, oppHand: { x: 952, y: 26, w: 360, s: 0.46 }, trigger: [1330, 356, 1.34],
     side: [8, 8, 296, 372], prompt: [8, 388, 296, 178], log: [8, 574, 296, 318], phase: [1592, 52], menu: [1592, 8],
     plate: [318, 792], oppPlate: [318, 6], cta: [1592, 892], cut: 400, clash: [1592, 284],
   },
@@ -175,6 +175,17 @@ function findBack() {
   next();
 }
 
+/* ---- play mat picture ---- the owner's own picture (chosen in the settings, an imported file named "mat", or cards/mat.png|jpg|webp beside the local copy) lies under the circles of each half; it stays on this computer */
+function setMat(url) { document.documentElement.style.setProperty('--matimg', url ? 'url("' + url + '")' : 'none'); document.body.classList.toggle('has-mat', !!url); }
+function findMat() {
+  if (IMG.mat) return setMat(IMG.mat);
+  if (!LOCAL || NATIVE) return setMat('');
+  const tries = ['cards/mat.png', 'cards/mat.jpg', 'cards/mat.webp'];
+  const next = () => { const t = tries.shift(); if (!t) return setMat(''); const im = new Image(); im.onload = () => setMat(im.src); im.onerror = next; im.src = t; };
+  next();
+}
+async function matBlob(f) { const bm = await createImageBitmap(f); const k = Math.min(1, 2400 / Math.max(bm.width, bm.height)); const cv = document.createElement('canvas'); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext('2d').drawImage(bm, 0, 0, cv.width, cv.height); return new Promise((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error('image'))), 'image/jpeg', 0.9)); }
+
 function fmtK(n) { return n >= 100000000 ? Math.round(n / 1000000) + 'M' : String(n); }
 function faceHTML(d) {
   const nk = NAT[d.nation] || 'none'; const url = imgFor(d);
@@ -219,19 +230,19 @@ function renderLobby() {
   for (let i = 0; i < 2; i++) if (!VG.DECKS[S.decks[i]]) S.decks[i] = i ? 'TD01' : '1MCW2';
   document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
   document.querySelectorAll('#firstChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.first === String(S.first))));
-  const labels = online ? ['เด็คของคุณ'] : S.mode === 'bot' ? ['เด็คของคุณ', 'เด็คของบอท'] : ['ฝั่งคุณ (P1)', 'อีกฝั่ง (P2)'];
-  const tags = online ? ['YOU'] : S.mode === 'bot' ? ['PLAYER', 'CPU · ' + ({ easy: 'EASY', normal: 'NORMAL', hard: 'HARD' }[S.level] || '')] : ['PLAYER 1', 'PLAYER 2'];
+  const labels = online ? ['เด็คของคุณ'] : S.mode === 'bot' ? ['เด็คของคุณ', 'เด็คของบอท'] : ['ฝั่งคุณ', 'อีกฝั่ง'];
+  const tags = online ? ['คุณ'] : S.mode === 'bot' ? ['คุณ', 'บอท · ' + LVL_NAME[S.level]] : ['P1', 'P2'];
   $('#slots').className = labels.length === 1 ? 'one' : '';
   $('#slots').innerHTML = labels.map((lb, i) => '<div class="dk p' + i + '"><div class="dk-tag"><span>' + tags[i] + '</span><i>' + lb + '</i></div><div class="dk-fan" aria-hidden="true">' + deckFan(S.decks[i]) + '</div>'
-    + '<div class="dk-name">' + esc(VG.DECKS[S.decks[i]].name) + '</div><select id="deckSel' + i + '" aria-label="' + lb + '">' + deckOptions(S.decks[i])
+    + '<select id="deckSel' + i + '" aria-label="' + lb + '">' + deckOptions(S.decks[i])
     + '</select><div class="acts"><button type="button" class="ghost" data-view="' + i + '">ดูการ์ด</button><button type="button" class="ghost" data-edit="' + i + '">' + (VG.DECKS[S.decks[i]].custom ? 'แก้ไข' : 'คัดลอกไปแก้') + '</button></div><div class="meta">' + deckMeta(S.decks[i]) + '</div></div>').join(labels.length > 1 ? '<div class="vs" aria-hidden="true"><b>VS</b></div>' : '');
   if (S.lbSwap) { const w = S.lbSwap; S.lbSwap = 0; document.querySelectorAll('#slots .dk').forEach((el, i) => { if (w === true || w === i + 1) el.classList.add('sw'); }); }
-  $('#stageMode').textContent = { solo: 'SOLO FIGHT', bot: 'VS CPU', online: 'LINK FIGHT' }[S.mode] || '';
+  $('#stageMode').textContent = { solo: 'เล่นคนเดียว', bot: 'สู้กับบอท', online: 'เล่นออนไลน์' }[S.mode] || '';
   { const l = store.get('vg.lastRoom'); const ok = online && l && l.code && Date.now() - (l.t || 0) < 12 * 3600e3; $('#rejoinBtn').hidden = !ok; if (ok) $('#rejoinBtn').textContent = 'กลับเข้าห้องล่าสุด ' + l.code.toUpperCase(); }
   if (LOCAL) { if (online) Rooms.start(); else Rooms.stop(); const l = store.get('vg.qlLast'); const ok = online && l && /^[A-Z2-9]{6}$/.test(l.code || '') && Date.now() - (l.t || 0) < 12 * 3600e3; $('#qlBack').hidden = !ok; if (ok) $('#qlBack').textContent = 'กลับเข้าห้องล่าสุด ' + l.code; }
   { const st = document.querySelector('.lb-stage'); if (st) st.classList.toggle('is-online', online); }
   $('#lvlSec').hidden = S.mode !== 'bot'; document.querySelectorAll('#lvlChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lvl === S.level))); $('#lvlNote').textContent = LVL_NOTE[S.level] || '';
-  $('#firstSec').hidden = online; $('#onlineSec').hidden = !online; $('#p2pSec').hidden = !online; $('#goRow').hidden = online;
+  $('#firstSec').hidden = online; $('#onlineSec').hidden = !online; $('#p2pSec').hidden = !online; $('#goRow').hidden = online; $('#lbBar').hidden = online; $('#nameBtn').textContent = 'ชื่อการ์ด: ' + (VG.showJp ? '日本語' : 'EN');
   const sv = store.get('vg.save');
   $('#resumeBtn').hidden = !(sv && VG.DECKS[sv.decks[0]] && VG.DECKS[sv.decks[1]] && sv.history && sv.history.length);
   const bad = labels.map((_, i) => VG.inspectDeck(VG.DECKS[S.decks[i]])).some(r => !r.playable);
@@ -378,20 +389,31 @@ function fit() {
   { const c = $('#clash'); if (L.clash) { c.style.display = ''; c.style.right = (L.W - L.clash[0]) + 'px'; c.style.top = L.clash[1] + 'px'; } else c.style.display = 'none'; }
   if (S.snap) { buildZones(); if (changed) for (const k2 in S.els) S.els[k2].classList.add('nomove'); render(); if (changed) requestAnimationFrame(() => { for (const k2 in S.els) S.els[k2].classList.remove('nomove'); }); }
 }
-/* circle ornament of the play mat (the game's own design): rings of ticks, dots and arcs, four small studs, and a diamond plate carrying the circle's letter */
+/* circle ornament of the play mat (drawn for this game after the look of a printed play mat): the circle's name runs around the ring, inside it a tick ring, four arcs and an eight-pointed star */
 function ringArt(letter) {
-  const stud = a => '<path class="z4" d="M100 8l5.5 7-5.5 7-5.5-7z" transform="rotate(' + a + ' 100 100)"/>';
+  const nm = { V: 'VANGUARD CIRCLE', R: 'REAR-GUARD CIRCLE', G: 'GUARDIAN CIRCLE' }[letter]; const ring = (nm + '  ◆  ').repeat(3).trim().replace(/◆$/, '◆');
+  const stud = a => '<path class="z4" d="M100 1l5 7-5 7-5-7z" transform="rotate(' + a + ' 100 100)"/>';
+  const sq = (r, a) => '<rect class="z6" x="' + (100 - r) + '" y="' + (100 - r) + '" width="' + r * 2 + '" height="' + r * 2 + '" transform="rotate(' + a + ' 100 100)"/>';
   return '<svg class="zart" viewBox="0 0 200 200" aria-hidden="true">'
-    + '<circle cx="100" cy="100" r="97" class="z1"/><circle cx="100" cy="100" r="90.5" class="z2" pathLength="144" stroke-dasharray="1 2"/><circle cx="100" cy="100" r="84" class="z1"/>'
-    + '<circle cx="100" cy="100" r="76" class="z3" pathLength="100" stroke-dasharray="21 4" transform="rotate(-37.8 100 100)"/>'
-    + '<circle cx="100" cy="100" r="67.5" class="z6" pathLength="90" stroke-dasharray="1 1"/><circle cx="100" cy="100" r="60" class="z1"/>'
+    + '<circle cx="100" cy="100" r="98" class="z1 o"/><circle cx="100" cy="100" r="80" class="z1"/>'
+    + '<path id="rp' + letter + '" d="M100 185A85 85 0 1 1 100.01 185" fill="none"/><text class="zr"><textPath href="#rp' + letter + '" textLength="530" lengthAdjust="spacing">' + ring + '</textPath></text>'
+    + '<circle cx="100" cy="100" r="75.5" class="z2" pathLength="120" stroke-dasharray=".5 1.5"/>'
+    + '<circle cx="100" cy="100" r="69" class="z3" pathLength="100" stroke-dasharray="19 6" transform="rotate(-34 100 100)"/>'
+    + sq(46, 0) + sq(46, 45) + '<circle cx="100" cy="100" r="46" class="z1"/>'
+    + (letter === 'V' ? sq(32, 22.5) + sq(32, 67.5) : '')
     + stud(0) + stud(90) + stud(180) + stud(270)
-    + '<circle cx="100" cy="100" r="50" class="z7"/>'
-    + '<path class="z4" d="M100 60 140 100 100 140 60 100Z"/><path class="z8" d="M100 60 140 100 60 100Z"/><path class="z5" d="M100 70 130 100 100 130 70 100Z"/>'
-    + '<text x="100" y="101" class="zt" text-anchor="middle" dominant-baseline="central">' + letter + '</text></svg>';
+    + '<text x="100" y="102" class="zt" text-anchor="middle" dominant-baseline="central">' + letter + '</text></svg>';
+}
+/* the print under the zones: one half per fighter, the far half turned round */
+function matArt() {
+  const half = cls => { let s = ''; for (let i = -9; i <= 9; i++) s += '<path d="M640 -60L' + (640 + i * 150) + ' 560"/>';
+    return '<svg class="mprint ' + cls + '" viewBox="0 0 1280 500" preserveAspectRatio="none" aria-hidden="true"><g class="mr">' + s + '</g>'
+      + '<g class="mo"><circle cx="640" cy="164" r="330"/><circle cx="640" cy="164" r="316"/><circle cx="640" cy="164" r="420"/><path d="M640 -60L300 440H980Z"/><path d="M640 470L300 -30H980Z"/></g>'
+      + '<g class="mw"><path d="M0 500V330L150 500ZM1280 500V330L1130 500Z"/><path d="M0 300L176 500M0 270L203 500M1280 300L1104 500M1280 270L1077 500"/></g></svg><i class="mown ' + cls + '"></i>'; };
+  return half('far') + half('near');
 }
 function buildZones() {
-  const L = LAY[S.lay]; let h = '<div class="mat"><i class="frame"></i><i class="mid"></i><i class="cn c0"></i><i class="cn c1"></i><i class="cn c2"></i><i class="cn c3"></i></div>';
+  const L = LAY[S.lay]; let h = '<div class="mat">' + matArt() + '<i class="frame"></i><i class="mid"></i><i class="cn c0"></i><i class="cn c1"></i><i class="cn c2"></i><i class="cn c3"></i></div>';
   // faint guide lines tie the six circles of each side together
   for (const p of [0, 1]) { const C0 = L.circles; const ln = (a, b) => { const [x1, y1] = mirB(p, a), [x2, y2] = mirB(p, b); const hz = Math.abs(y1 - y2) < 1; h += '<i class="gl' + (hz ? '' : ' v') + '" style="left:' + Math.min(x1, x2) + 'px;top:' + Math.min(y1, y2) + 'px;' + (hz ? 'width:' + Math.abs(x1 - x2) : 'height:' + Math.abs(y1 - y2)) + 'px"></i>'; };
     ln(C0.FL, C0.FR); ln(C0.BL, C0.BR); ln(C0.FL, C0.BL); ln(C0.V, C0.BC); ln(C0.FR, C0.BR); }
@@ -400,14 +422,14 @@ function buildZones() {
   for (const p of [0, 1]) {
     const o = p === S.viewer ? '' : ' opp'; const at = 'data-p="' + p + '"';
     for (const k in L.circles) { if (k === 'V2') continue; const [x, y] = mirB(p, L.circles[k]); h += box('circle' + (k === 'V' ? ' vc' : '') + o, x, y, L.cd, L.cd, at + ' data-k="' + k + '"', ringArt(k === 'V' ? 'V' : 'R') + (k === 'V' ? '<i class="sig"></i>' : '')); }
-    for (const [z, lb] of [['deck', 'DECK'], ['drop', 'DROP ZONE'], ['ride', 'RIDE DECK'], ['removed', 'REMOVED'], ['bind', 'BIND ZONE'], ['gauge', 'GAUGE'], ['prison', 'IN PRISON'], ['gzone', 'G ZONE'], ['memory', 'MEMORY'], ['mbox', 'MONSTER BOX']]) {
+    for (const [z, lb] of [['deck', 'DECK ZONE'], ['drop', 'DROP ZONE'], ['ride', 'RIDE DECK ZONE'], ['removed', 'REMOVED'], ['bind', 'BIND ZONE'], ['gauge', 'GAUGE'], ['prison', 'IN PRISON'], ['gzone', 'G ZONE'], ['memory', 'MEMORY'], ['mbox', 'MONSTER BOX']]) {
       const [x, y] = mirB(p, L[z]); const s = L[z][2];
       h += box('pile' + o, x, y, 100 * s + 12, 140 * s + 12, at + ' data-z="' + z + '" id="zn-' + p + '-' + z + '"', '<span class="zl">' + lb + '</span>');
     }
     { const O = L.order; const w = 100 * O.s + O.step * 4 + 12; const [x, y] = mirB(p, [O.x + O.step * 2, O.y]); h += box('pile' + o, x, y, w, 140 * O.s + 12, at + ' data-z="order" id="zn-' + p + '-order"', '<span class="zl">ORDER ZONE</span>'); }
     { const D = L.damage; const [x, y] = mirB(p, [D.x, D.y + D.step * 2.5]); h += box('pile dmg' + o, x, y, 140 * D.s + 14, D.step * 5 + 100 * D.s + 14, at + ' data-z="damage"', '<span class="zl">DAMAGE ZONE</span>'); }
   }
-  $('#zones').innerHTML = h;
+  $('#zones').innerHTML = h; $('#stage').classList.toggle('v1', S.viewer === 1);
   // name plates (screen space): who, hand, energy, soul, damage pips
   let pl = '';
   for (const p of [0, 1]) { const at = p === S.viewer ? L.plate : L.oppPlate; pl += '<div class="plate' + (p === S.viewer ? ' me' : ' opp') + '" id="pl-' + p + '" style="left:' + at[0] + 'px;top:' + at[1] + 'px"></div>'; }
@@ -596,7 +618,7 @@ function renderClash(sn) {
   if (!b || !a || !t) { if (!el.hidden) { el.hidden = true; el.dataset.h = ''; } return; }
   const hit = b.atk >= b.dfn; const diff = Math.abs(b.atk - b.dfn); const top = Math.max(b.atk, b.dfn, 1); const mineAtk = a.owner === S.viewer;
   const need = hit ? Math.ceil((b.atk - b.dfn + 1) / 5000) * 5000 : 0;
-  const h = '<p class="cl-t">BATTLE</p>'
+  const h = '<p class="cl-t">แบทเทิล</p>'
     + '<div class="cl-row atk' + (mineAtk ? ' me' : ' opp') + '"><span>' + esc(dn(C[a.no])) + (b.booster && sn.cards[b.booster] ? ' <i>+ บูสต์</i>' : '') + '</span><b>' + fmtP(b.atk) + (a.crit > 1 ? '<small>★' + a.crit + '</small>' : '') + '</b><em><u style="width:' + (b.atk / top * 100).toFixed(1) + '%"></u></em></div>'
     + '<div class="cl-vs">' + (hit ? '▼' : '✕') + '</div>'
     + '<div class="cl-row dfn' + (mineAtk ? ' opp' : ' me') + '"><span>' + esc(dn(C[t.no])) + '</span><b>' + fmtP(b.dfn) + '</b><em><u style="width:' + (b.dfn / top * 100).toFixed(1) + '%"></u></em></div>'
@@ -623,13 +645,13 @@ function renderBattle(sn, pl) {
   fx.appendChild(g); fx.dataset.k = key;
 }
 function renderPhase(sn) {
-  const h = '<div class="turn"><small>TURN</small><b>' + sn.turnNo + '</b><span>' + esc(sn.players[sn.active].name) + '</span></div><ol>' + PHASES.map(([k, lb]) => '<li class="' + (sn.phase === k ? 'on' : '') + '">' + lb + '</li>').join('') + '</ol>';
+  const h = '<div class="turn"><small>เทิร์น</small><b>' + sn.turnNo + '</b><span>' + esc(sn.players[sn.active].name) + '</span></div><ol>' + PHASES.map(([k, lb]) => '<li class="' + (sn.phase === k ? 'on' : '') + '">' + lb + '</li>').join('') + '</ol>';
   const e = $('#phase'); if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; }
 }
 /* the soul lies under the vanguard where it cannot be clicked: a button at the corner of the vanguard circle opens it */
 function renderSoulBtn(sn) {
   const L = LAY[S.lay]; let h = '';
-  for (const p of [0, 1]) { const n = sn.players[p].soul.length; if (!n) continue; const v = L.circles.V; const q = scrOf(p, [v[0] + L.cd / 2 + 4, v[1] + L.cd / 2 - 20], 5); h += '<button type="button" data-z="soul" data-p="' + p + '" title="ดูการ์ดในโซล" aria-label="ดูการ์ดในโซล ' + n + ' ใบ" style="left:' + q[0].toFixed(0) + 'px;top:' + q[1].toFixed(0) + 'px">SOUL <b>' + n + '</b></button>'; }
+  for (const p of [0, 1]) { const n = sn.players[p].soul.length; if (!n) continue; const v = L.circles.V; const q = scrOf(p, [v[0] + L.cd / 2 + 4, v[1] + L.cd / 2 - 20], 5); h += '<button type="button" data-z="soul" data-p="' + p + '" title="ดูการ์ดในโซล" aria-label="ดูการ์ดในโซล ' + n + ' ใบ" style="left:' + q[0].toFixed(0) + 'px;top:' + q[1].toFixed(0) + 'px">โซล <b>' + n + '</b></button>'; }
   const e = $('#soulb'); if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; }
 }
 function renderSwaps() {
@@ -689,10 +711,12 @@ function renderPrompt() {
   const ask = live && !S.picker && !!d && !['main', 'attack', 'ride', 'guard', 'mulligan', 'cards', 'circle'].includes(d.kind);
   el.className = (live ? 'live' : '') + (ask ? ' ask' : '');
   for (const k in S.els) S.els[k].classList.toggle('asking', ask && d.iid != null && +k === d.iid);
+  t = shownText(t); s = shownText(s);
   const h = '<div class="pt">' + esc(t) + '</div>' + (s ? '<div class="ps">' + (d && d.kind === 'guard' && live && !S.picker ? s : esc(s)) + '</div>' : '') + (btn.length ? '<div class="pb">' + btn.join('') + '</div>' : '');
   if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
   const pri = live && !S.picker ? el.querySelector('.btn.pri:not([disabled])') : null; const cta = $('#cta');
-  cta.hidden = !pri; if (pri) cta.textContent = pri.textContent;
+  el.classList.toggle('cta-on', !!pri && !ask && S.lay === 'land' && !S.docked);   // the big button shows the main answer; the box does not repeat it
+  cta.hidden = !pri || ask; if (pri) cta.textContent = pri.textContent;
 }
 
 /* ================= detail panel ================= */
@@ -715,7 +739,7 @@ function detailParts(no, iid) {
   else if (d.type === 'order') chips.push(d.orderKind === 'set' ? 'เซ็ตออเดอร์' : d.orderKind === 'blitz' ? 'บลิตซ์ออเดอร์' : 'ออเดอร์', 'G' + d.grade);
   if (d.trigger) chips.push(VG.TRIG_TH[d.trigger]);
   if (d.drive === 2) chips.push('ทวินไดรฟ์'); if (d.drive === 3) chips.push('ทริปเปิลไดรฟ์'); if (d.persona) chips.push('เพอร์โซน่าไรด์'); if (d.boost) chips.push('บูสต์'); if (d.intercept) chips.push('อินเตอร์เซปต์'); if (d.sentinel) chips.push('เซนทิเนล');
-  const sub = [d.nation, d.race, d.no.startsWith('TOKEN') ? 'โทเคน' : dno(d)].filter(Boolean).join(' · ');
+  const sub = [d.nation, d.nation2, d.race, d.no.startsWith('TOKEN') ? 'โทเคน' : dno(d)].filter(Boolean).join(' · ');
   return { d, c, now, dress, chips, sub, text: dress + (d.auto && !(d.text || []).length ? '<p class="empty">ไม่มีสกิล</p>' : cardNote(d)) };
 }
 /* the small preview at the side of the table (pointer over a card); the full text is in the card window */
@@ -774,7 +798,12 @@ function skillToast(p, name) {
 }
 function mark(iid, cls, ms) { const el = S.els[iid]; if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
 function quake() { const st = $('#scene'); st.classList.remove('quake'); void st.offsetWidth; st.classList.add('quake'); setTimeout(() => st.classList.remove('quake'), 420); }
-function logLine(text, cls) { const l = $('#log'); const e = document.createElement('div'); e.className = cls || ''; e.textContent = text; l.appendChild(e); l.scrollTop = l.scrollHeight; }
+/* with Japanese names on: names of this fight's cards inside log lines and questions are swapped as well (longest first) */
+function shownText(t) {
+  if (!VG.showJp || !t || !S.game) return t; if (!S.game.jpMap) { const m = new Map(); for (const k in S.game.cards) { const d = C[S.game.cards[k].no]; if (d && d.jname && d.jname !== d.name) m.set(d.name, d.jname); } S.game.jpMap = [...m].sort((a, b) => b[0].length - a[0].length); }
+  for (const [en, jp] of S.game.jpMap) if (t.includes(en)) t = t.split(en).join(jp); return t;
+}
+function logLine(text, cls) { text = shownText(text); const l = $('#log'); const e = document.createElement('div'); e.className = cls || ''; e.textContent = text; l.appendChild(e); l.scrollTop = l.scrollHeight; }
 function dur(e) {
   let d;
   switch (e.t) {
@@ -954,9 +983,9 @@ function showEnd() {
   const g = S.game; const o = g.over; const m = $('#endov');
   try { Acct.record(g); } catch (e) { /* history is best effort */ }
   const why = o.reason === 'damage' ? 'ดาเมจครบ 6' : 'เด็คหมด';
-  const solo = S.mode === 'solo'; const won = solo || o.winner === S.seat; const W = g.players[o.winner], Lz = g.players[1 - o.winner];
-  m.innerHTML = '<div class="mbox ' + (won ? 'win' : 'lose') + '"><i class="rays" aria-hidden="true"></i><p class="end-eye">Fight result · turn ' + g.turnNo + '</p><h2 class="end-big">' + (solo ? 'FIGHT END' : won ? 'VICTORY' : 'DEFEAT') + '</h2>'
-    + '<p class="end-name">' + esc(W.name) + ' ชนะ</p><p class="msub">' + esc(Lz.name) + ' แพ้เพราะ' + why + '</p>'
+  const solo = S.mode === 'solo'; const won = solo || o.winner === S.seat; const tie = o.winner < 0; const W = g.players[o.winner], Lz = g.players[1 - o.winner];
+  m.innerHTML = '<div class="mbox ' + (won ? 'win' : 'lose') + '"><i class="rays" aria-hidden="true"></i><p class="end-eye">จบในเทิร์น ' + g.turnNo + '</p><h2 class="end-big">' + (tie ? 'เสมอ' : solo ? 'จบไฟท์' : won ? 'ชนะ' : 'แพ้') + '</h2>'
+    + (tie ? '<p class="msub">ทั้งสองฝ่ายแพ้พร้อมกัน จึงเสมอตามกฎ 1.2.3</p>' : '<p class="end-name">' + esc(W.name) + ' ชนะ</p><p class="msub">' + esc(Lz.name) + ' แพ้เพราะ' + why + '</p>')
     + '<div class="end-stats"><b>ดาเมจ ' + g.players[0].damage.length + ' : ' + g.players[1].damage.length + '</b><b>เด็คเหลือ ' + g.players[0].deck.length + ' : ' + g.players[1].deck.length + '</b><b>' + g.history.length + ' การตัดสินใจ</b></div>'
     + '<div class="mfoot">' + (S.mode === 'online' ? '' : '<button type="button" class="btn pri" data-end="again">เล่นอีกครั้ง (สับใหม่)</button><button type="button" class="btn" data-end="undo">ย้อนกลับ 1 ครั้ง</button>') + '<button type="button" class="btn" data-end="exit">กลับหน้าแรก</button></div></div>';
   m.hidden = false; Sfx.play(S.mode === 'solo' || o.winner === S.seat ? 'win' : 'lose');
@@ -1196,6 +1225,8 @@ function wire() {
   $('#imgIn').addEventListener('change', e => { addImages(e.target.files); e.target.value = ''; });
   $('#backIn').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const blob = await shrink(f); if (IMG.back) URL.revokeObjectURL(IMG.back); else IMGN++; IMG.back = URL.createObjectURL(blob); try { await idb.put('back', blob); } catch (x) { /* this visit only */ } findBack(); imgStatus('ตั้งรูปหลังการ์ดแล้ว'); });
   $('#backReset').addEventListener('click', async () => { for (const k of ['back', 'cardback']) if (IMG[k]) { URL.revokeObjectURL(IMG[k]); delete IMG[k]; IMGN--; try { await idb.del(k); } catch (x) { /* not stored */ } } store.set('vg.backUrl', ''); if ($('#backUrl')) $('#backUrl').value = ''; findBack(); imgStatus('กลับไปใช้หลังการ์ดมาตรฐานแล้ว'); });
+  $('#matIn').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const blob = await matBlob(f); if (IMG.mat) URL.revokeObjectURL(IMG.mat); else IMGN++; IMG.mat = URL.createObjectURL(blob); try { await idb.put('mat', blob); } catch (x) { /* this visit only */ } findMat(); imgStatus('ตั้งรูปสนามแล้ว'); } catch (x) { imgStatus('เปิดรูปนี้ไม่ได้ ลองไฟล์ PNG หรือ JPG'); } });
+  $('#matReset').addEventListener('click', async () => { if (IMG.mat) { URL.revokeObjectURL(IMG.mat); delete IMG.mat; IMGN--; try { await idb.del('mat'); } catch (x) { /* not stored */ } } findMat(); imgStatus('กลับไปใช้ลายสนามของเกมแล้ว'); });
   $('#imgDir').addEventListener('change', e => { addImages(e.target.files); e.target.value = ''; });
   $('#imgClear').addEventListener('click', clearImages);
   Lobby.wire();
@@ -1230,7 +1261,7 @@ function refreshFaces() {
   if (window.VGBuilder && window.VGBuilder.refreshThumbs) window.VGBuilder.refreshThumbs();
   if (!$('#lobby').hidden) document.querySelectorAll('#slots .dk-fan').forEach((el, i) => { el.innerHTML = deckFan(S.decks[i]); });
 }
-async function loadImages() { try { const all = await idb.all(); for (const k in all) { IMG[k] = URL.createObjectURL(all[k]); IMGN++; } } catch (e) { /* no local image store */ } imgStatus(); if (IMGN) refreshFaces(); findBack(); }
+async function loadImages() { try { const all = await idb.all(); for (const k in all) { IMG[k] = URL.createObjectURL(all[k]); IMGN++; } } catch (e) { /* no local image store */ } imgStatus(); if (IMGN) refreshFaces(); findBack(); findMat(); }
 /* pictures are scaled down to card size before they are stored, so a whole folder stays small */
 async function shrink(file) {
   try {
@@ -1253,10 +1284,10 @@ async function addImages(files) {
     try { await idb.put(k, blob); } catch (e) { /* kept for this visit only */ }
     if (++n % 12 === 0) imgStatus('กำลังนำเข้า ' + n + ' / ' + list.length + ' ไฟล์…');
   }
-  imgStatus(); refreshFaces(); findBack();
+  imgStatus(); refreshFaces(); findBack(); findMat();
   if (!hit && !(n === 1 && (IMG.back || IMG.cardback))) imgStatus('นำเข้า ' + n + ' ไฟล์ แต่ชื่อไฟล์ยังไม่ตรงกับการ์ดใบไหน — ดูชื่อไฟล์ที่ต้องใช้ได้ที่ปุ่ม "ดูการ์ด" → แท็บรูปการ์ด');
 }
-async function clearImages() { for (const k of Object.keys(IMG)) { URL.revokeObjectURL(IMG[k]); delete IMG[k]; } IMGN = 0; try { await idb.clear(); } catch (e) { /* nothing stored */ } imgStatus(); refreshFaces(); findBack(); }
+async function clearImages() { for (const k of Object.keys(IMG)) { URL.revokeObjectURL(IMG[k]); delete IMG[k]; } IMGN = 0; try { await idb.clear(); } catch (e) { /* nothing stored */ } imgStatus(); refreshFaces(); findBack(); findMat(); }
 
 /* ================= online rooms ================= */
 const Net = {
@@ -1908,7 +1939,7 @@ async function acctStats() {
     const ms = await Acct.matches(); if (!el()) return;
     const tot = r => ({ w: r.filter(x => x.result === 'win').length, l: r.filter(x => x.result === 'loss').length, d: r.filter(x => x.result === 'draw').length, n: r.length });
     const pct = t => t.n ? Math.round(t.w / t.n * 100) + '%' : '—';
-    const modes = [['online', 'ออนไลน์'], ['bot', 'VS CPU'], ['solo', 'SOLO']].map(([k, lb]) => { const t = tot(ms.filter(x => x.mode === k)); return '<div class="acst"><span>' + lb + '</span><b>' + t.w + '–' + t.l + (t.d ? '–' + t.d : '') + '</b><small>ชนะ ' + pct(t) + ' · ' + t.n + ' เกม</small></div>'; }).join('');
+    const modes = [['online', 'ออนไลน์'], ['bot', 'สู้กับบอท'], ['solo', 'เล่นคนเดียว']].map(([k, lb]) => { const t = tot(ms.filter(x => x.mode === k)); return '<div class="acst"><span>' + lb + '</span><b>' + t.w + '–' + t.l + (t.d ? '–' + t.d : '') + '</b><small>ชนะ ' + pct(t) + ' · ' + t.n + ' เกม</small></div>'; }).join('');
     const by = {}; for (const x of ms) if (x.mode !== 'solo') (by[x.my_deck || '-'] = by[x.my_deck || '-'] || []).push(x);
     const decks = Object.keys(by).map(k => [k, tot(by[k])]).sort((a, b) => b[1].n - a[1].n).slice(0, 12);
     const RES = { win: 'ชนะ', loss: 'แพ้', draw: 'เสมอ' }, MODE = { online: 'ออนไลน์', bot: 'CPU', solo: 'SOLO' };
@@ -2117,7 +2148,7 @@ function snd(e) {
   }
 }
 const Lobby = {
-  cv: null, g: null, w: 0, h: 0, dpr: 1, parts: [], px: 0.5, py: 0.5, still: false, last: 0,
+  still: false,
   wire() {
     Sfx.on = store.get('vg.sfx') !== false;
     for (const b of document.querySelectorAll('[data-sfx-toggle]')) { b.setAttribute('aria-pressed', String(Sfx.on)); if (b.dataset.sfxLabel) b.textContent = 'เสียง: ' + (Sfx.on ? 'เปิด' : 'ปิด'); b.addEventListener('click', () => Sfx.setOn(!Sfx.on)); }
@@ -2133,20 +2164,16 @@ const Lobby = {
       if (e.key === 'Escape' && !$('#drawer').hidden) { e.preventDefault(); return this.drawer(null); }
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement && document.activeElement.closest('.lb-menu')) { const L = [...document.querySelectorAll('.lb-menu button')]; const i = L.indexOf(document.activeElement); if (i >= 0) { e.preventDefault(); L[(i + (e.key === 'ArrowDown' ? 1 : L.length - 1)) % L.length].focus(); Sfx.hover(); } }
     });
-    lob.addEventListener('pointermove', e => { this.px = e.clientX / Math.max(1, window.innerWidth); this.py = e.clientY / Math.max(1, window.innerHeight); });
     this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    this.cv = $('#lbFx'); this.g = this.cv.getContext ? this.cv.getContext('2d') : null;
-    window.addEventListener('resize', () => this.size());
-    this.size(); if (this.g) requestAnimationFrame(t => this.frame(t));
     this.opening(); this.tip();
   },
-  tips: ['ระหว่างเล่น กด ✋ ทำเอง ได้ทุกเมื่อที่เป็นตาคุณ เพื่อทำสกิลที่ยังไม่ออโต้ด้วยมือ', 'โหมด SOLO FIGHT ย้อนกลับได้ทีละการตัดสินใจ เหมาะกับการลองไลน์เล่นซ้ำๆ', 'กด ดูการ์ด ที่เด็คเพื่อดูว่าใบไหนออโต้ครบ ออโต้บางส่วน หรือยังต้องทำเอง', 'DECK EDIT ค้นหาได้ทั้งชื่ออังกฤษ ชื่อญี่ปุ่น และเลขการ์ด', 'เพอร์โซน่าไรด์: ไรด์ใบชื่อเดียวกับแวนการ์ดเกรด 3 แถวหน้าพลัง +10000 และจั่ว 1 ใบ', 'จัดเด็คของตัวเองได้ที่ MY DECKS แล้วใช้ในห้องออนไลน์กับเพื่อนได้เลย'],
+  tips: ['ระหว่างเล่น กด ✋ ทำเอง ได้ทุกเมื่อที่เป็นตาคุณ เพื่อทำสกิลที่ยังไม่ออโต้ด้วยมือ', 'โหมดเล่นคนเดียวย้อนกลับได้ทีละการตัดสินใจ เหมาะกับการลองไลน์เล่นซ้ำๆ', 'กด ดูการ์ด ที่เด็คเพื่อดูว่าใบไหนออโต้ครบ ออโต้บางส่วน หรือยังต้องทำเอง', 'หน้าจัดเด็คค้นหาได้ทั้งชื่ออังกฤษ ชื่อญี่ปุ่น และเลขการ์ด', 'เพอร์โซน่าไรด์: ไรด์ใบชื่อเดียวกับแวนการ์ดเกรด 3 แถวหน้าพลัง +10000 และจั่ว 1 ใบ', 'จัดเด็คของตัวเองได้ที่ MY DECKS แล้วใช้ในห้องออนไลน์กับเพื่อนได้เลย'],
   tip() { const el = $('#lbTip'); if (!el) return; let i = Math.floor(Math.random() * this.tips.length); const show = () => { el.textContent = this.tips[i % this.tips.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; i++; }; show(); if (!this.still) setInterval(() => { if (!$('#lobby').hidden) show(); }, 7000); },
   /* side sheet: 'opt' (card pictures) / 'help' / null to close */
   drawer(name) {
     const d = $('#drawer'); if (!name) { if (!d.hidden) { d.hidden = true; Sfx.close(); const b = this.from; this.from = null; if (b) b.focus(); } return; }
     this.from = document.activeElement; d.querySelectorAll('.lb-dbody').forEach(el => { el.hidden = el.dataset.d !== name; });
-    $('#drawerT').textContent = name === 'opt' ? 'CARD ART · รูปการ์ด' : 'HOW TO PLAY · วิธีใช้';
+    $('#drawerT').textContent = name === 'opt' ? 'รูปการ์ด' : 'วิธีเล่น';
     d.hidden = false; Sfx.open(); const c = d.querySelector('[data-dclose].lb-ico'); if (c) c.focus();
   },
   /* opening: the logo card lifts, then the menu and the two deck plates come in. With the animation library present it runs the sequence; otherwise the style sheet's own keyframes do. */
@@ -2173,45 +2200,6 @@ const Lobby = {
   /* a short curtain over the table when a fight starts (never takes a click) */
   curtain() {
     if (this.still) return; const el = document.createElement('div'); el.className = 'curtain'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<i></i><i></i><b>STAND UP!</b>'; $('#app').appendChild(el); setTimeout(() => el.remove(), 1000);
-  },
-  size() {
-    if (!this.cv) return; this.dpr = Math.min(1.5, window.devicePixelRatio || 1); this.w = window.innerWidth; this.h = window.innerHeight; this.cv.width = Math.round(this.w * this.dpr); this.cv.height = Math.round(this.h * this.dpr);
-    const n = Math.round(Math.min(64, Math.max(24, this.w * this.h / 26000))); this.parts = []; for (let i = 0; i < n; i++) this.parts.push(this.ember(true));
-    if (this.still && this.g) this.draw(4000);
-  },
-  ember(any) { return { x: Math.random(), y: any ? Math.random() : 1.05, r: 0.6 + Math.random() * 1.8, v: 0.018 + Math.random() * 0.05, s: Math.random() * 6.28, hue: Math.random() < 0.62 ? 0 : Math.random() < 0.6 ? 1 : 2, a: 0.25 + Math.random() * 0.6 }; },
-  frame(t) {
-    if (this.still) return;
-    if ($('#lobby').hidden) { this.last = 0; return setTimeout(() => requestAnimationFrame(x => this.frame(x)), 400); }
-    const dt = this.last ? Math.min(0.05, (t - this.last) / 1000) : 0.016; this.last = t;
-    for (const p of this.parts) { p.y -= p.v * dt; p.s += dt * 0.9; p.x += Math.sin(p.s) * 0.0006; if (p.y < -0.05) Object.assign(p, this.ember(false)); }
-    this.draw(t); requestAnimationFrame(x => this.frame(x));
-  },
-  draw(t) {
-    const g = this.g, w = this.w, h = this.h; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h);
-    const wide = w > 900; const cx = (wide ? w * 0.66 : w * 0.5) + (this.px - 0.5) * -26, cy = (wide ? h * 0.54 : h * 0.42) + (this.py - 0.5) * -18; const R = Math.max(w, h) * (wide ? 0.4 : 0.52); const a = t / 1000;
-    // glow behind the stage
-    let gr = g.createRadialGradient(cx, cy, 0, cx, cy, R * 1.25); gr.addColorStop(0, 'rgba(70, 92, 220, .30)'); gr.addColorStop(0.45, 'rgba(48, 40, 140, .14)'); gr.addColorStop(1, 'rgba(7, 8, 23, 0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    gr = g.createRadialGradient(w * 0.08, h * 1.02, 0, w * 0.08, h * 1.02, R * 0.9); gr.addColorStop(0, 'rgba(244, 195, 86, .13)'); gr.addColorStop(1, 'rgba(244, 195, 86, 0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    // slow light bars
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 3; i++) { const x = ((a * (9 + i * 4) + i * 420) % (w + 700)) - 350; const lg = g.createLinearGradient(x, 0, x + 220, 0); lg.addColorStop(0, 'rgba(90, 130, 255, 0)'); lg.addColorStop(0.5, 'rgba(90, 130, 255, ' + (0.05 + i * 0.012) + ')'); lg.addColorStop(1, 'rgba(90, 130, 255, 0)'); g.fillStyle = lg; g.transform(1, 0, -0.42, 1, 0, 0); g.fillRect(x + h * 0.42, 0, 220, h); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); }
-    g.restore();
-    // the great circle: rings, ticks, two triangles, six studs — turning against each other
-    g.save(); g.translate(cx, cy); g.lineCap = 'round';
-    const ring = (r, col, lw, dash, rot) => { g.save(); g.rotate(rot); g.beginPath(); g.setLineDash(dash || []); g.arc(0, 0, r, 0, 6.2832); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); g.restore(); };
-    ring(R, 'rgba(244, 195, 86, .30)', 1.6, null, 0); ring(R * 0.965, 'rgba(244, 195, 86, .16)', 1, [2, 9], a * 0.05);
-    g.save(); g.rotate(a * 0.03); g.strokeStyle = 'rgba(244, 195, 86, .28)'; g.lineWidth = 1.2; for (let i = 0; i < 72; i++) { const l = i % 6 === 0 ? 0.045 : 0.018; g.beginPath(); g.moveTo(R * (1 - l - 0.045), 0); g.lineTo(R * (1 - 0.045), 0); g.stroke(); g.rotate(6.2832 / 72); } g.restore();
-    ring(R * 0.8, 'rgba(86, 220, 236, .26)', 1.3, [22, 14], -a * 0.06); ring(R * 0.62, 'rgba(255, 92, 138, .20)', 1, [3, 7], a * 0.09); ring(R * 0.44, 'rgba(244, 195, 86, .22)', 1.2, null, 0);
-    const tri = (rot, col) => { g.save(); g.rotate(rot); g.beginPath(); for (let i = 0; i < 3; i++) { const q = i * 2.0944 - 1.5708; g[i ? 'lineTo' : 'moveTo'](Math.cos(q) * R * 0.8, Math.sin(q) * R * 0.8); } g.closePath(); g.strokeStyle = col; g.lineWidth = 1; g.stroke(); g.restore(); };
-    tri(-a * 0.06, 'rgba(86, 220, 236, .15)'); tri(-a * 0.06 + 3.1416, 'rgba(86, 220, 236, .15)');
-    g.save(); g.rotate(a * 0.09); for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(R * 0.62, 0, 5, 0, 6.2832); g.fillStyle = 'rgba(255, 92, 138, .45)'; g.fill(); g.beginPath(); g.arc(R * 0.62, 0, 12, 0, 6.2832); g.strokeStyle = 'rgba(255, 92, 138, .22)'; g.lineWidth = 1; g.stroke(); g.rotate(1.0472); } g.restore();
-    g.restore();
-    // embers
-    g.save(); g.globalCompositeOperation = 'lighter';
-    for (const p of this.parts) { const x = p.x * w, y = p.y * h; const al = p.a * Math.min(1, (1.05 - p.y) * 3) * (0.6 + 0.4 * Math.sin(p.s * 2.3)); const col = p.hue === 0 ? '244, 195, 86' : p.hue === 1 ? '86, 220, 236' : '255, 92, 138';
-      const eg = g.createRadialGradient(x, y, 0, x, y, p.r * 5); eg.addColorStop(0, 'rgba(' + col + ', ' + (al * 0.9).toFixed(3) + ')'); eg.addColorStop(1, 'rgba(' + col + ', 0)'); g.fillStyle = eg; g.fillRect(x - p.r * 5, y - p.r * 5, p.r * 10, p.r * 10); }
-    g.restore();
   },
 };
 
@@ -2242,6 +2230,7 @@ function boot() {
     $('#wikiOn').checked = wikiOn(); $('#wikiOn').addEventListener('change', e => { store.set('vg.wikiText', e.target.checked); });
     $('#backUrl').value = store.get('vg.backUrl') || ''; $('#backUrl').addEventListener('change', e => { store.set('vg.backUrl', e.target.value.trim()); findBack(); });
   }
+  VG.showJp = store.get('vg.names') === 'jp'; $('#nameBtn').addEventListener('click', () => { VG.showJp = !VG.showJp; store.set('vg.names', VG.showJp ? 'jp' : 'en'); renderLobby(); });
   wire(); renderLobby(); loadImages();
   My.sync();
 }
@@ -2285,6 +2274,6 @@ const MobUpd = {
     document.body.appendChild(el); el.querySelector('#ugGo').addEventListener('click', e => { e.preventDefault(); location.href = url; });
   },
 };
-window.VGUI = { MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
+window.VGUI = { dn, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
 boot();
 })();

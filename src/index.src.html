@@ -1,59 +1,37 @@
 <title>Vanguard D Deck Lab</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" async></script>
 <style>
 /*__CSS__*/
 </style>
 <div id="app">
 <main id="lobby">
-  <canvas id="lbFx" aria-hidden="true"></canvas>
-  <div class="lb-shade" aria-hidden="true"></div>
   <header class="lb-top">
-    <div class="lb-logo">
-      <div class="lb-emblem" aria-hidden="true"><i></i><i></i><i></i><b>D</b></div>
-      <div class="lb-title"><span class="lb-eyebrow">D Standard · โต๊ะทดสอบเด็ค</span><h1>Vanguard D <span>Deck Lab</span></h1></div>
-    </div>
+    <div class="lb-logo"><h1>Vanguard D <span>Deck Lab</span></h1></div>
+    <nav class="lb-menu lb-nav" aria-label="เมนู"><div class="lb-sub">
+      <button type="button" id="newDeckBtn"><b>เด็คของฉัน</b></button>
+      <button type="button" id="navOpt" data-drawer="opt"><b>รูปการ์ด</b></button>
+      <button type="button" id="navHelp" data-drawer="help"><b>วิธีเล่น</b></button>
+    </div></nav>
     <div class="lb-tools">
-      <span class="lb-stat" id="dbStat"></span>
-      <button type="button" class="lb-acct" id="acctBtn" hidden>เข้าสู่ระบบ / สมัคร</button>
+      <button type="button" class="lb-ico" id="nameBtn" title="ภาษาที่ใช้แสดงชื่อการ์ด">ชื่อการ์ด: EN</button>
       <button type="button" class="lb-ico" id="sfxBtn" data-sfx-toggle aria-pressed="true" title="เสียงเมนูและเสียงในสนาม">♪ เสียง</button>
+      <button type="button" class="lb-acct" id="acctBtn" hidden>เข้าสู่ระบบ / สมัคร</button>
     </div>
   </header>
   <div class="lb-hub">
-    <nav class="lb-menu" aria-label="เมนูหลัก">
-      <div class="lb-cap">MAIN MENU</div>
+    <nav class="lb-menu lb-modes" aria-label="โหมดการเล่น">
       <div class="seg" id="modeSeg">
-        <button type="button" data-mode="solo" aria-pressed="true"><em>01</em><b>SOLO FIGHT</b><small>คุมสองฝั่ง — เล่นคนเดียว เห็นมือทั้งสองฝั่ง ย้อนกลับได้</small></button>
-        <button type="button" data-mode="bot" aria-pressed="false"><em>02</em><b>VS CPU</b><small>สู้กับบอท — ไรด์ คอล โจมตี การ์ด</small></button>
-        <button type="button" data-mode="online" aria-pressed="false"><em>03</em><b>LINK FIGHT</b><small>เล่นกับเพื่อนด้วยรหัสห้อง</small></button>
-      </div>
-      <div class="lb-cap">WORKSHOP</div>
-      <div class="lb-sub">
-        <button type="button" id="newDeckBtn"><em>04</em><b>MY DECKS</b><small>เด็คที่สร้างไว้ · แก้ไข · จัดเด็คใหม่</small></button>
-        <button type="button" id="navOpt" data-drawer="opt"><em>05</em><b>CARD ART</b><small>รูปการ์ด · หลังการ์ด</small></button>
-        <button type="button" id="navHelp" data-drawer="help"><em>06</em><b>HOW TO PLAY</b><small>สกิลออโต้ · ปุ่มทำเอง · ขอบเขต</small></button>
+        <button type="button" data-mode="solo" aria-pressed="true"><b>เล่นคนเดียว</b><small>คุมทั้งสองฝั่ง ย้อนกลับได้</small></button>
+        <button type="button" data-mode="bot" aria-pressed="false"><b>สู้กับบอท</b><small>เลือกความยากได้ 3 ระดับ</small></button>
+        <button type="button" data-mode="online" aria-pressed="false"><b>เล่นออนไลน์</b><small>เล่นกับเพื่อนด้วยรหัสห้อง</small></button>
       </div>
     </nav>
     <section class="lb-stage" aria-label="ตั้งค่าไฟท์">
-      <div class="lb-cap stagecap"><span id="stageMode">SOLO FIGHT</span><i>MATCH SETUP</i></div>
+      <h2 class="stagecap" id="stageMode">เล่นคนเดียว</h2>
       <div id="slots"></div>
-      <section class="lb-sec" id="firstSec">
-        <h2>ใครเริ่มก่อน</h2>
-        <div class="chips" id="firstChips">
-          <button type="button" data-first="rand" aria-pressed="true">สุ่ม</button>
-          <button type="button" data-first="0" aria-pressed="false">ฝั่งคุณ</button>
-          <button type="button" data-first="1" aria-pressed="false">อีกฝั่ง</button>
-        </div>
-      </section>
-      <section class="lb-sec" id="lvlSec" hidden>
-        <h2>ระดับบอท</h2>
-        <div class="chips" id="lvlChips">
-          <button type="button" data-lvl="easy" aria-pressed="false">ง่าย</button>
-          <button type="button" data-lvl="normal" aria-pressed="true">ปกติ</button>
-          <button type="button" data-lvl="hard" aria-pressed="false">ยาก</button>
-        </div>
-        <p class="note" id="lvlNote"></p>
-      </section>
+      
+      
       <section class="lb-sec" id="onlineSec" hidden>
         <h2>ห้องออนไลน์</h2>
         <div class="panel" id="roomPanel">
@@ -69,7 +47,7 @@
         <div class="panel" id="p2pPanel" hidden>
           <div class="ql" id="qlBox">
             <header class="qlx-top">
-              <div class="qlx-title"><b>LINK FIGHT</b><span>ล็อบบี้ออนไลน์</span></div>
+              <div class="qlx-title"><b>ห้องออนไลน์</b></div>
               <div class="qlx-me"><i class="qlx-av" id="qlAv">?</i><label class="qlname"><span>ชื่อในเกม</span><input id="qlName" maxlength="16" autocomplete="off" placeholder="ชื่อของคุณ"></label></div>
             </header>
             <div class="qlx-grid">
@@ -82,7 +60,7 @@
                 <div class="qlx-card qlx-create" id="qlCreate">
                   <h4>สร้างห้อง</h4>
                   <p class="note">เปิดห้องด้วยเด็คที่เลือกไว้ด้านบน แล้วรอผู้ท้าชิง</p>
-                  <button type="button" class="go qlx-big" id="qlHost"><span>CREATE ROOM</span><small>สร้างห้อง</small></button>
+                  <button type="button" class="go qlx-big" id="qlHost"><span>สร้างห้อง</span></button>
                   <label class="chk"><input type="checkbox" id="qlPub" checked> แสดงในรายการห้อง</label>
                 </div>
                 <div class="qlx-card qlx-wait" id="qlWait" hidden>
@@ -129,14 +107,34 @@
           </details>
         </div>
       </section>
+      <div class="lb-bar" id="lbBar">
+      <section class="lb-sec" id="firstSec">
+        <h2>ใครเริ่มก่อน</h2>
+        <div class="chips" id="firstChips">
+          <button type="button" data-first="rand" aria-pressed="true">สุ่ม</button>
+          <button type="button" data-first="0" aria-pressed="false">ฝั่งคุณ</button>
+          <button type="button" data-first="1" aria-pressed="false">อีกฝั่ง</button>
+        </div>
+      </section>
+      <section class="lb-sec" id="lvlSec" hidden>
+        <h2>ระดับบอท</h2>
+        <div class="chips" id="lvlChips">
+          <button type="button" data-lvl="easy" aria-pressed="false">ง่าย</button>
+          <button type="button" data-lvl="normal" aria-pressed="true">ปกติ</button>
+          <button type="button" data-lvl="hard" aria-pressed="false">ยาก</button>
+        </div>
+        <p class="note" id="lvlNote"></p>
+      </section>
+      <p class="note warnnote" id="goNote" role="status"></p>
       <div class="row" id="goRow">
-        <button type="button" class="go big" id="goBtn"><span>STAND UP!</span><small>เริ่มไฟท์</small></button>
+        <button type="button" class="go big" id="goBtn"><span>เริ่มไฟท์</span></button>
         <button type="button" class="ghost" id="resumeBtn" hidden>เล่นต่อจากเกมล่าสุด</button>
       </div>
-      <p class="note warnnote" id="goNote" role="status"></p>
-      <div class="lb-tip"><b>TIP</b><span id="lbTip"></span></div>
+      </div>
     </section>
+    <div class="lb-tip"><b>เคล็ดลับ</b><span id="lbTip"></span></div>
   </div>
+  <p class="lb-stat" id="dbStat"></p>
   <p class="disc">เครื่องมือแฟนเมดสำหรับซ้อมส่วนตัว ไม่ได้เกี่ยวข้องกับหรือได้รับการรับรองจาก Bushiroad · โปรดตรวจข้อความจริงบนการ์ดก่อนซื้อ</p>
   <div class="lb-drawer" id="drawer" hidden>
     <div class="lb-dback" data-dclose="1"></div>
@@ -161,6 +159,7 @@
           <p class="note" id="autoStat" role="status"></p>
           <div class="row" id="cacheRow" hidden><span class="note" id="cacheStat"></span><button type="button" class="ghost" id="cacheClear">ล้างรูปที่เก็บไว้</button></div>
         </div>
+        <div class="backpick"><div class="matprev" aria-hidden="true"></div><div class="backpick-t"><b>รูปสนาม (เพลย์แมต)</b><span class="note">ใช้รูปเพลย์แมตของคุณเองเป็นพื้นสนามได้ รูปหนึ่งใบใช้กับสนามครึ่งละฝั่ง (เก็บไว้ในเครื่องนี้เท่านั้น ไม่ได้ส่งให้ใคร)</span><div class="row"><label class="btn" for="matIn">เลือกรูปสนาม…</label><input type="file" id="matIn" accept="image/*" hidden><button type="button" class="ghost" id="matReset">ใช้ลายของเกม</button></div></div></div>
         <p class="note">หลังการ์ด: นำเข้าไฟล์รูปที่ตั้งชื่อว่า <b>back</b> (เช่น back.png) เกมจะใช้เป็นหลังการ์ดทุกใบ</p>
         <p class="note">อยากรู้ว่าเด็คหนึ่งต้องใช้รูปใบไหน ชื่อไฟล์อะไร: กด <b>ดูการ์ด</b> ที่เด็ค แล้วเปิดแท็บ <b>รูปการ์ด</b> จะมีลิงก์ไปหน้าการ์ดทางการทีละใบ</p>
       </section>
@@ -188,14 +187,13 @@
       </div>
     </aside>
   </div>
-  <div id="lbIntro" aria-hidden="true"><div class="in"><i></i><b>Vanguard D <span>Deck Lab</span></b><em>STAND UP, VANGUARD</em></div></div>
+  <div id="lbIntro" aria-hidden="true"><div class="in"><b>Vanguard D <span>Deck Lab</span></b></div></div>
 </main>
 
 <main id="builder" hidden>
-  <div class="bd-bg" aria-hidden="true"><i></i><i></i><i></i></div>
-  <header class="bd-head">
+    <header class="bd-head">
     <button type="button" class="ghost" id="bdBack">← กลับ</button>
-    <div class="bd-title"><em>04</em><b>DECK EDIT</b></div>
+    <div class="bd-title"><b>จัดเด็ค</b></div>
     <input id="bdName" class="bd-name" maxlength="40" placeholder="ชื่อเด็ค" aria-label="ชื่อเด็ค" autocomplete="off">
     <span class="row nowrap"><button type="button" class="go sm" id="bdSave">บันทึก</button><button type="button" class="ghost" id="bdDelete">ลบเด็ค</button></span>
   </header>
@@ -209,28 +207,26 @@
         <div class="chips" id="bdGrade" role="group" aria-label="เกรด"></div>
         <div class="chips" id="bdType" role="group" aria-label="ประเภท"></div>
         <div class="chips" id="bdIcon" role="group" aria-label="ไอคอน"></div>
-        <label class="chk"><input type="checkbox" id="bdAuto"> เฉพาะสกิลออโต้แล้ว</label>
       </div>
-      <div class="bd-h"><b>CARD LIBRARY</b><span class="bd-count" id="bdCount"></span><i>แตะรูปการ์ดเพื่ออ่านสกิล</i></div>
+      <div class="bd-h"><b>การ์ดทั้งหมด</b><span class="bd-count" id="bdCount"></span><label class="chk"><input type="checkbox" id="bdAuto"> เฉพาะสกิลออโต้แล้ว</label></div>
       <div class="bd-list" id="bdList"></div>
     </section>
     <section class="bd-deck" aria-label="เด็คที่กำลังจัด">
-      <div class="bd-h"><b>MY DECK</b></div>
+      
       <div class="bd-sum" id="bdSum"></div>
       <div class="bd-checks" id="bdChecks"></div>
-      <h3>RIDE DECK</h3>
+      <h3>ไรด์เด็ค</h3>
       <div id="bdRide"></div>
-      <h3>MAIN DECK</h3>
+      <h3>เมนเด็ค</h3>
       <div id="bdMain"></div>
     </section>
   </div>
 </main>
 
 <main id="mydecks" hidden>
-  <div class="bd-bg" aria-hidden="true"><i></i><i></i><i></i></div>
-  <header class="bd-head">
+    <header class="bd-head">
     <button type="button" class="ghost" id="dkBack">← กลับ</button>
-    <div class="bd-title"><em>04</em><b>MY DECKS</b></div>
+    <div class="bd-title"><b>เด็คของฉัน</b></div>
     <span class="dk-count" id="dkCount"></span>
     <input id="dkQ" type="search" class="dk-q" placeholder="ค้นหาชื่อเด็คหรือเนชั่น" aria-label="ค้นหาเด็ค" autocomplete="off">
     <button type="button" class="go sm" id="dkNew">+ จัดเด็คใหม่</button>
