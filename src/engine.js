@@ -1011,7 +1011,7 @@ class Game {
     this.active = this.first;
     for (const p of [0, 1]) {
       const P = this.players[p];
-      const g0 = P.ride.find(i => this.def(this.cards[i]).type === 'unit' && this.grade(this.cards[i]) === 0);
+      const g0s = P.ride.filter(i => this.def(this.cards[i]).type === 'unit' && this.grade(this.cards[i]) === 0); const g0 = g0s.find(i => this.def(this.cards[i]).race === 'Flag') || g0s.find(i => !this.def(this.cards[i]).trigger) || g0s[0];   // not the over trigger or the buddy monster that some ride decks also hold
       if (!g0) throw new Error('ride deck needs a grade 0');
       this.move(g0, 'VC', { pos: 'V', silent: true });
       this.shuffle(p);

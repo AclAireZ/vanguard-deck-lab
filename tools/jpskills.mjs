@@ -170,7 +170,7 @@ export const RACES = {
   'Flame Dragon': 'D-PR/152',
 };
 /* "this card is also regarded as …" that was cut off or misspelt in the list */
-export const ALIAS = { 'DZ-SS15/Re42EN': 'The "Biggest" MC Ever, Dekka-kun (Upper Body)' };
+export const ALIAS = { 'DZ-BT12/MSR28': 'Judge of Absolute Fair, Bao Qingtian', 'DZ-SS15/Re42EN': 'The "Biggest" MC Ever, Dekka-kun (Upper Body)' };
 /* names and races in the conditions that no card has (another spelling than on the card itself): [cards, wrong, right], replaced in the stored skills */
 export const WORDS = [
   ['*', '"rc":"corocoro"', '"na":"CoroCoro"'], ['*', '"rc":"corocoro comic"', '"na":"CoroCoro"'],   // the nation «CoroCoro»
@@ -215,6 +215,10 @@ export const WORDS = [
   ['DZ-BT10/068', '["bf","it",{"power":5000},"b"]', '["bf","me",{"power":5000},"b"]'], ['D-BT04/010', '["bf","it",{"power":10000},"t"]', '["bf",{"s":"m","k":"r","f":{"g":[3,3]}},{"power":10000},"t"]'],
   ['D-PR/1492', '["to","it","soul"]', '["to","me","soul"]'], ['D-TB07/016 D-TB07/019 D-TB07/027 D-TB07/028', '["to","it","hand"]', '["to","me","hand"]'],
 ];
+/* small facts of the Japanese card that the English / wiki source had left out */
+export const SENTINEL = 'DZ-BT12/EX27 DZ-TB03/060 DZ-TB03/071 D-PR/1107 DZ-SS21/011 DZ-SS20/011';   // 守護者: at most 4 in a deck all together
+export const PLAINTRIG = 'DZ-LBT03/096 DZ-LBT03/097';   // triggers without a skill
+export const ICONS = { kai: 'DZ-SS14/016EN DZ-SS14/017EN DZ-SS15/LGTR02EN', aichi: 'DZ-SS13/016EN DZ-SS13/017EN DZ-SS15/LGTR01EN', chrono: 'DZ-SS15/LGTR03EN', shinemon: 'DZ-SS15/LGTR04EN' };
 export function jpSkills(db, jp) {
   const at = no => { let i = jp.link.findIndex(l => l && l[0] === no); if (i < 0) i = db.rows.findIndex(r => r[0] === no); if (i < 0) i = db.rows.findIndex(r => (r[12] || []).includes(no)); if (i < 0) throw new Error('no such card: ' + no); return i; };
   const changed = [];
@@ -228,7 +232,10 @@ export function jpSkills(db, jp) {
   for (const [list, a, b] of WORDS) for (const no of list === '*' ? db.rows.filter(r => db.asts[r[14]] && JSON.stringify(db.asts[r[14]]).includes(a)).map(r => r[0]) : list.split(' ')) { const k = db.rows[at(no)][14], s = JSON.stringify(db.asts[k]); if (b.includes(a) ? s.split(b).join('').includes(a) : s.includes(a)) { db.asts[k] = JSON.parse(s.split(a).join(b)); changed.push(no + ' ' + b); } }
   for (const race in RACES) for (const no of RACES[race].split(' ')) { const r = db.rows[at(no)]; let i = db.races.indexOf(race); if (i < 0) i = db.races.push(race) - 1; if (r[4] !== i) { r[4] = i; changed.push(no + ' <' + race + '>'); } }
   for (const no in NAMES) { const r = db.rows[at(no)]; if (r[1] !== NAMES[no]) { r[1] = NAMES[no]; r[12] = []; changed.push(no + ' = ' + r[1]); } }
-  for (const [no, name] of Object.entries(ALIAS)) { const r = db.rows.find(x => x[0] === no); if (!r) throw new Error('no such row: ' + no); if (r[13] !== name) { r[13] = name; changed.push(no + ' also ' + name); } }
+  for (const [no, name] of Object.entries(ALIAS)) { const r = db.rows.find(x => x[0] === no) || db.rows[at(no)]; if (r[13] !== name) { r[13] = name; changed.push(no + ' also ' + name); } }
+  for (const no of SENTINEL.split(' ')) { const r = db.rows[at(no)]; if (!/s/.test(r[8] || '')) { r[8] = (r[8] || '') + 's'; changed.push(no + ' sentinel'); } }
+  for (const no of PLAINTRIG.split(' ')) { const r = db.rows[at(no)]; if (!r[10]) { r[10] = 'v'; changed.push(no + ' plain trigger'); } }
+  for (const ic in ICONS) for (const no of ICONS[ic].split(' ')) { let i = db.rows.findIndex(r => r[0] === no); if (i < 0) i = at(no); if (db.icons[i] !== ic) { db.icons[i] = ic; changed.push(no + ' icon ' + ic); } }
   const w = {}; for (const n in WORLDS) w[n] = WORLDS[n].map(at); if (JSON.stringify(w) !== JSON.stringify(db.worlds || null)) { db.worlds = w; changed.push('worlds'); }
   return changed;
 }

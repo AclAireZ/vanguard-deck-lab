@@ -4,6 +4,7 @@
 import fs from 'node:fs'; import { pathToFileURL } from 'node:url';
 const U = f => new URL('../' + f, import.meta.url); const L = f => JSON.parse(fs.readFileSync(U(f), 'utf8'));
 // English row > the row that stays (number in the Japanese list, else the row's own number)
+import { dropRows } from './jpdrop.mjs';
 export const PAIRS = `
 DZ-BT08/067EN>DZ-BT08/067 DZ-BT12/042EN>D-PR/1248 D-PR/250EN>D-PR/519 D-PR/1028EN>D-PR/1452 DZ-BT12/065EN>DZ-BT12/064 DZ-BT15/064EN>DZ-BT15/064 DZ-BT12/068EN>DZ-BT12/066 DZ-BT15/020EN>DZ-BT15/020 DZ-BT08/002EN>DZ-BT08/002 D-PR/918EN>D-PR/1282
 DZ-BT15/023EN>DZ-BT15/023 DZ-BT12/066EN>D-PR/1249 DZ-BT08/020EN>DZ-BT08/020 DZ-BT15/021EN>DZ-BT15/021 DZ-BT15/041EN>DZ-BT15/041 DZ-BT15/065EN>DZ-BT15/065 DZ-BT15/066EN>DZ-BT15/066 D-PR/1119EN>D-PR/1653 DZ-BT12/072EN>DZ-BT12/069
@@ -89,12 +90,7 @@ export function jpMerge(db, jp, img, list) {
     const e = own(en), j = byJ(other); if (e < 0 || jp.link[e]) continue; const a = db.rows[e], b = db.rows[j]; link(e, mine); rename(b, a[1]);
     const all = [...(a[12] || []), ...(b[12] || [])]; const half = n => num(n) === num(mine); a[12] = all.filter(half).filter(n => n !== a[0]); b[12] = all.filter(n => !half(n) && n !== b[0]);
   }
-  if (gone.size) {   // take the rows out and move every table that goes by row number
-    const at = []; let n = 0; db.rows.forEach((r, i) => { at[i] = gone.has(i) ? -1 : n++; });
-    const keep = (x, i) => !gone.has(i); db.rows = db.rows.filter(keep); jp.link = jp.link.filter(keep); img.splice(0, img.length, ...img.filter(keep));
-    for (const k of ['icons', 'clans', 'wt', 'sums', 'n2']) if (db[k]) db[k] = Object.fromEntries(Object.entries(db[k]).filter(([i]) => at[i] >= 0).map(([i, v]) => [at[i], v]));
-    if (db.vars) db.vars = db.vars.map(v => v.map(i => at[i])); for (const w in db.worlds || {}) db.worlds[w] = db.worlds[w].map(i => at[i]).filter(i => i >= 0);
-  }
+  dropRows(db, jp, img, gone);
   // conditions that name a card use its new name
   const map = new Map([...Object.entries(PARTS), ...renamed]); const walk = x => { if (Array.isArray(x)) return x.map(walk); if (x && typeof x === 'object') { for (const k in x) x[k] = walk(x[k]); return x; } return typeof x === 'string' && map.has(x) ? map.get(x) : x; };
   if (done.length) db.asts = db.asts.map(walk);

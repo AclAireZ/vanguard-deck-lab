@@ -42,7 +42,7 @@ const canAct = (G, i, idx) => { fresh(G); return G.pending.options.some(o => o.a
 const filler = no('DZ-SS23/002');
 
 test('the list is applied, no card in it has manual parts, no card of the game asks for a manual step, texts have no holes', () => {
-  assert.deepEqual(jpAuto(L('db.json'), L('jp.json')), []); assert.equal(Object.keys(AUTO).length, 116);
+  assert.deepEqual(jpAuto(L('db.json'), L('jp.json')), []); assert.equal(Object.keys(AUTO).length, 125);
   for (const n in AUTO) { const c = VG.card(no(n)); assert.ok(!/undefined|NaN|\[object|→  แล้ว|เมื่อ\?|และ\?/.test(c.text.join(' ')), n + ' ' + c.text.join(' ')); }
   assert.equal(VG.DB.rows.filter(r => r.part).length, 0);
   for (const n in AUTO) for (const m of JSON.stringify(AUTO[n]).matchAll(/"(?:nh2?|nm)":"((?:[^"\\]|\\.)*)"/g)) { const x = JSON.parse('"' + m[1] + '"'); if (x !== 'Zealot of Kheios') assert.ok(DBJ.rows.some(r => r[1].includes(x)), n + ' ' + x); }

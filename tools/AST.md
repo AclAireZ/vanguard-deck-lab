@@ -288,3 +288,4 @@ mk · tag · gv 1|2 · ot (other) · tk · col · row f|b · st s|r · dist (dif
 - Filters: `cob` `atg` `rsv name` `chby {sk:1}`; `inz` takes a list. Mods: `stayOnce` `gcBottom` `noAuto`. Trigger option `bo:0|1` on `uatk` / `vatk`; `tlq {k:"stand", ph:"battle"}` = stood in this battle phase.
 - `rc` is always lower case (also `fantôme`). `nin` = no card of that name in the zone, `inz` = is in the zone. `["paid"]` is the count of the last step (collab), use `["it"]` for chosen cards.
 - `cl {na:'p'}`: "[AUTO] of … cards do not activate for this call": all cards of the called card's owner stay silent for that placement, the other player's still trigger. `na:1` = nothing triggers at all (locked cards). Def key `callNa` = only the called unit is silent.
+- Step `budmon`: become a Buddyfighter, 1 unit of the ride deck to the order zone as the buddy monster.

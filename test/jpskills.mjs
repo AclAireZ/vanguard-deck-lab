@@ -200,5 +200,18 @@ test('Blitz Publicist, Fentlichta: the operated product pays one counter-blast l
 test('a Japanese card is one row: the old English and Japanese numbers are the same card', () => {
   const G = mk(); const u = sp(G, 0, 'D-TB03/054EN', 'deck'), w = sp(G, 0, no('D-TB03/033'), 'deck'); const F = { nm: 'Poppy Spirit, Morphea' }; assert.ok(VG.fx.mf(G, G.vg(0), G.cards[u], F)); assert.ok(VG.fx.mf(G, G.vg(0), G.cards[w], F)); 
 });
+test('a flag puts the extra unit of the ride deck in the order zone as the buddy monster; the ride deck needs it', () => {
+  const BF = r => r[2] === 'U' && !r[9] && DBJ.nations[r[3]] === 'Buddyfight'; const g = n => DBJ.rows.find(r => BF(r) && r[5] === n && !/s/.test(r[8]))[0]; const g3 = DBJ.rows.filter(r => BF(r) && r[5] === 3).map(r => r[0]); const flag = no('DZ-TB01/088'); 
+  const fill = DBJ.rows.filter(r => BF(r) && r[5] === 2 && !/s/.test(r[8])).slice(1, 10).map(r => ({ no: r[0], n: 4 })); const deck = ride => ({ id: 'x', name: 'x', ride, main: fill });
+  const ok = deck([flag, g(1), g(2), g3[0], g3[1]]), few = deck([flag, g(1), g(2), g3[0]]); const E = d => VG.checkDeck(d).filter(e => /ไรด์เด็ค|Flag/.test(e)); assert.deepEqual(E(ok), []); assert.equal(E(few).length, 1); assert.equal(E(deck([flag, g(1), g(2), g3[0], no('DZ-TB01/105')])).length > 0, true);
+  const G = new VG.Game({ seed: 3, first: 0, players: [{ name: 'A', deck: ok }, { name: 'B', deck: ok }] }).start(); const asked = []; for (let n = 0; n < 30 && G.pending && G.pending.kind !== 'ride' && G.pending.kind !== 'main'; n++) { if (/บัดดี้/.test(G.pending.title || '')) { asked.push(G.pending.options.length); G.answer([0]); } else G.answer(G.pending.min ? [0] : []); }
+  assert.deepEqual(asked, [2, 2]); for (const p of [0, 1]) { assert.equal(G.def(G.vg(p)).race, 'Flag'); assert.ok(G.players[p].order.some(i => G.def(G.cards[i]).name === G.players[p].fight.bud)); assert.equal(G.players[p].ride.filter(i => G.def(G.cards[i]).type === 'unit').length, 3); }
+});
+test('ride deck of Griphosid: three Calamity cards and an over trigger; sentinels count also when they are orders', () => {
+  const cal = [1, 2, 3].map(g => DBJ.rows.find(r => DBJ.races[r[4]] === 'Calamity' && r[5] === g)[0]); const over = DBJ.rows.find(r => r[9] === 'over')[0]; const d = { ride: [over, named('Griphosid'), ...cal], main: [] }; const E = x => VG.checkDeck(x).filter(e => /ไรด์เด็ค/.test(e)); assert.deepEqual(E(d), []); assert.equal(VG.inspectDeck(d).counts.over, 1); assert.ok(E({ ride: [named('Griphosid'), ...cal.slice(1)], main: [] }).length);
+  const G = new VG.Game({ seed: 3, first: 0, players: [{ name: 'A', deck: Object.assign({}, VG.DECKS.TD01, d, { main: VG.DECKS.TD01.main }) }, { name: 'B', deck: VG.DECKS.TD01 }] }).start(); assert.equal(G.name(G.vg(0)), 'Griphosid');
+  assert.equal(VG.inspectDeck({ ride: [], main: [{ no: no('DZ-TB03/060'), n: 3 }, { no: no('DZ-SS21/011'), n: 2 }] }).counts.sent, 5);
+});
+test('the pool is the Japanese list: every row has a Japanese card', () => assert.deepEqual(DBJ.rows.filter((r, i) => !JP.link[i]).map(r => r[0]), []));
 test('no card of the list has a hole in its Thai text', () => assert.deepEqual(DBJ.rows.filter(r => /undefined|NaN|\[object/.test(VG.card(r[0]).text.join(' '))).map(r => r[0]), []));
 console.log('\n' + passed + ' passed, ' + fails.length + ' failed' + (fails.length ? ': ' + fails.join('; ') : '')); process.exit(fails.length ? 1 : 0);

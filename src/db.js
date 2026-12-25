@@ -164,6 +164,22 @@ VG.deckNation = function (d) {
   return Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || '';
 };
 /* returns { errors: [...], counts: {...}, manual: [names], playable } — errors are rule problems; `playable` only needs a grade 0 to stand on and a deck to draw from */
+/* ride decks with a card besides the usual one unit of each grade 0-3: { what, must, ok(def), at (its place in deck.ride, -1 = none) } or null */
+/* does this card take the place of its grade in the ride deck? units, and the Calamity / Blessing cards of a Griphosid / Sephirosid deck */
+VG.rideSlot = function (c, deck) {
+  if (!c) return false; if (c.type === 'unit') return true; const has = n => deck.ride.some(no => (VG.card(no) || {}).name === n); const rc = String(c.race || '').split('/');
+  return c.grade >= 1 && c.grade <= 3 && ((rc.includes('Calamity') && has('Griphosid')) || (rc.includes('Blessing') && has('Sephirosid')));
+};
+VG.rideExtra = function (deck) {
+  const L = deck.ride.map(no => VG.card(no)); const nat = VG.deckNation(deck);
+  const R = L.some(c => c && c.name === 'Griphosid') ? { what: 'โอเวอร์ทริกเกอร์ (ไรด์เด็คของ Griphosid)', ok: c => c.trigger === 'over' }
+    : nat === 'Buddyfight' ? { what: 'บัดดี้มอนสเตอร์', must: true, dup: true, ok: c => c.type === 'unit' && !c.trigger && c.race !== 'Flag' }
+    : nat === 'Monster Strike' ? { what: 'Gacha Redora', ok: c => c.name === 'Gacha Redora' } : null;
+  if (!R) return null; R.at = -1;
+  if (!R.dup) R.at = L.findIndex(c => c && R.ok(c));
+  else { const seen = {}; const flag = L.some(c => c && c.race === 'Flag'); L.forEach((c, i) => { if (!c || c.type !== 'unit' || R.at >= 0) return; if (c.grade > 3 || (c.grade === 0 && flag && c.race !== 'Flag') || seen[c.grade]) { if (R.ok(c)) R.at = i; } else seen[c.grade] = 1; }); }
+  return R;
+};
 VG.inspectDeck = function (deck) {
   const errs = []; const names = {}; const k = { main: 0, trig: 0, crit: 0, draw: 0, front: 0, heal: 0, over: 0, sent: 0, order: 0, g: [0, 0, 0, 0, 0], kinds: 0, autoKinds: 0 };
   const manual = []; const nation = VG.deckNation(deck); const offNation = [];
@@ -182,11 +198,12 @@ VG.inspectDeck = function (deck) {
     const reg = cnt(c => c.regalis), moon = cnt(c => c.type === 'order' && String(c.race || '').split('/').includes('Crimson Moon'));
     if (reg > 1) errs.push('ใส่ Regalis Piece ในเด็คได้แค่ 1 ใบ (ตอนนี้มี ' + reg + ')');   // rules 8.1.8
     if (moon > 4) errs.push('ออเดอร์ Crimson Moon รวมกันเกิน 4 ใบ (ตอนนี้ ' + moon + ')'); }   // rules 8.1.9
-  const rg = [0, 0, 0, 0]; let crest = 0, rdTE = 0;
-  for (const no of deck.ride) {
+  const rg = [0, 0, 0, 0]; let crest = 0, rdTE = 0; const rx = VG.rideExtra(deck);
+  for (const [ri, no] of deck.ride.entries()) {
     const c = VG.card(no); if (!c) { errs.push('ไม่รู้จักการ์ด ' + no); continue; }
-    see(c, 1);
-    if (c.type === 'crest') crest++; else if (c.rideDeckOK) rdTE++; else if (c.type === 'unit' && c.grade <= 3) rg[c.grade]++; else errs.push(c.name + ' อยู่ในไรด์เด็คไม่ได้');
+    see(c, 1); if (c.trigger) { k.trig++; k[c.trigger] = (k[c.trigger] || 0) + 1; } if (c.sentinel) k.sent++;   // rules 8.1.6 / 8.1.7: main deck and ride deck together
+    if (rx && rx.at === ri) continue;
+    if (c.type === 'crest') crest++; else if (c.rideDeckOK) rdTE++; else if (VG.rideSlot(c, deck) && c.grade <= 3) rg[c.grade]++; else errs.push(c.name + ' อยู่ในไรด์เด็คไม่ได้');
   }
   { let gn = 0; for (const e of deck.g || []) { const c = VG.card(e.no); if (!c) { errs.push('ไม่รู้จักการ์ด ' + e.no); continue; } if (!c.gunit && !c.special) errs.push(c.name + ' อยู่ใน G โซนไม่ได้'); gn += e.n || 1; see(c, e.n || 1); } if (gn > 16) errs.push('G โซนมีได้ไม่เกิน 16 ใบ (ตอนนี้ ' + gn + ')'); k.gz = gn; }
   if (k.main !== 50) errs.push('เมนเด็คต้องมี 50 ใบ (ตอนนี้ ' + k.main + ')');
@@ -194,6 +211,8 @@ VG.inspectDeck = function (deck) {
   if (k.heal > 4) errs.push('ฮีลทริกเกอร์เกิน 4 ใบ'); if (k.over > 1) errs.push('โอเวอร์ทริกเกอร์เกิน 1 ใบ'); if (k.sent > 4) errs.push('เซนทิเนลเกิน 4 ใบ');
   if (rdTE) { for (let g = 0; g <= 2; g++) if (rg[g] < 1) errs.push('ไรด์เด็คต้องมีเกรด ' + g + ' อย่างน้อย 1 ใบ'); if (rg.reduce((a, b) => a + b, 0) !== 4) errs.push('ไรด์เด็คที่มี Training Equipment ต้องมียูนิท 4 ใบ (เกรด 0-2 อย่างละ 1 และยูนิทที่ไม่มีชื่อ Kiwame 1 ใบ)'); }
   else for (let g = 0; g <= 3; g++) if (rg[g] !== 1) errs.push('ไรด์เด็คต้องมีเกรด ' + g + ' จำนวน 1 ใบ (ตอนนี้ ' + rg[g] + ')');
+  if (rx && rx.must && rx.at < 0) errs.push('ไรด์เด็คต้องมี' + rx.what + 'เพิ่มอีก 1 ใบ');
+  { const fl = deck.main.reduce((n, e) => n + ((VG.card(e.no) || {}).race === 'Flag' ? e.n : 0), 0) + deck.ride.filter(no => (VG.card(no) || {}).race === 'Flag').length; if (fl > 1) errs.push('ใส่ Flag ในเด็คได้แค่ 1 ใบ (ตอนนี้มี ' + fl + ')'); }
   if (crest > 1) errs.push('ไรด์เด็คมีเครสต์ได้ 1 ใบ');
   for (const n in names) { const lim = (VG.DB.byName[n] && VG.DB.byName[n].lim) || 4; if (names[n] > lim) errs.push(n + ' เกิน ' + lim + ' ใบ (รวมไรด์เด็ค)'); }
   if (offNation.length) errs.push('มีการ์ดต่างเนชั่นจาก ' + nation + ': ' + offNation.slice(0, 4).join(', ') + (offNation.length > 4 ? ' และอีก ' + (offNation.length - 4) + ' ใบ' : ''));

@@ -808,7 +808,7 @@ p.manual a, p.betan a, .bd-list a, .irow a { color: var(--cyan); }
 .gz-line { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; font-size: 12.5px; color: var(--dim); }
 .gz-line b { font-family: var(--f-display); font-weight: 600; color: var(--ink); border: 0; padding: 0; font-size: 13.5px; } .gz-line i { font-style: normal; }
 .bd-checks { padding: 8px 10px; border-left: 3px solid var(--line); background: rgba(0, 0, 0, .2); border-radius: 0 8px 8px 0; }
-#bdRide { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+#bdRide { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } #bdRide.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .rslot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 4px 6px; border: 1px solid var(--line); border-radius: 3px 10px 3px 10px; background: rgba(4, 6, 18, .45); min-width: 0; }
 .rslot .rl { position: absolute; left: -1px; top: -1px; font-family: var(--f-display); font-weight: 700; font-size: 10.5px; letter-spacing: .08em; padding: 1px 7px; background: var(--line); border-radius: 3px 0 8px 0; }
 .rslot:not(.empty) { border-color: color-mix(in srgb, var(--cyan) 55%, var(--line)); } .rslot:not(.empty) .rl { background: var(--cyan); color: #061018; }

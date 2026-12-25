@@ -12,6 +12,7 @@ const row = no => VG.DB.byNo[no];
 const defaultCrest = () => { const r = VG.DB.byName['Energy Generator']; return r ? [r.no] : []; };
 function deckObj() { return { id: B.id, name: ($('#bdName').value || '').trim() || 'เด็คของฉัน', ride: B.ride.slice(), main: [...B.main].map(([no, n]) => ({ no, n })), g: [...B.gz].map(([no, n]) => ({ no, n })) }; }
 const nameOf = c => c.as || c.name;
+const fitsRide = r => { if ((r.t === 'U' && r.grade <= 3 && r.trig !== 'over') || r.t === 'C') return true; const c = VG.card(r.no); if (!c) return false; if (c.rideDeckOK || (c.grade <= 3 && c.type !== 'unit' && VG.rideSlot(c, deckObj()))) return true; const x = VG.rideExtra(deckObj()); return !!x && x.ok(c); };   // may this card go in the ride deck now?
 function copies(name) { let n = 0; for (const [no, k] of B.main) if (nameOf(VG.card(no)) === name) n += k; for (const no of B.ride) if (nameOf(VG.card(no)) === name) n++; for (const [no, k] of B.gz) if (nameOf(VG.card(no)) === name) n += k; return n; }
 const isG = r => (r.t === 'X' && r.grade === 4 && r.power != null) || r.t === 'M';   // a G unit or an Inazuma special move (both go in the G zone / special move deck)   // a G unit (goes in the G zone)
 function gTotal() { let n = 0; for (const k of B.gz.values()) n += k; return n; }
@@ -77,7 +78,7 @@ const stTag = r => (r.auto ? (r.semi ? ['s', 'กึ่งออโต้'] : r.
 /* one card of the library: a tile with its face; the face opens the card window, the buttons below add / remove */
 function rowHTML(r) {
   const g = isG(r); const have = g ? (B.gz.get(r.no) || 0) : (B.main.get(r.no) || 0); const inRide = B.ride.includes(r.no);
-  const canRide = (r.t === 'U' && r.grade <= 3) || r.t === 'C' || !!(VG.card(r.no) && VG.card(r.no).rideDeckOK);
+  const canRide = fitsRide(r);
   const canMain = r.t !== 'C';
   const full = copies(r.as || r.name) >= r.lim; const st = stTag(r);
   return '<div class="crow' + (have || inRide ? ' in' : '') + '" data-no="' + esc(r.no) + '">'
@@ -99,7 +100,7 @@ function renderList() {
 /* the card window as the deck editor uses it: the same reading window, with the add / remove buttons under the text */
 function cardFoot(no) {
   const r = row(no); if (!r) return '';
-  const have = B.main.get(r.no) || 0; const inRide = B.ride.includes(r.no); const canRide = (r.t === 'U' && r.grade <= 3) || r.t === 'C' || !!(VG.card(r.no) && VG.card(r.no).rideDeckOK); const canMain = r.t !== 'C'; const full = copies(r.as || r.name) >= r.lim;
+  const have = B.main.get(r.no) || 0; const inRide = B.ride.includes(r.no); const canRide = fitsRide(r); const canMain = r.t !== 'C'; const full = copies(r.as || r.name) >= r.lim;
   return '<span class="cw-deck">' + (canRide ? '<button type="button" class="btn" data-cwact="ride"' + (inRide || (full && !inRide) ? ' disabled' : '') + '>' + (inRide ? 'อยู่ในไรด์เด็ค' : 'ใส่ไรด์เด็ค') + '</button>' : '')
     + (canMain ? '<button type="button" class="btn" data-cwact="sub"' + (have ? '' : ' disabled') + ' aria-label="ลด 1 ใบ">−</button><b>' + have + ' ใบ</b><button type="button" class="btn" data-cwact="add"' + (full ? ' disabled' : '') + ' aria-label="เพิ่ม 1 ใบ">+</button>' : '')
     + '<i>' + esc(r.jno || r.no) + (r.lim !== 4 ? ' · สูงสุด ' + r.lim + ' ใบ' : '') + '</i></span>';
@@ -118,16 +119,18 @@ function renderDeck() {
   $('#bdChecks').innerHTML = (r.errors.length ? r.errors.map(e => '<div class="e">• ' + esc(e) + '</div>').join('') : '<div class="g">ผ่านกฎสร้างเด็ค D Standard</div>')
     + (r.manual.length ? '<div class="m">สกิลยังไม่ออโต้ ' + r.manual.length + ' ชนิด: ' + esc(r.manual.slice(0, 6).join(', ')) + (r.manual.length > 6 ? ' …' : '') + '</div>' : (k.kinds ? '<div class="g">สกิลของการ์ดทุกใบในเด็คนี้ทำงานอัตโนมัติ</div>' : ''));
   // ride deck: five slots
-  let h = '';
+  let h = ''; const rx = VG.rideExtra(d), xno = rx && rx.at >= 0 ? B.ride[rx.at] : null;
   for (let g = 0; g <= 3; g++) {
-    const no = B.ride.find(x => { const c = VG.card(x); return c.type === 'unit' && c.grade === g; });
+    const no = B.ride.find((x, i) => { if (rx && rx.at === i) return false; const c = VG.card(x); return VG.rideSlot(c, d) && c.grade === g; });
     h += '<div class="rslot' + (no ? '' : ' empty') + '"' + (no ? ' data-no="' + esc(no) + '"' : '') + '><span class="rl">G' + g + '</span>' + (no ? '<button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(VG.card(no).name) + '">' + thumb(no, 'md') + '</button><span class="tn">' + esc(U.dn(VG.card(no))) + '</span><button type="button" class="mini rx" data-unride="' + esc(no) + '" aria-label="เอาออกจากไรด์เด็ค">×</button>'
       : '<span class="cth md ph"></span><span class="tn">กด "ไรด์" ที่การ์ดเกรด ' + g + '</span>') + '</div>';
   }
+  if (rx) h += '<div class="rslot' + (xno ? '' : ' empty') + '"' + (xno ? ' data-no="' + esc(xno) + '"' : '') + '><span class="rl">+1</span>' + (xno ? '<button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(VG.card(xno).name) + '">' + thumb(xno, 'md') + '</button><span class="tn">' + esc(U.dn(VG.card(xno))) + '</span><button type="button" class="mini rx" data-unride="' + esc(xno) + '" aria-label="เอาออกจากไรด์เด็ค">×</button>'
+    : '<span class="cth md ph"></span><span class="tn">' + esc(rx.what) + (rx.must ? ' 1 ใบ' : ' (ไม่บังคับ)') + '</span>') + '</div>';
   const crest = B.ride.find(x => VG.card(x).type === 'crest');
   h += '<div class="rslot' + (crest ? '' : ' empty') + '"' + (crest ? ' data-no="' + esc(crest) + '"' : '') + '><span class="rl">CREST</span>' + (crest ? '<button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(VG.card(crest).name) + '">' + thumb(crest, 'md') + '</button><span class="tn">' + esc(U.dn(VG.card(crest))) + '</span><button type="button" class="mini rx" data-unride="' + esc(crest) + '" aria-label="เอาเครสต์ออก">×</button>'
     : '<span class="cth md ph"></span><span class="tn">ไม่มีเครสต์ (ไม่มีเอเนอร์จี)</span>' + (defaultCrest().length ? '<button type="button" class="mini" data-crest="1">ใส่ Energy Generator</button>' : '')) + '</div>';
-  $('#bdRide').innerHTML = h;
+  $('#bdRide').innerHTML = h; $('#bdRide').classList.toggle('six', !!rx);
   // main deck: tiles grouped by grade
   const ents = [...B.main].map(([no, n]) => ({ no, n, c: VG.card(no) })).sort((a, b) => a.c.name.localeCompare(b.c.name));
   const groups = [['เกรด 4+', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade >= 4], ['เกรด 3', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 3], ['เกรด 2', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 2], ['เกรด 1', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 1], ['เกรด 0', e => e.c.type === 'unit' && !e.c.trigger && e.c.grade === 0], ['ทริกเกอร์', e => !!e.c.trigger], ['ออเดอร์', e => e.c.type === 'order'], ['อื่นๆ', e => e.c.type !== 'unit' && e.c.type !== 'order']];
@@ -157,7 +160,10 @@ function act(no, el) {
   if (el.dataset.sub && isG(r)) return change(() => { const n = (B.gz.get(r.no) || 0) - 1; if (n > 0) B.gz.set(r.no, n); else B.gz.delete(r.no); });
   if (el.dataset.sub) return change(() => { const n = (B.main.get(r.no) || 0) - 1; if (n > 0) B.main.set(r.no, n); else B.main.delete(r.no); });
   if (el.dataset.add === 'ride') return change(() => {
-    const rd = VG.card(r.no) && VG.card(r.no).rideDeckOK; B.ride = B.ride.filter(x => { const c = VG.card(x); return rd ? x !== r.no : r.t === 'C' ? c.type !== 'crest' : !(c.type === 'unit' && c.grade === r.grade); });
+    const c0 = VG.card(r.no), rx = VG.rideExtra(deckObj());
+    const spot = r.t === 'U' && r.grade <= 3 && B.ride.some((x, i) => { const c = VG.card(x); return c.type === 'unit' && c.grade === r.grade && !(rx && rx.at === i); });   // the place of that grade is taken
+    if (rx && r.t !== 'C' && !(c0 && c0.rideDeckOK) && rx.ok(c0) && (!rx.dup || spot)) { if (rx.at >= 0) B.ride.splice(rx.at, 1); B.ride.push(r.no); return; }   // the extra place: over trigger, buddy monster, Gacha Redora
+    const rd = VG.card(r.no) && VG.card(r.no).rideDeckOK; B.ride = B.ride.filter(x => { const c = VG.card(x); return rd ? x !== r.no : r.t === 'C' ? c.type !== 'crest' : !(c.grade === r.grade && VG.rideSlot(c, { ride: B.ride })); });
     B.ride.push(r.no);
   });
 }
