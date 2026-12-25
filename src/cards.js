@@ -818,7 +818,7 @@ const ticketBlitz = {
   ],
   abilities: [],
 };
-for (const n of ['Elegant Flames Sword Dance "Sairei"', 'Mystery Creepy Artillery', "Let's Go! Blitz Securities!", 'Forefront Oriflamme', 'Insetti Omertà', 'Elegant Flames Sword Dance, "Sairei"', 'Go! Blitz Securities!', 'Insetti Omerta']) HAND[n] = ticketBlitz;
+for (const n of ['Elegant Flames Sword Dance "Sairei"', 'Mystery Creepy Artillery', "Let's Go! Blitz Securities!", 'Forefront Oriflamme', 'Insetti Omertà', 'Elegant Flames Sword Dance, "Sairei"', 'Go! Blitz Securities!', 'Insetti Omerta', 'I Won What I Wanted!']) HAND[n] = ticketBlitz;
 
 /* shared standard pieces, reused for cards built from the full card list */
 VG.std = {

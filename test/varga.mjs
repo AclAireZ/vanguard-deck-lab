@@ -132,7 +132,7 @@ test('support: Nabilla from the drop zone, Zalva Dragnia, Rockbound Edge from dr
 
 const spy = G => { const list = []; const am = G.addMod.bind(G); G.addMod = (i, m, u) => { list.push([i, m, u]); am(i, m, u); }; return list; };
 test('Persona Shield ticket: Nasruddin takes one (once a turn), it is safe from discards on your turn, playing it gives +10000 and sends Nasruddin to (GC)', () => {
-  const nas = no('Dragritter, Nasruddin'); const G = mk(N.varga); const v = G.vg(0).iid;
+  const nas = no('Dragritter, Nasrudin'); const G = mk(N.varga); const v = G.vg(0).iid;
   assert.equal(G.def(G.vg(0)).persona, true); for (let k = 0; k < 2; k++) G.move(P(G, 0).deck[0], 'soul', { silent: true });
   const a = sp(G, 0, nas, 'hand'), b = sp(G, 0, nas, 'hand');
   const ticket = () => P(G, 0).hand.map(i => G.cards[i]).filter(c => c.ticket);
@@ -195,7 +195,7 @@ for (let s = 1; s <= games; s++) {
   }
 }
 /* the Persona Shield ticket cycle mixed into the same deck: guard-step tickets, order limits, tickets leaving the game */
-const TK = { nas: no('Dragritter, Nasruddin'), qaw: no('Dragritter, Qawsqozah'), sai: no('Elegant Flames Sword Dance "Sairei"') };
+const TK = { nas: no('Dragritter, Nasrudin'), qaw: no('Dragritter, Qawsqozah'), sai: no('Elegant Flames Sword Dance, "Sairei"') };
 const ticketDeck = top => { const d = vargaDeck(top); const cut = { [N.nabilla]: 3, [N.blade]: 1, [N.storm]: 2, [N.rock]: 2, [N.ushi]: 2 }; d.main = d.main.filter(x => !cut[x.no]).concat([{ no: TK.nas, n: 4 }, { no: TK.qaw, n: 4 }, { no: TK.sai, n: 2 }]); d.id = 'vargaTicket'; return d; };
 let tkDone = 0, tkPlayed = 0, tkGiven = 0;
 for (let s = 1; s <= Math.max(10, games >> 1); s++) {
@@ -215,7 +215,7 @@ for (let s = 1; s <= Math.max(10, games >> 1); s++) {
     tkDone++;
   }
 }
-console.log('ticket fights ok ' + tkDone + ' · tickets handed out ' + tkGiven + ', played ' + tkPlayed + ' · ' + ['Dragritter, Nasruddin', 'Dragritter, Qawsqozah', 'Elegant Flames Sword Dance "Sairei"'].map(n => n.split(',').pop().trim() + ' ' + (used[n] || 0)).join(', '));
+console.log('ticket fights ok ' + tkDone + ' · tickets handed out ' + tkGiven + ', played ' + tkPlayed + ' · ' + ['Dragritter, Nasrudin', 'Dragritter, Qawsqozah', 'Elegant Flames Sword Dance, "Sairei"'].map(n => n.split(',').pop().trim() + ' ' + (used[n] || 0)).join(', '));
 if (!tkGiven || !tkPlayed) { console.log('  FAIL the ticket was never handed out / played in whole fights'); process.exitCode = 1; }
 const inDeck = new Set(vargaDeck().main.map(x => VG.card(x.no).name)); const hand = Object.keys(VG.HAND).filter(n => inDeck.has(n)); const never = hand.filter(n => inDeck.has(n) && !used[n] && !/Taijou|Obduracy/.test(n));   // those two only have continuous abilities
 console.log('\n' + passed + ' passed, ' + fails.length + ' failed · Varga fights ok ' + done + ' · hand-written cards whose skill fired: ' + hand.filter(n => used[n]).length + '/' + hand.length + (never.length ? ' · never fired: ' + never.join(' | ') : ''));

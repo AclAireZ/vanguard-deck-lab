@@ -26,7 +26,7 @@ const MAN_FROM = new Set(['hand', 'drop', 'soul', 'bind', 'damage', 'order', 're
 
 /* ---------- costs ---------- */
 const cblFor = (G, me, use) => { const L = G.tf['cbl' + me.owner]; if (!L || !L.length) return 0; const d = G.def(me); const playing = d.type === 'order' && me.zone !== 'order'; const races = (d.race || '').toLowerCase().split('/').map(x => x.trim());
-  const i = L.findIndex(e => (e.any || (e.play ? playing : !playing)) && (!e.nm || d.name === e.nm) && (!e.nh || d.name.includes(e.nh)) && (!e.rc || races.includes(e.rc))); if (i < 0) return 0; const n = L[i].n || 1; if (use && !L[i].keep) L.splice(i, 1); return n; };
+  const i = L.findIndex(e => (e.any || (e.play ? playing : !playing)) && (e.iid == null || e.iid === me.iid) && (!e.nm || d.name === e.nm) && (!e.nh || d.name.includes(e.nh)) && (!e.rc || races.includes(e.rc))); if (i < 0) return 0; const n = L[i].n || 1; if (use && !L[i].keep) L.splice(i, 1); return n; };
 /* "reduce the number of cards you discard / remove for the cost of …'s ability by n" — tf.less<p> = [{ kind, nm, iid, n, keep }] */
 const lessFor = (G, me, kind, use) => { const L = G.tf['less' + me.owner]; if (!L || !L.length) return 0; const d = G.def(me); const i = L.findIndex(e => e.kind === kind && (!e.nm || d.name.includes(e.nm)) && (e.iid == null || e.iid === me.iid)); if (i < 0) return 0; const n = L[i].n || 1; if (use && !L[i].keep) L.splice(i, 1); return n; };
 VG.lessFor = lessFor;
@@ -308,7 +308,7 @@ class Game {
     if (mod.cantBeHit && this.cur && this.cards[this.cur.iid] && this.cards[this.cur.iid].noNH && this.cards[this.cur.iid].noNH === (this.battleNo || 0) + 1) { this.log('เอฟเฟกต์ "ไม่ถูกโจมตีโดน" ถูกลบล้าง', c.owner); return; }
     const m = Object.assign({ until: until || 'turn' }, mod);
     if (m.trig && m.power > 0 && this.stat(c).trigPw2) m.power *= 2;   // "when this unit's power would be increased by your trigger effect, double the value"
-    if (m.crit > 0 && !m.trig) c.critUpT = this.turnNo;
+    if (m.crit > 0 && !m.trig) c.critUpT = this.turnNo; if (m.power && !m.trig && this.cur) (c.pwBy = c.pwBy || []).push({ t: this.turnNo, p: this.cur.p, v: !!this.cards[this.cur.iid] && this.cards[this.cur.iid].zone === 'VC' });
     if (m.power < 0 && this.cur && this.cards[this.cur.iid]) this.emit('powerDown', { iid, p: c.owner, by: this.cur.iid, byP: this.cur.p, n: m.power });
     if (m.crit > 0 && this.cur && this.cur.divine) (this.tf['dvcr' + c.owner] = this.tf['dvcr' + c.owner] || []).push(iid);
     if (m.power > 0 && !m.trig && this.cur && this.cur.iid !== iid) this.emit('powerUp', { iid, p: c.owner, by: this.cur.iid, byP: this.cur.p, act: this.cur.type === 'act', n: m.power });   // "when this unit's power is increased by …"
@@ -342,6 +342,7 @@ class Game {
       if (dd.bindRule) { const br = dd.bindRule; if (to === 'bind' && from !== 'bind' && ((br.includes('self') && !(this.cur && this.cur.iid === iid)) || (br.includes('cost') && !(this.cur && this.cur.cost)))) return false; if (br.includes('lock') && from === 'bind' && to !== 'bind' && this.cur) return false; }
       if (dd.noOrdAb && to === 'order' && this.cur && o.reason !== 'play') return false;
       if (to === 'hand' && dd.handToOrder && from !== 'order') return this.move(iid, 'order', o);   // "when it would be put into hand, put it in order zone instead"
+      if (to === 'drop' && from === 'deck' && o.reason === 'discard' && typeof dd.callToHand === 'string' && this.cur && this.cur.p === c.owner && this.cards[this.cur.iid] && this.def(this.cards[this.cur.iid]).name.includes(dd.callToHand)) return this.move(iid, 'hand', o);
       if (to === 'RC' && from === 'deck' && dd.callToHand && dd.type === 'order') return this.move(iid, 'hand', o);
       if (to === 'RC' && from !== 'RC' && dd.callOnly && !(this.cur && this.cards[this.cur.iid] && VG.fx.mf(this, this.cards[this.cur.iid], this.cards[this.cur.iid], dd.callOnly))) { this.log(dd.name + ' ลงดรอปแทน (คอลได้ด้วยสกิลที่กำหนดเท่านั้น)', c.owner); return this.move(iid, 'drop', { reason: 'effect' }); }   // "when this card would be called to (RC) other than by the ability of …, put it into drop instead"
       if (to === 'soul' && from === 'RC' && this.cur && !this.cur.cost && this.cur.p === c.owner && c.mods.length && c.mods.some(m => m.noSoulByVG)) { const src = this.cards[this.cur.iid]; if (src && src.zone === 'VC') return false; }   // "cannot be put into soul by your vanguard's ability"
@@ -359,7 +360,7 @@ class Game {
     c.grantedOut = null; if (isField(from) && !isField(dest) && c.granted.length) c.grantedOut = { t: this.turnNo, list: c.granted };
     if (!(isField(from) && isField(dest))) c.stWas = c.st || null;   // the states it had on the field ("when this hollowed unit is retired")
     c.two = 0; c.nullOut = !o.silent && isField(from) && !isField(dest) && c.mods.some(m => m.nullAb);   // its abilities stay nullified for what this move triggers
-    if (!(isField(from) && isField(dest))) { c.mods = []; c.granted = []; c.rest = false; c.locked = false; c.used = {}; c.faceup = true; c.deleted = false; c.atk = 0; c.chosen = null; c.st = null; c.cbLess = null; c.selfStood = 0; }
+    if (!(isField(from) && isField(dest))) { c.mods = []; c.granted = []; c.rest = false; c.locked = false; c.used = {}; c.faceup = true; c.deleted = false; c.atk = 0; c.chosen = null; c.pwBy = null; c.st = null; c.cbLess = null; c.selfStood = 0; }
     c.rfu = false; if (from === 'ride') c.rd = true; if (from === 'order') c.asSetX = false;
     c.fromRC = from === 'RC' && dest === 'GC';   // an interceptor (put on (GC) from (RC))
     const gkWas = from === 'gauge' ? c.gk : null, ghWas = from === 'gauge' ? c.gh : null; if (from === 'gauge') { c.gk = null; c.gh = null; }
@@ -529,7 +530,7 @@ class Game {
   selfNames(c) { const f = this.def(c).selfAs, P = this.players[c.owner]; if (!f || !P || !(c.zone === 'VC' || c.zone === 'deck')) return []; const n = this.def(c).name; const v = this.vg(c.owner); return P.soul.concat(v ? [v.iid] : []).map(i => this.def(this.cards[i]).name).filter(x => x !== n && f.nh.some(h => x.includes(h))); }
   sameName(a, b) { const x = this.def(a).name, y = this.def(b).name; return x === y || this.selfNames(a).includes(y) || this.selfNames(b).includes(x); }
   aliasOf(c) { const S = this.def(c).selfAs ? this.selfNames(c) : []; const o = this.aliasOf0(c); return S.length ? S.concat(o || []) : o; }
-  aliasOf0(c) { const P = this.players[c.owner]; if ((c.zone === 'VC' || c.zone === 'RC') && c.mods && c.mods.length) { const L = c.mods.filter(m => typeof m.asName === 'string').map(m => m.asName); const bm = c.mods.find(m => m.bindNm); if (bm && P) L.push(...P.bind.filter(i => this.cards[i].faceup && (this.def(this.cards[i]).grade || 0) >= 1 && this.def(this.cards[i]).name.includes(bm.bindNm)).map(i => this.def(this.cards[i]).name)); if (L.length) return L; } { const d0 = this.def(c); if (d0.soulNames && c.zone === 'deck' && VG.fx.ev(this, VG.fx.mkCtx(c), ['vg', d0.soulNames.vg])) { const L = P.soul.map(i => this.def(this.cards[i]).name).filter(n => n.includes(d0.soulNames.nh)); if (L.length) return L; } if (d0.deckAs && (c.zone === 'deck' || d0.deckAs.any) && VG.fx.ev(this, VG.fx.mkCtx(c), ['vg', d0.deckAs.vg])) return d0.deckAs.as; } if (!P || !P.order.length) return null; const n = this.def(c).name; for (const i of P.order) { const g = this.def(this.cards[i]).pug; if (g && g.names.some(x => n.includes(x))) return g.as; } return null; }
+  aliasOf0(c) { const P = this.players[c.owner]; if ((c.zone === 'VC' || c.zone === 'RC') && c.mods && c.mods.length) { const L = c.mods.filter(m => typeof m.asName === 'string').map(m => m.asName); const bm = c.mods.find(m => m.bindNm); if (bm && P) L.push(...P.bind.filter(i => this.cards[i].faceup && (this.def(this.cards[i]).grade || 0) >= 1 && this.def(this.cards[i]).name.includes(bm.bindNm)).map(i => this.def(this.cards[i]).name)); if (L.length) return L; } { const d0 = this.def(c); if (d0.soulNames && c.zone === 'deck' && VG.fx.ev(this, VG.fx.mkCtx(c), ['vg', d0.soulNames.vg])) { const L = P.soul.map(i => this.def(this.cards[i]).name).filter(n => n.includes(d0.soulNames.nh)); if (L.length) return L; } if (d0.deckAs && (c.zone === 'deck' || d0.deckAs.any) && VG.fx.ev(this, VG.fx.mkCtx(c), ['vg', d0.deckAs.vg])) return d0.deckAs.as; if (d0.soulAs && c.zone === 'soul' && VG.fx.ev(this, VG.fx.mkCtx(c), ['vg', d0.soulAs.vg])) return d0.soulAs.as; } if (!P || !P.order.length) return null; const n = this.def(c).name; for (const i of P.order) { const g = this.def(this.cards[i]).pug; if (g && g.names.some(x => n.includes(x))) return g.as; } return null; }
   /* Retry: stand the unit; for the rest of the turn it cannot retry, gets [Power]+5000, and its [Critical] and drive become 1 */
   retry(iid, by) { const c = this.cards[iid]; if (!c || !isField(c.zone) || !this.def(c).retry || (this.def(c).retryC && !this.def(c).retryC(this, c)) || this.tf['retried' + iid]) return false;
     this.tf['retried' + iid] = 1; this.standUnit(iid); this.addMod(iid, { power: 5000, critSet: 1, driveSet: 1 }, 'turn'); this.log(this.name(c) + ' รีทราย (Retry)', c.owner); this.tlog({ k: 'retry', iid, no: c.no, p: c.owner, by }); this.emit('retried', { iid, p: c.owner }); return true; }
@@ -588,7 +589,7 @@ class Game {
   arcCap(p) { return this.players[p].order.some(i => this.def(this.cards[i]).arc3) ? 3 : 1; }
   arcName(n) { return String(n || '').toLowerCase().replace(/^arcana ?: ?/, '').trim().replace(/^(?:0|[ivxlc]+)\.? +/, '').trim(); }
   arcCount(p, n) { const A = this.players[p].arc || {}; return n ? (A[this.arcName(n)] || 0) : Object.values(A).reduce((a, b) => a + b, 0); }
-  *addArc(p, names) { const P = this.players[p]; P.arc = P.arc || {}; const cap = this.arcCap(p); const ok = names.map(x => this.arcName(x)).filter(n => (P.arc[n] || 0) < cap); if (!ok.length) return false;
+  *addArc(p, names) { const P = this.players[p]; P.arc = P.arc || {}; const cap = this.arcCap(p); const ok = names.map(x => this.arcName(x)).filter(n => (P.arc[n] || 0) < cap && !P.fight['noArc:' + n]); if (!ok.length) return false;
     let n = ok[0]; if (ok.length > 1) { const id = yield* this.chooseOption(p, 'เลือก Arcana marker ที่จะวางในออเดอร์โซน', ok.map(x => ({ id: x, label: x.replace(/\b\w/g, y => y.toUpperCase()) + ' (มี ' + (P.arc[x] || 0) + ')' }))); if (ok.includes(id)) n = id; }
     P.arc[n] = (P.arc[n] || 0) + 1; this.log('วาง Arcana marker "' + n.replace(/\b\w/g, y => y.toUpperCase()) + '" ในออเดอร์โซน (มี ' + P.arc[n] + ' อัน)', p); this.ev('arc', { p, name: n, n: P.arc[n] }); this.tlog({ k: 'arc', p, name: n }); this.emit('arcPut', { p, name: n }); return true; }
   gaugeOf(iid, kind) { const c = this.cards[iid]; return c ? this.players[c.owner].gauge.filter(g => this.cards[g].gh === iid && (!kind || this.cards[g].gk === kind)) : []; }
@@ -629,7 +630,8 @@ class Game {
     if (by && cause === 'effect' && this.cards[by] && this.cards[by].owner !== c.owner && c.zone === 'RC' && !c.locked && (this.stat(c).noRetOpp || this.stat(c).stayRC || this.stat(c).immune))
  { this.log(this.name(c) + ' ไม่ถูกรีไทร์ด้วยเอฟเฟกต์ของคู่ต่อสู้', c.owner); return; } this.move(iid, 'drop', { reason: 'retire', extra: Object.assign({ cause: cause || 'effect' }, by ? { by, byP: this.cards[by].owner } : {}) }); }
   /* "when this unit would leave (RC), you may discard a card: it stays" (stat flag stayDisc) — asked wherever a rear-guard is about to leave by a battle or an effect; true = it stays */
-  *wouldLeave(iid) {
+  *wouldLeave(iid, dest) {   // dest: where an effect would put it (none = retired)
+    { const c = this.cards[iid]; const k = c && c.zone === 'RC' && !c.locked && this.cur && this.cur.p !== c.owner ? c.granted.findIndex(g => g.ab.src && g.ab.src.m && g.ab.src.m.stayOnce) : -1; if (k >= 0) { c.granted.splice(k, 1); this.log(this.name(c) + ' อยู่บน RC ต่อ', c.owner); return true; } }   // granted: "when this unit would leave (RC) by the opponent's card effect, it stays and loses this ability"
     { const cb = this.cards[iid]; if (cb && cb.zone === 'RC' && cb.pos === 'BC' && !cb.locked && this.def(cb).bsStay3) { const bs = this.gaugeOf(iid, 'bs'); if (bs.length >= 3) { const y = yield* this.yesNo(cb.owner, { title: this.name(cb) + ' กำลังจะออกจาก RC — คืนบัดดี้โซล 3 ใบเข้าเด็คเพื่ออยู่ต่อ?', iid, options: [{ id: 'yes', label: 'คืน 3 ใบ' }, { id: 'no', label: 'ไม่' }] }); if (y) { const sel = bs.length > 3 ? yield* this.chooseCards(cb.owner, bs, { min: 3, max: 3, title: 'เลือกบัดดี้โซล 3 ใบ', hint: 'discard', zone: 'mixed' }) : bs; for (const g of sel) this.move(g, 'deck', { reason: 'effect' }); this.shuffle(cb.owner); this.log(this.name(cb) + ' อยู่บน RC ต่อ', cb.owner); return true; } } } }   // Death Tallica
     { const c0 = this.cards[iid]; if (c0 && c0.zone === 'RC' && !c0.locked && this.active !== c0.owner) { const g = this.players[c0.owner].gauge.find(i => this.cards[i].gh === iid && this.def(this.cards[i]).charmStay); if (g != null) {   // a charm gauge: discard it and the unit stays
       const y = yield* this.yesNo(c0.owner, { title: this.name(c0) + ' กำลังจะออกจาก RC — ทิ้งเกจ ' + this.name(this.cards[g]) + ' เพื่อให้อยู่ต่อ?', iid, options: [{ id: 'yes', label: 'ทิ้งเกจ' }, { id: 'no', label: 'ไม่ทิ้ง' }] });
@@ -640,7 +642,7 @@ class Game {
     { const c2 = this.cards[iid]; if (c2 && c2.zone === 'RC' && !c2.locked) { const sv = this.players[c2.owner].drop.find(i => { const d = this.def(this.cards[i]); return d.dropSave && VG.fx.mf(this, this.cards[i], c2, d.dropSave); }); if (sv != null) {   // a card in drop: "you may bind this card; if you do, that rear-guard stays"
       const y = yield* this.yesNo(c2.owner, { title: this.name(c2) + ' กำลังจะออกจาก RC — ไบนด์ ' + this.name(this.cards[sv]) + ' จากดรอปเพื่อให้อยู่ต่อ?', iid, options: [{ id: 'yes', label: 'ไบนด์' }, { id: 'no', label: 'ไม่ใช้' }] });
       if (y) { this.move(sv, 'bind', { reason: 'effect' }); this.log(this.name(c2) + ' อยู่บน RC ต่อ', c2.owner); return true; } } } }
-    { const c3 = this.cards[iid]; if (c3 && c3.zone === 'RC' && !c3.locked) { const sv = this.rcs(c3.owner).find(u => u.iid !== iid && !u.locked && this.def(u).rcSave && VG.fx.mf(this, u, c3, this.def(u).rcSave)); if (sv) {
+    { const c3 = this.cards[iid]; if (c3 && c3.zone === 'RC' && !c3.locked) { const sv = (!dest || dest === 'drop') && this.rcs(c3.owner).find(u => u.iid !== iid && !u.locked && this.def(u).rcSave && !(this.def(u).rcSaveOpp && this.active === c3.owner) && VG.fx.mf(this, u, c3, this.def(u).rcSave)); if (sv) {
       const y = yield* this.yesNo(c3.owner, { title: this.name(c3) + ' กำลังจะถูกรีไทร์ — รีไทร์ ' + this.name(sv) + ' แทนเพื่อให้อยู่ต่อ?', iid, options: [{ id: 'yes', label: 'รีไทร์แทน' }, { id: 'no', label: 'ไม่ใช้' }] });
       if (y) { this.retire(sv.iid, 'effect'); this.log(this.name(c3) + ' อยู่บน RC ต่อ', c3.owner); return true; } } } }
     const c = this.cards[iid]; if (!c || c.zone !== 'RC' || c.locked) return false; const st = this.stat(c); if (!st.stayDisc) return false;
@@ -710,6 +712,7 @@ class Game {
       const c = this.cards[k];
       if (c.zone === 'gone' && c.iid !== evt.iid) continue;
       if (c.locked) continue;
+      if (evt.mute && (evt.mute.p === c.owner || evt.mute.iid === c.iid)) continue;   // "[AUTO] abilities … do not activate for this call"
       if (!c.granted.length && !this.def(c).abilities) continue;
       if (this.players[c.owner] && this.players[c.owner].effects.length && this.players[c.owner].effects.some(e => e.noAutoAll)) continue;   // "your opponent cannot activate the [AUTO] abilities of their cards"
       const noAuto = (c.mods.length && c.mods.some(m => m.noAuto)) || this.trainLock(c) || (c.fromRC && c.zone === 'GC' && this.icptMuted(c));   // "loses all of its [AUTO] abilities"
@@ -744,7 +747,7 @@ class Game {
     return !u;
   }
   /* a unit may hold one "next counter-blast of this ability costs 1 less" (c.cbLess = { key, t }) */
-  discFor(c, idx) { const own = c.cbLess && c.cbLess.t === this.turnNo && (c.cbLess.key == null || c.cbLess.key === idx) ? (c.cbLess.n || 1) : 0; return own || (isField(c.zone) && typeof idx === 'number' && this.stat(c).cbLess1 ? 1 : 0); }   // cbLess1: a continuous ability lowers the cost of this unit's printed abilities
+  discFor(c, idx) { const own = c.cbLess && c.cbLess.t === this.turnNo && (c.cbLess.key == null || c.cbLess.key === idx) && (!c.cbLess.type || (this.abs(c).find(x => x.key === idx) || { ab: {} }).ab.type === c.cbLess.type) ? (c.cbLess.n || 1) : 0; return own || (isField(c.zone) && typeof idx === 'number' && this.stat(c).cbLess1 ? 1 : 0); }   // cbLess1: a continuous ability lowers the cost of this unit's printed abilities
 
   canPay(ab, c, evt, idx) { { const no = this.players[c.owner].fight.nooc; if (no && no.includes(this.def(c).name) && (this.def(c).tags || []).includes('overcharge') && ab.type !== 'cont') return false; } if (!ab.cost || (ab.type === 'auto' && isField(c.zone) && this.stat(c).autoFree)) return true; { const na = this.tf['noautok' + c.owner]; if (na && ab.type === 'auto' && na.includes(this.def(c).name)) return false; } { const nf = this.players[c.owner].fight.nofs; if (nf && nf.includes(this.def(c).name) && (this.def(c).tags || []).some(t => /fant[oô]me ?skill/.test(t)) && ab.type !== 'cont') return false; } this.cbDisc = idx === undefined ? 0 : this.discFor(c, idx); try { return ab.cost.every(k => k.can(this, c, evt)); } finally { this.cbDisc = 0; } }
   abilityLabel(c, idx) { const d = this.def(c); const ab = this.getAb(c, idx); return d.name + (ab && ab.label ? ' — ' + ab.label : ''); }
@@ -771,6 +774,7 @@ class Game {
     const c = this.cards[e.iid], ab = this.getAb(c, e.idx);
     if (!ab) return;
     if (this.players[c.owner].effects.some(x => x.noAutoP)) return;
+    { const na = this.tf['noauto' + c.owner]; if (na && na.some(n => this.def(c).name.includes(n))) return; }   // "this turn you cannot use the [AUTO] abilities of cards with … in the name"
     if (!this.limitOk(c, e.idx, ab)) return;
     if (ab.who === 'any' || !MOVE_EVENTS.has(e.evt.name)) { if (ab.zone && !this.inZone(c, ab.zone)) return; }
     if (ab.cond && !ab.cond(this, c, e.evt)) return;
@@ -1255,7 +1259,7 @@ class Game {
   }
   /* one order per turn per player; regalis pieces once per fight */
   canPlayOrder(p, c) {
-    if (this.def(c).orderKind === 'set' && this.players[p].crest.some(i => this.def(this.cards[i]).noSetPlay)) return false;   // Mushiking crest: "cannot play set orders"
+    if (this.def(c).orderKind === 'set' && this.players[p].crest.some(i => this.def(this.cards[i]).noSetPlay)) return false; if (this.def(c).orderKind === 'set' && this.players[p].order.some(i => { const f = this.def(this.cards[i]).ozSetF; return f && !VG.fx.mf(this, this.cards[i], c, f); })) return false;   // Mushiking crest: "cannot play set orders"
     const d = this.def(c), P = this.players[p]; const ab = d.play;
     if ((P.fight.npm || []).includes(d.name) && this.phase === 'main' && this.active === p) return false;   // "this fight you cannot play cards named … in your main phase"
     if (d.noPlay || !ab || (d.grade > this.grade(this.vg(p)) && !(d.ignoreGrade && d.ignoreGrade(this, p)))) return false;
@@ -1538,7 +1542,7 @@ class Game {
     yield* this.checkTiming();
   }
   clearGuard(dp) {
-    for (const i of this.players[dp].GC.slice()) { if (this.cards[i].mods.length && this.cards[i].mods.some(m => m.gcSoul)) { this.move(i, 'soul', { reason: 'effect' }); continue; } if (this.cards[i].mods.length && this.cards[i].mods.some(m => m.gcBindFd)) { this.move(i, 'bindfd', { reason: 'effect' }); continue; } if (this.cards[i].mods.length && this.cards[i].mods.some(m => m.gcBind)) { this.move(i, 'bind', { reason: 'effect' }); continue; }   // "when this unit would be retired from (GC), put it into soul instead"
+    for (const i of this.players[dp].GC.slice()) { if (this.cards[i].mods.length && this.cards[i].mods.some(m => m.gcSoul)) { this.move(i, 'soul', { reason: 'effect' }); continue; } if (this.cards[i].mods.length && this.cards[i].mods.some(m => m.gcBottom)) { this.move(i, 'deck', { bottom: true, reason: 'effect' }); continue; } if (this.cards[i].mods.length && this.cards[i].mods.some(m => m.gcBindFd)) { this.move(i, 'bindfd', { reason: 'effect' }); continue; } if (this.cards[i].mods.length && this.cards[i].mods.some(m => m.gcBind)) { this.move(i, 'bind', { reason: 'effect' }); continue; }   // "when this unit would be retired from (GC), put it into soul instead"
       if (this.def(this.cards[i]).sentinel && this.stat(this.vg(1 - dp)).sentBind) { this.log(this.name(this.cards[i]) + ' ถูกไบนด์แทนการรีไทร์จาก GC', dp); this.move(i, 'bind', { reason: 'effect' }); } else this.move(i, 'drop', { reason: 'guardEnd' }); }   // sentBind: "your opponent's sentinel is bound instead of retired from (GC)"
   }
   *guardStep() {

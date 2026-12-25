@@ -280,3 +280,11 @@ mk · tag · gv 1|2 · ot (other) · tk · col · row f|b · st s|r · dist (dif
 - Crest card keys: `crestOf` (the crest's name as cards say it; row name is "<name> (Crest)"), `g3pw {nh, pw}`, `ronly` with `or` filters. Card key `g2c: name` = grade 2 in deck/drop while you have that crest. `sg3:1` = may be discarded as a grade 3 for stride.
 - Trigger `{"e":"placeVC","ride":1,"rf":"<name>"}`; conds `strd`, `rgcb`; filters `dupu`, `snatk`; cost `["if",cond,[costs]]` inside `alt` for "this cost can be paid with …".
 - Japanese-only sets: write an English rendering in data/ss-en.json, check with `node tools/sscomp.mjs`, then `node tools/mkupd.mjs`.
+
+## Written from the Japanese text (tools/jpnew.mjs, tools/jpauto.mjs, 2026-12-26)
+- Card keys: `lead` (先導者, rule 14.67) · `tagdeck` (has that mark while in the deck) · `udeck "name"` (counts as a unit card for abilities of cards with that name part looking in the deck) · `c2h "name"` (goes to hand when such an ability would call / discard it from the deck) · `ozSetF F` · `soulAs {vg, as}` · `asZ zone` (`as` only there) · `rcSaveOpp 1` (`rcSave` only on the opponent's turn).
+- Steps: `collab` (it: in a collab until the end of the opponent's next turn; trigger `{"e":"ustate","n":"คอลแลบ"}`) · `orand n` · `cbless n "act"` · `to it farm` · `ffset "noArc:<name>"` · `set name count "-"` (not shown in the text).
+- Zone `farm` (pk, zs): the drop zone once `ffset farm` is done. Counts: `trpw`. Conds: `pwby who|any [v]` · `cmp a op b "Thai text"`. Costs: `self ohand` (from the order zone to hand).
+- Filters: `cob` `atg` `rsv name` `chby {sk:1}`; `inz` takes a list. Mods: `stayOnce` `gcBottom` `noAuto`. Trigger option `bo:0|1` on `uatk` / `vatk`; `tlq {k:"stand", ph:"battle"}` = stood in this battle phase.
+- `rc` is always lower case (also `fantôme`). `nin` = no card of that name in the zone, `inz` = is in the zone. `["paid"]` is the count of the last step (collab), use `["it"]` for chosen cards.
+- `cl {na:'p'}`: "[AUTO] of … cards do not activate for this call": all cards of the called card's owner stay silent for that placement, the other player's still trigger. `na:1` = nothing triggers at all (locked cards). Def key `callNa` = only the called unit is silent.

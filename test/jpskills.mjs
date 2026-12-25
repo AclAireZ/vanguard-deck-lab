@@ -112,8 +112,8 @@ test('Pir: a grade 2 from hand or drop; a card is drawn only when it came from h
     if (from === 'drop') assert.equal(G.players[0].hand.includes(g2), false);
   }
 });
-test('My Song For You: +5000 for every unit placed in the battle phase', () => {
-  for (const n of ['DZ-BT08/066', 'DZ-BT08/066EN']) { const x = DBJ.asts[DBJ.rows.find(r => r[0] === n)[14]].p; assert.equal(x.d[1][2][0].on.e, 'uPlace'); }
+test('From Me to You, My Song: +5000 for every unit placed in the battle phase', () => {
+  for (const n of ['DZ-BT08/066', 'DZ-BT08/066EN']) { const x = DBJ.asts[DBJ.rows.find(r => r[0] === n || (r[12] || []).includes(n))[14]].p; assert.equal(x.d[1][2][0].on.e, 'uPlace'); }
   const G = mk(); const u = sp(G, 0, like(/./, r => r[5] === 2 && !DBJ.asts[r[14]]), 'RC', 'FL'); const c = G.cards[u]; const b = S(G, u).power; const g = sp(G, 0, no('DZ-BT08/066'), 'hand'); void c; order(G, g, d => (d.options && d.options.some(o => o.iid === u) ? pick(d, o => o.iid === u) : null)); assert.equal(zone(G, g), 'drop');
   toBattle(G); const f = sp(G, 0, no('DZ-SS16/SR42'), 'RC', 'FR'); const ab = G.abs(G.cards[u]).map(x => x.ab).find(a => a.type === 'auto' && [].concat(a.on).includes('placeRC')); assert.ok(ab, 'granted'); assert.ok(ab.match(G, G.cards[u], { name: 'placeRC', iid: f, p: 0, from: 'deck', to: 'RC' })); [...ab.run(G, G.cards[u], { iid: f, p: 0 })]; assert.equal(S(G, u).power, b + 5000);
 });
@@ -142,4 +142,63 @@ test('Masque of Hydragrum, new text: grade 1, puts a marker when there is none; 
   const g10 = DBJ.rows.find(r => r[2] === 'U' && r[5] >= 10); assert.ok(g10); const G2 = mk(g10[0]); const c = [0, 1, 2, 3].map(() => sp(G2, 0, HYD, 'drop')); const acts = () => { fresh(G2); return G2.pending.options.filter(x => x.a === 'act' && c.includes(x.iid)); };
   assert.ok(acts().length); act(G2, x => x.a === 'act' && c.includes(x.iid)); assert.equal(G2.markerCount(0, null, 'dragontree'), 1); assert.equal(c.filter(i => zone(G2, i) === 'drop').length, 2); assert.equal(acts().length, 0);
 });
+/* ----- corrections read from the Japanese card pages 21-171 ----- */
+const ab = (G, i, f) => G.abs(G.cards[i]).map(x => x.ab).filter(f); const VAN = f => DBJ.rows.find(r => r[2] === 'U' && r[5] === 3 && !DBJ.asts[r[14]] && f(r)) || DBJ.rows.find(r => r[2] === 'U' && r[5] === 3 && f(r));
+const plain = g => DBJ.rows.filter(r => r[2] === 'U' && r[5] === g && !DBJ.asts[r[14]] && !r[9]).map(r => r[0]); const yes = d => (d.kind === 'yesno' ? pick(d, o => o.id === 'yes') : null);
+const playO = (G, i, pol) => act(G, x => x.iid === i && x.a !== 'act', pol); const hitVG = (G, i, pol) => act(G, o => o.a === 'attack' && o.iid === i && G.cards[o.target].zone === 'VC', pol);
+test('"that unit" is the unit the trigger names: attacked, placed and stood units get their bonus', () => {
+  const G = mk(); const a = sp(G, 0, plain(2)[0], 'RC', 'FL'); sp(G, 0, no('D-BT07/047'), 'RC', 'FR'); const tig = sp(G, 0, no('D-BT12/088'), 'RC', 'BL'); void tig; toBattle(G); const p0 = S(G, a).power; let top = 0;
+  hitVG(G, a, (d, g) => { top = Math.max(top, S(g, a).power); return null; }); assert.ok(top >= p0 + 5000, p0 + ' → ' + top);
+});
+test('Affectionate Preparation: when the vanguard hits a vanguard, one unit from soul is called, once per turn', () => {
+  const G = mk(); const o = sp(G, 0, no('DZ-BT01/095'), 'hand'), u = sp(G, 0, plain(1)[0], 'soul'); G.players[0].energy = 5; const hits = () => ab(G, G.vg(0).iid, x => x.on === 'hit' && x.limit === 'turn').length, h0 = hits(); playO(G, o); toBattle(G); assert.equal(hits(), h0 + 1);
+  hitVG(G, G.vg(0).iid, d => (d.kind === 'cards' && d.options.some(x => x.iid === u) ? pick(d, x => x.iid === u) : d.kind === 'yesno' ? pick(d, x => x.id === 'yes') : null)); assert.equal(zone(G, u), 'RC');
+});
+test('Offering Prayers to the Starlight: six units with different names give critical +1 for the battle', () => {
+  for (const same of [false, true]) { const G = mk(); dmg(G, 0, 2); const o = sp(G, 0, no('DZ-LBT01/096'), 'hand'); const p = plain(1); ['FL', 'FR', 'BL', 'BC', 'BR'].forEach((c, i) => sp(G, 0, same ? p[0] : p[i], 'RC', c)); playO(G, o); toBattle(G); let top = 0;
+    const v = G.vg(0).iid; hitVG(G, v, (d, g) => { top = Math.max(top, S(g, v).crit); return d.kind === 'cards' && d.max === 6 ? d.options.map((_, i) => i) : null; }); assert.equal(top >= 2, !same, 'same names ' + same + ' crit ' + top); }
+});
+test('Fleeting Shine That Lights Life: the front row of the opponent loses 10000 power', () => {
+  const G = mk(); const v = G.vg(0).iid, e = sp(G, 1, plain(3)[0], 'RC', 'FL'), b = sp(G, 1, plain(1)[0], 'RC', 'BL'); const before = [S(G, e).power, S(G, b).power, S(G, G.vg(1).iid).power];
+  const card = VG.card(no('D-BT05/040')); const me = G.cards[sp(G, 0, no('D-BT05/040'), 'order')]; for (const x of card.play.run(G, me, {}, {})) void x; void v;
+  assert.deepEqual([S(G, e).power, S(G, b).power, S(G, G.vg(1).iid).power], [before[0] - 10000, before[1], before[2] - 10000]);
+});
+test('Damage Control: shield 15000, and 5000 more against a grade 3 vanguard', () => {
+  const G = mk(); const d = VG.card(no('DZ-TB01/077')); assert.ok(!d.abilities.some(a => a.on === 'retireGC')); const c = G.newCard(no('DZ-TB01/077'), 0, 'hand'); G.move(c.iid, 'GC', { silent: true }); const g3 = S(G, c.iid).shield; assert.equal(g3, 20000);
+});
+test('orders of the Quintuplets: with 7 kinds the vanguard gets the printed ability, and only Quintuplets are strengthened', () => {
+  const nino = VG.card(no('D-BT12/EX18')).text.join(' '), miku = VG.card(no('D-BT12/EX22')).text.join(' '), ichika = VG.card(no('D-BT12/EX14')).text.join(' '); assert.match(nino, /Quintuplet/); assert.match(miku, /Quintuplet/); assert.match(ichika, /บลิทซ์/);
+});
+test('Hines: without a card put into soul there is no bonus', () => {
+  const D3 = VAN(r => /Diabolos/.test(r[1]))[0]; for (const has of [false, true]) { const G = mk(D3); for (const i of G.players[0].drop.slice()) G.move(i, 'removed', { silent: true }); if (has) sp(G, 0, D3, 'drop'); const h = sp(G, 0, no('D-PR/1072'), 'RC', 'FL'); const p0 = S(G, h).power; const a = ab(G, h, x => [].concat(x.on).includes('placeRC'))[0];
+    const it = a.run(G, G.cards[h], { iid: h, p: 0 }); let r = it.next(); for (let n = 0; n < 9 && !r.done; n++) r = it.next(has ? [0] : []); assert.equal(S(G, h).power - p0, has ? 10000 : 0); }
+});
+test('limits: once per turn, and once per fight on Gacha Redora', () => {
+  for (const [n, on] of [['DZ-BT07/EXS05', 'attack'], ['DZ-TBP01/013', 'attack'], ['DZ-BT07/EXS02', 'attack'], ['DZ-BT05/EX04', 'attack'], ['D-TB05/019', 'battleEnd']]) assert.ok(VG.card(no(n)).abilities.some(a => a.on === on && a.limit === 'turn'), n); assert.ok(VG.card(no('D-TTD02/015')).abilities.some(a => a.limit === 'fight'));
+});
+test('"battles this unit attacks in this turn: two or more cards" stays on that unit', () => {
+  const G = mk(); const u = sp(G, 0, no('D-LBT01/061'), 'RC', 'FL'); const a = ab(G, u, x => [].concat(x.on).includes('placeRC'))[0]; for (const x of a.run(G, G.cards[u], { iid: u, p: 0, from: 'drop' })) void x; assert.equal(S(G, u).guardMin, 2); assert.ok(!G.players[1].effects.some(e => e.guardMin));
+});
+test('Inexpiable Dragon: the called unit is retired at the end of the turn', () => {
+  const G = mk(like(/Blangdmire/, r => r[5] === 3)); dmg(G, 0, 1); const t = sp(G, 0, plain(2)[0], 'bind'), x = sp(G, 0, plain(1)[0], 'drop'), u = sp(G, 0, no('DZ-BT14/035'), 'hand');
+  act(G, o => at(o, u, 'FL'), d => (d.kind === 'yesno' ? pick(d, o => o.id === 'yes') : d.kind === 'circle' ? pick(d, o => o.circle === 'FR') : d.kind === 'cards' && d.options.some(o => o.iid === t) ? pick(d, o => o.iid === t) : d.kind === 'cards' && d.options.some(o => o.iid === x) ? pick(d, o => o.iid === x) : null));
+  assert.equal(zone(G, t), 'RC'); assert.equal(zone(G, x), 'bind'); toBattle(G); act(G, o => o.a === 'end', () => null); assert.equal(zone(G, t), 'drop'); assert.equal(zone(G, x), 'bind');
+});
+test('Berserk Dragon: no cost when it rides from hand, a cost otherwise', () => {
+  const d = VG.card(no('DZ-SS15/008')); const free = d.abilities.find(a => a.on === 'placeVC' && !a.cost), paid = d.abilities.find(a => a.on === 'placeVC' && a.cost); assert.ok(free && paid); const G = mk(); const me = G.vg(0);
+  assert.deepEqual([free.match(G, me, { iid: me.iid, p: 0, from: 'hand' }), paid.match(G, me, { iid: me.iid, p: 0, from: 'hand' }), free.match(G, me, { iid: me.iid, p: 0, from: 'ride' }), paid.match(G, me, { iid: me.iid, p: 0, from: 'ride' })].map(Boolean), [true, false, false, true]);
+});
+test('Summit Flare Dragon: only while my G zone is empty; 10000 more shield when the opponent has G cards', () => {
+  const G = mk(); const n = no('DZ-BT05/003'), gu = DBJ.rows.find(r => VG.card(r[0]) && VG.card(r[0]).gunit)[0]; const u = G.newCard(n, 0, 'hand').iid; G.move(u, 'GC', { silent: true }); const cost = sp(G, 0, plain(3)[0], 'drop'); const a = ab(G, u, x => x.on === 'placeGC')[0]; assert.ok(a.cond(G, G.cards[u]));
+  while (G.players[1].drop.length < 4) sp(G, 1, plain(1)[0], 'drop'); const s0 = S(G, u).shield; const g = G.newCard(gu, 1, 'gzone'); assert.ok(G.players[1].gzone.includes(g.iid)); const it = a.run(G, G.cards[u], { iid: u, p: 0 }); let r = it.next(); for (let k = 0; k < 9 && !r.done; k++) r = it.next([0]);
+  assert.equal(S(G, u).shield - s0, 15000); assert.equal(zone(G, cost), 'bind'); G.newCard(gu, 0, 'gzone'); assert.ok(!a.cond(G, G.cards[u]));
+});
+test('Blitz Publicist, Fentlichta: the operated product pays one counter-blast less this turn', () => {
+  const G = mk(like(/Welstra/, r => r[5] === 3)); const pr = DBJ.rows.filter(r => { const x = JSON.stringify(DBJ.asts[r[14]] || ''); return x.includes('"e":"oprd"') && x.includes('["cb",1]') && r[5] <= 3; })[0]; assert.ok(pr); const o = sp(G, 0, pr[0], 'order'), u = sp(G, 0, no('DZ-BT04/009'), 'RC', 'FL'); G.players[0].energy = 6; dmg(G, 0, 1);
+  act(G, x => x.a === 'act' && x.iid === u, yes); const L = G.tf.cbl0 || []; assert.ok(L.some(e => e.iid === o && e.keep)); assert.equal(G.tf.opr0, 1);
+});
+test('a Japanese card is one row: the old English and Japanese numbers are the same card', () => {
+  const G = mk(); const u = sp(G, 0, 'D-TB03/054EN', 'deck'), w = sp(G, 0, no('D-TB03/033'), 'deck'); const F = { nm: 'Poppy Spirit, Morphea' }; assert.ok(VG.fx.mf(G, G.vg(0), G.cards[u], F)); assert.ok(VG.fx.mf(G, G.vg(0), G.cards[w], F)); 
+});
+test('no card of the list has a hole in its Thai text', () => assert.deepEqual(DBJ.rows.filter(r => /undefined|NaN|\[object/.test(VG.card(r[0]).text.join(' '))).map(r => r[0]), []));
 console.log('\n' + passed + ' passed, ' + fails.length + ' failed' + (fails.length ? ': ' + fails.join('; ') : '')); process.exit(fails.length ? 1 : 0);

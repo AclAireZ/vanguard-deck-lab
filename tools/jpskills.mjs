@@ -9,6 +9,10 @@ const gacha = { t: 'a', on: { e: 'placeVC' }, d: [['pk', ['deck', 'hand'], 1, 1,
 const notAstral = [{ t: 'a', z: 'V', on: { e: 'uPlace', s: 'm', k: 'r' }, c: [['evz', 'toPos', 'BC']], d: [['itev', 'iid'], ['itf', { nrc: 'astral deity' }], ['rt', 'it']] },
   { t: 'a', on: { e: 'placeVC' }, d: [['itg', { s: 'm', k: 'r', f: { pos: ['BC'], nrc: 'astral deity' } }], ['rt', 'it']] }];
 const gives = (ab, c) => Object.assign({ d: [['ch', { s: 'm', k: 'v', n: 1 }], ['grant', 'it', [ab], 't']] }, c ? { c } : {});
+const memories = (three, seven) => ({ d: [['memo2'], ['if', ['got'], [['if', ['cmp', ['memd'], '>=', 3], three], ['if', ['cmp', ['memd'], '>=', 5], [['cc', 1]]], ['if', ['cmp', ['memd'], '>=', 7], [['ch', { s: 'm', k: 'v', n: 1 }], ['grant', 'it', [seven], 't']]]]]] });
+const berserk = (on, k) => Object.assign({ t: 'a', on, c: [['vg', { ico: 'kai' }]] }, k ? { k } : {}, { d: [['or', [['draw', 1]], [['ch', { s: 'o', k: 'r', n: 1 }], ['rt', 'it']]], ['if', ['vg', { gmin: 3 }], [['bf', 'me', { power: 5000 }, 't']]]] });
+const noGzone = { t: 'k', z: 'H', c: [['noG'], ['vg', { gmin: 3 }]], k: [['self', 'drop'], ['zc', 2, { rd: 1 }, ['soul', 'drop'], 'ridefu']], d: [['lk', 7], ['pk', ['looked'], 1, 1, { g: [3, 99], dnv: 1 }], ['to', 'it', 'hand', 1], ['shuf'], ['if', ['none'], [['to', 'me', 'hand']]]] };
+const noGguard = c => ({ t: 'a', on: { e: 'placeGC' }, c: [['noG']], d: [['if', c, [['bf', 'me', { shield: 5000 }, 'b']]], ['if', ['cmp', ['ogz'], '>=', 1], [['opt', [['pay', [['zc', 1, { g: [3, 99] }, ['soul', 'drop'], 'bind']]], ['bf', 'me', { shield: 10000 }, 'b']]]]]] });
 /* number of the Japanese card (or of the row) → { ability index: new ability, add: [abilities at the end], set: { card keys } } */
 export const FIX = {
   // also when placed by a [Buddy Call] ability; the critical changes only while the original critical is 1
@@ -71,7 +75,6 @@ export const FIX = {
     1: { t: 'k', z: 'D', c: [['vg', { gmin: 10 }]], k: [['zc', 2, { sn: 1 }, 'drop', 'removed', 'inc']], d: [['if', ['cmp', ['mkn', 'dragontree', 'rc'], '>=', 5], [['draw', 1]], [['mk', 'dragontree', { no: 1 }]]], ['noact', 'sn']] } },
   // orders that shared the stored skill of another order: only the ability they give differs
   'DZ-BT08/066': { set: { p: { d: [['ch', { s: 'm', k: 'r', n: 1 }], ['grant', 'it', [{ t: 'a', z: 'R', on: { e: 'uPlace', s: 'm', k: 'r', ph: 'b' }, d: [['bf', 'me', { power: 5000 }, 't']] }], 't']] } } },
-  'DZ-BT08/066EN': { set: { p: { d: [['ch', { s: 'm', k: 'r', n: 1 }], ['grant', 'it', [{ t: 'a', z: 'R', on: { e: 'uPlace', s: 'm', k: 'r', ph: 'b' }, d: [['bf', 'me', { power: 5000 }, 't']] }], 't']] } } },
   'D-BT02/067': { set: { p: gives({ t: 'c', z: 'V', m: { atkBack: 1 }, s: { s: 'm', k: 'u' } }) } },
   'DZ-BT02/076': { set: { p: gives({ t: 'a', z: 'V', l: 1, on: { e: 'stood' }, d: [['bf', 'front', { power: 10000 }, 't']] }) } },
   'D-BT11/101': { set: { p: gives({ t: 'a', z: 'V', on: { e: 'uAtk', s: 'm', k: 'u', tg: { k: 'v' } }, c: [['bno', '>=', 4]], k: [['cb', 1]], d: [['ch', { s: 'o', k: 'r', n: 2 }], ['rt', 'it']] }) } },
@@ -80,6 +83,32 @@ export const FIX = {
   'DZ-BT07/001': { set: { as: 'Sealed Blaze Maiden, Bavsargra' } },
   // the row had the name and the skill of another card
   'DZ-SS12/008': { set: { a: [{ t: 'a', on: { e: 'disc', ph: 't' }, d: [['may', [['to', 'me', 'soul']]]] }, { t: 'a', z: 'R', l: 1, on: { e: 'atk', tg: { k: 'v' } }, d: [['pk', ['drop'], 1, 1, {}], ['to', 'it', 'soul'], ['if', ['ovg', 3], [['bf', 'me', { power: 5000 }, 't']]]] }] } },
+  // read from the Japanese card pages 21-171 (2026-12-26)
+  // orders that shared the stored skill of another order
+  'DZ-BT01/095': { set: { p: Object.assign(gives({ t: 'a', z: 'V', l: 1, on: { e: 'hit', tg: { k: 'v' } }, d: [['pk', ['soul'], 1, 0, { ty: 'u' }], ['cl', 'it', {}]] }), { k: [['eb', 2]] }) } },
+  'DZ-LBT01/096': { set: { p: Object.assign(gives({ t: 'a', z: 'V', l: 1, on: { e: 'atk' }, d: [['ch', { s: 'm', k: 'u', n: 6 }], ['if', ['and', ['cmp', ['it'], '>=', 6], ['itDiff']], [['bf', 'me', { crit: 1 }, 'b']]]] }), { k: [['cb', 2]] }) } },
+  'DZ-BT04/058': { set: { p: gives({ t: 'a', z: 'V', on: { e: 'atk' }, k: [['cb', 1]], d: [['pk', ['hand'], 1, 1, { ty: 'u' }], ['cl', 'it', {}]] }, [['uq', 'm', 'v', '>=', 1, { nh: 'Alden', tag: 'divine skill' }]]) } },
+  'D-BT05/040': { set: { p: Object.assign(gives({ t: 'c', z: 'V', m: { power: -10000 }, s: 'ofront' }, [['uq', 'm', 'v', '>=', 1, { nh: 'Tamayura' }]]), { k: [['sb', 2]] }) } },
+  'DZ-TB01/077': { set: { a: [{ t: 'c', z: 'G', c: [['ovg', 3]], m: { shield: 5000 } }] } },
+  // a part of the skill was missing
+  'DZ-BT10/053': { 0: { t: 'k', z: 'D', c: [['not', ['tlq', { k: 'mv', s: 'm', to: 'order', by: 'x', th: 'การ์ดของคุณถูกนำเข้าออเดอร์โซนด้วยความสามารถในเทิร์นนี้' }]]], k: [['self', 'bind']], d: [['pk', ['hand', 'drop'], 1, 1, { rc: 'strategy' }], ['to', 'it', 'order'], ['if', ['and', ['got'], ['whereIs', 'hand']], [['draw', 1]]]] } },
+  'DZ-BT04/009': { 1: { t: 'k', z: 'R', l: 1, c: [['vg', { gmin: 3, nh: 'Welstra' }]], k: [['eb', 4]], d: [['pk', ['order'], 1, 0, { rc: 'product', gle: 1 }], ['cbl', { it: 1, n: 1, keep: 1 }], ['opr']] } },
+  'D-TB06/001': { 0: gacha },
+  'DZ-BT12/024': { 2: { t: 'a', z: ['R', 'D'], on: { e: 'strd', ph: 't' }, c: [['cmp', ['zf', 'crest', { nm: 'Chronojet Dragon' }], '>=', 1]], k: [['self', 'bind']], d: [['pk', ['drop'], 1, 0, { ty: 'nu', ns: 1 }], ['to', 'it', 'bottom'], ['if', ['and', ['got'], ['itIs', { g: [3, 99] }]], [['ch', { s: 'm', k: 'v', n: 1 }], ['cbless', 1]]]] } },
+  'DZ-TB02/089': { 0: { t: 'a', z: 'R', l: 1, on: { e: 'uHit', s: 'm', k: 'v' }, c: [['crest', "Yari's Ability Kiwame"]].concat(['Tonbokiri', 'Nihongou', 'Otegine'].map(n => ['uq', 'm', 'u', '==', 1, { row: 'f', nh: n }])), d: [['bf', 'frontrg', { power: 5000 }, 't']] } },
+  'D-PR/1072': { 0: { t: 'a', on: { e: 'placeRC' }, c: [['uq', 'm', 'v', '>=', 1, { nh: 'Diabolos' }]], d: [['pk', ['drop'], 1, 1, { nh: 'Diabolos' }], ['to', 'it', 'soul'], ['if', ['got'], [['bf', 'me', { power: 5000 }, 't'], ['if', ['ovg', 3], [['bf', 'me', { power: 5000 }, 't']]], ['later', 't', [['rt', 'me']]]]]] } },
+  'D-BT12/EX14': { set: { p: memories([['ch', { s: 'o', k: 'r', n: 1 }], ['rt', 'it'], ['if', ['not', ['got']], [['draw', 1]]]], { t: 'c', z: 'V', c: [['attacking']], m: { noSentGuard: 1, noBlitzG: 1 } }) } },
+  'D-BT12/EX18': { set: { p: memories([['pk', ['drop'], 1, 1, { rc: 'quintuplet' }], ['cl', 'it'], ['bf', 'it', { power: 5000 }, 't']], { t: 'c', z: 'V', m: { power: 15000 }, s: { s: 'm', k: 'r', f: { row: 'f', rc: 'quintuplet' } } }) } },
+  'D-BT12/EX22': { set: { p: memories([['bf', 'vgs', { power: 15000 }, 't']], { t: 'c', z: 'V', m: { power: 5000 }, s: { s: 'm', k: 'u', f: { rc: 'quintuplet' } } }) } },
+  'DZ-SS04/027': { 0: { t: 'a', on: { e: 'placeRC' }, k: [['cb', 1]], d: [['ch', { s: 'o', k: 'r', n: 1, f: { pw: ['>=', 10000] } }], ['rt', 'it']] } },
+  // the unit it called is retired at the end of the turn, not the card it bound
+  'DZ-BT14/035': { 0: { t: 'a', on: { e: 'placeRC', ph: 'nb' }, c: [['uq', 'm', 'v', '>=', 1, { g: [3, 99], nh: 'Blangdmire' }]], k: [['cb', 1]], d: [['pk', ['bind'], 1, 0, { g: [0, 3], ty: 'nu', dn: 1 }], ['cl', 'it', {}], ['if', ['got'], [['keep', 'a'], ['pk', ['drop'], 1, 0, {}], ['to', 'it', 'bind'], ['use', 'a'], ['later', 't', [['rt', 'it']]]]]] } },
+  // free only when it rides from hand; otherwise the same cost as on (RC)
+  'DZ-SS15/008': { 0: berserk({ e: 'placeVC', from: ['hand'] }), 1: berserk({ e: 'placeRC', alt: { e: 'placeVC', nfrom: ['hand'] } }, [['alt', [['cb', 1]], [['sb', 2]]]]) },
+  // "if your G zone has no cards", and the second part of the guard ability
+  'DZ-BT05/003': { 0: noGzone, 1: noGguard(['ocnt', 'drop', '>=', 4]) }, 'DZ-BT05/006': { 0: noGzone, 1: noGguard(['cnt', 'soul', '>=', 4]) },
+  'DZ-BT05/008': { 0: noGzone, 1: noGguard(['or', ['has', 'order', 1, { ty: 'so' }], ['has', 'drop', 1, { ty: 'so' }]]) }, 'DZ-BT05/013': { 0: noGzone, 1: noGguard(['cnt', 'damage', '>=', 3]) },
+  'DZ-BT05/016': { 0: noGzone, 1: noGguard(['cnt', 'drop', '>=', 4]) }, 'DZ-BT05/019': { 0: noGzone, 1: noGguard(['cmp', ['open'], '>=', 2]) },
 };
 /* rows that carried another card's name */
 export const NAMES = { 'DZ-SS12/008': 'Phantom Aria Demonic Lady, Flauros' };
@@ -140,6 +169,8 @@ export const RACES = {
   'Fashionable Magic Card': 'DZ-BT05/EX35b',
   'Flame Dragon': 'D-PR/152',
 };
+/* "this card is also regarded as …" that was cut off or misspelt in the list */
+export const ALIAS = { 'DZ-SS15/Re42EN': 'The "Biggest" MC Ever, Dekka-kun (Upper Body)' };
 /* names and races in the conditions that no card has (another spelling than on the card itself): [cards, wrong, right], replaced in the stored skills */
 export const WORDS = [
   ['*', '"rc":"corocoro"', '"na":"CoroCoro"'], ['*', '"rc":"corocoro comic"', '"na":"CoroCoro"'],   // the nation «CoroCoro»
@@ -148,7 +179,6 @@ export const WORDS = [
   ['D-TB06/009 D-TB06/019 D-TB06/022', 'Festival Pull Targets', 'Festival Pull Target'],
   ['D-TB06/026 D-PR/382', '"or":[{"nh":"Extreme Beast Deity Festival Pull Targets"},{"rc":"extreme beast deity festival pull targets"}]', '"nm":"Extreme Beast Deity Festival Pull Target"'],
   ['DZ-TBP01/082EN DZ-TBP01/027EN DZ-TBP01/029EN', "Fallin' →", 'Fallin’ →'],
-  ['D-TB02/057EN', '{"nm":"Acquainted with the \\"Strongest\\", Guan Yu"}', '{"nm":"Familiar with the \\"Strongest\\", Guan Yu"},{"nm":"One Who Knows the \\"Strongest\\", Guan Yu Yunchang"}'],
   ['D-PR/1452', 'Wonderous Melodies', 'Wondrous Melodies'],
   ['D-TB05/063', 'Sasaki Kojiro', 'Kojiro Sasaki'],
   ['D-PR/1224', '"Olden"', '"Alden"'],
@@ -158,15 +188,35 @@ export const WORDS = [
   ['DZ-BT13/031 DZ-BT13/003 DZ-BT13/009 DZ-BT13/012 DZ-BT13/013 DZ-BT13/019', '["true"]', '["vg",{"rc":"fantôme"}]'],
   ['DZ-BT13/055 DZ-BT13/104', '["uq","m","v",">=",1,{}]', '["vg",{"rc":"fantôme"}]'],
   ['D-PR/1515', '["true"]', '["vg",{"rc":"battleroid"}]'],
-  ['DZ-BT13/EX04EN', '["true"]', '["vg",{"rc":"frieren: beyond journey\'s end"}]'],
-  ['DZ-BT09/EX42EN', '["true"]', '["vg",{"rc":"mygo!!!!!"}]'],
   ['D-PR/1494', '["sb",1]', '["zc",1,{"nm":"Destined One of Infinity, Levidras"},["soul"],"drop"]'],
   ['DZ-BT16/077', '{"power":5000}', '{"power":2000}'],
   ['DZ-BT17/081', '{"power":5000},"t"', '{"power":5000},"b"'], ['DZ-BT17/081', '{"power":10000},"t"', '{"power":10000},"b"'],
   ['DZ-BT16/055', '"rc":"toy hangar"', '"nm":"Toy Hangar"'],   // the token in the order zone
+  // Japanese card pages 21-171: a condition, a number or a duration differed
+  ['DZ-BT14/087', '"on":{"e":"placeRC","from":["hand"]}', '"on":{"e":"placeRC"}'], ['D-TD02/016', '"on":{"e":"placeRC"}', '"on":{"e":"placeRC","from":["hand"]}'],
+  // [1/turn]
+  ['DZ-BT07/EXS05', '{"z":"R","on":{"e":"atk"}', '{"z":"R","l":1,"on":{"e":"atk"}'], ['DZ-TBP01/013', '{"z":"Rf","c":', '{"z":"Rf","l":1,"c":'], ['DZ-BT07/EXS02', '"z":"R","on":{"e":"atk"}', '"z":"R","l":1,"on":{"e":"atk"}'],
+  ['DZ-TBP01/019', '{"z":"Rb","c":', '{"z":"Rb","l":1,"c":'], ['DZ-SS04/068', '{"z":["V","Rf"],"k":', '{"z":["V","Rf"],"l":1,"k":'], ['DZ-BT05/EX04', '"z":"VR","on":{"e":"atk"', '"z":"VR","l":1,"on":{"e":"atk"'],
+  ['D-TB06/024', '"z":"V","on":{"e":"end","a":1}', '"z":"V","l":1,"on":{"e":"end","a":1}'], ['D-TB05/019', '"z":"A","on":{"e":"end"', '"z":"A","l":1,"on":{"e":"end"'], ['D-TB05/019', '["bf","front",', '["bf","frontrg",'],
+  ['D-TTD02/015', '"l":1,"c":[["vg",{"gmin":3}]]', '"l":"f","c":[["vg",{"gmin":3}]]'],   // once per fight
+  ['DZ-BT12/049', '{"shield":10000}', '{"shield":5000}'],   // 10000 in all, not 15000
+  ['DZ-BT11/087', '{"power":10000},"t"', '{"power":10000},"b"'], ['DZ-BT12/066', '{"guardMin":2},"b"', '{"guardMin":2},"t"'], ['DZ-TB02/091', '["bf","oall",{"cantIntercept":1},"b"]', '["pfx","noInt","t"]'], ['DZ-BT15/IZR72', '["bf","smu",{"power":1},"b"', '["bf","smu",{"power":1},"t"'],
+  ['DZ-BT08/032 DZ-BT14/108 D-LBT01/061 DZ-BT03/041 DZ-LBT02/050 DZ-TB02/108', '["pfx","guardMin","b",2]', '["bf","me",{"guardMin":2},"t"]'],   // every battle this unit attacks in this turn
+  ['D-TB04/012', '{"ty":"u"}', '{"ty":"u","rc":"shaman"}'], ['D-TB03/075', '{"nh":"Silva","nh2":"Silver"}', '{"nh":"Silva","rc":"shaman"}'], ['D-TB01/020', '"on":{"e":"boost"}', '"on":{"e":"boost","tg":{"rc":"touken danshi - uchigatana"}}'],
+  ['DZ-BT15/IZR09', '"nm":"Harper Evans"', '"nh":"Harper Evans"'],
+  ['DZ-TB01/013', '["self","drop"]', '["self","retire"]'], ['DZ-TB01/013', '"dn":1,"dist":1}', '"dn":1}'], ['DZ-BT08/009', '["self","drop"]', '["self","retire"]'],
+  ['DZ-BT08/045', '["bf","me",', '["bf","it",'], ['D-PR/1272', '["cl","me"],["bf","me",{"power":5000},"t"]]', '["cl","me"],["bf","me",{"power":5000},"t"],["if",["persona"],[["bf","me",{"power":5000},"t"]]]]'],
+  ['DZ-LBT02/002', '["cnt","damage",">=",4]],"m":{"power":5000}}', '["cnt","damage",">=",4]],"m":{"power":5000},"s":"front"}'], ['D-BT10/094', '["cl","it"]', '["cl","it",{"col":1}]'], ['DZ-TB01/086', '["cl","me"]', '["cl","me",{"colevt":1}]'],
+  ['D-PR/903', '"g":[0,3]', '"g":[0,2]'], ['D-TB06/048', '["oz",{"nm":"Gacha Redora"}]', '["oz",{"nm":"Gacha Redora","st":"s"}]'], ['DZ-BT15/034', '{"k":"stand","zone":"RC"}', '{"k":"stand","zone":"RC","ph":"battle"}'],
+  ['D-PR/554', '["to","it","order"]', '["to","it","order"],["re","it"]'], ['D-TB06/013', '{"nm":"World Shaker, Unfair"}],["ride","it"]', '{"nm":"World Shaker, Unfair"}],["ride","it","rest"]'],
+  ['D-LBT01/082', '"ra":[{"k":[["sb",1]]}]', '"ra":[{"c":[["wings","w"]],"k":[["sb",1]]}]'], ['DZ-LBT01/009', '"as":"Make_A_Trend!! Kyouka"', '"as":"#Make_A_Trend!! Kyouka"'],
+  ['DZ-TB02/066', 'Nukemaru', 'Sasanuki'], ['DZ-TB02/068', 'Nukemaru', 'Inabagou'],
+  // "it" pointed at no card, so the step did nothing
+  ['DZ-BT10/068', '["bf","it",{"power":5000},"b"]', '["bf","me",{"power":5000},"b"]'], ['D-BT04/010', '["bf","it",{"power":10000},"t"]', '["bf",{"s":"m","k":"r","f":{"g":[3,3]}},{"power":10000},"t"]'],
+  ['D-PR/1492', '["to","it","soul"]', '["to","me","soul"]'], ['D-TB07/016 D-TB07/019 D-TB07/027 D-TB07/028', '["to","it","hand"]', '["to","me","hand"]'],
 ];
 export function jpSkills(db, jp) {
-  const at = no => { let i = jp.link.findIndex(l => l && l[0] === no); if (i < 0) i = db.rows.findIndex(r => r[0] === no); if (i < 0) throw new Error('no such card: ' + no); return i; };
+  const at = no => { let i = jp.link.findIndex(l => l && l[0] === no); if (i < 0) i = db.rows.findIndex(r => r[0] === no); if (i < 0) i = db.rows.findIndex(r => (r[12] || []).includes(no)); if (i < 0) throw new Error('no such card: ' + no); return i; };
   const changed = [];
   for (const no in FIX) {
     const i = at(no); let k = db.rows[i][14]; if (db.rows.some((r, j) => j !== i && r[14] === k)) { k = db.rows[i][14] = db.asts.push(structuredClone(db.asts[k])) - 1; }   // shared with another card: its own copy
@@ -178,6 +228,7 @@ export function jpSkills(db, jp) {
   for (const [list, a, b] of WORDS) for (const no of list === '*' ? db.rows.filter(r => db.asts[r[14]] && JSON.stringify(db.asts[r[14]]).includes(a)).map(r => r[0]) : list.split(' ')) { const k = db.rows[at(no)][14], s = JSON.stringify(db.asts[k]); if (b.includes(a) ? s.split(b).join('').includes(a) : s.includes(a)) { db.asts[k] = JSON.parse(s.split(a).join(b)); changed.push(no + ' ' + b); } }
   for (const race in RACES) for (const no of RACES[race].split(' ')) { const r = db.rows[at(no)]; let i = db.races.indexOf(race); if (i < 0) i = db.races.push(race) - 1; if (r[4] !== i) { r[4] = i; changed.push(no + ' <' + race + '>'); } }
   for (const no in NAMES) { const r = db.rows[at(no)]; if (r[1] !== NAMES[no]) { r[1] = NAMES[no]; r[12] = []; changed.push(no + ' = ' + r[1]); } }
+  for (const [no, name] of Object.entries(ALIAS)) { const r = db.rows.find(x => x[0] === no); if (!r) throw new Error('no such row: ' + no); if (r[13] !== name) { r[13] = name; changed.push(no + ' also ' + name); } }
   const w = {}; for (const n in WORLDS) w[n] = WORLDS[n].map(at); if (JSON.stringify(w) !== JSON.stringify(db.worlds || null)) { db.worlds = w; changed.push('worlds'); }
   return changed;
 }

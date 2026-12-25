@@ -15,7 +15,7 @@ const drive = async (fn, max = 600) => { for (let n = 0; n < max; n++) { await i
 // to player 0's main phase with a grade 3 vanguard (bot plays both seats until then); a fight that is over before that starts again
 for (let t = 0; t < 5; t++) { await begin(); if (await drive((g, d, VG) => (g.active === 0 && d.kind === 'main' && g.grade(g.vg(0)) >= 3 && g.grade(g.vg(1)) >= 2 ? null : VG.bot(g))) === 'stop') break; }
 const setup = await pg.evaluate(() => {
-  const U = window.VGUI, g = U.S.game, VG = window.VG; const no = VG.DB.byName['Dragritter, Nasruddin'].no;
+  const U = window.VGUI, g = U.S.game, VG = window.VG; const no = VG.DB.byName['Dragritter, Nasrudin'].no;
   const k = ['BL', 'BR', 'BC', 'FL', 'FR'].find(c => !g.rcs(0).some(u => u.pos === c)) || 'BL';
   for (const u of g.rcs(0)) if (u.pos === k) g.move(u.iid, 'drop', { silent: true });
   while (g.players[0].soul.length < 2) g.move(g.players[0].deck[0], 'soul', { silent: true });
@@ -43,7 +43,7 @@ if (guard.kind === 'guard' && guard.blitz >= 0) {
   await pg.screenshot({ path: 'shots/ticket-ask.png' });
   await drive((g, d) => (d.kind === 'yesno' ? [0] : d.kind === 'cards' && /โซล/.test(d.title || '') ? [0] : null));
   await pg.waitForTimeout(500);
-  after = await pg.evaluate(() => { const g = window.VGUI.S.game; const log = [...document.querySelectorAll('#log div')].map(x => x.textContent); return { ticket: g.cards[window.__t].zone, gc: g.players[0].GC.length, moved: log.some(t => /Nasruddin ย้ายไป GC/.test(t)), played: log.some(t => /เพลย์ออเดอร์ Persona Shield/.test(t)), gotLog: log.some(t => /ได้รับ Persona Shield/.test(t)), pend: g.pending && g.pending.kind }; });
+  after = await pg.evaluate(() => { const g = window.VGUI.S.game; const log = [...document.querySelectorAll('#log div')].map(x => x.textContent); return { ticket: g.cards[window.__t].zone, gc: g.players[0].GC.length, moved: log.some(t => /Nasrudd?in ย้ายไป GC/.test(t)), played: log.some(t => /เพลย์ออเดอร์ Persona Shield/.test(t)), gotLog: log.some(t => /ได้รับ Persona Shield/.test(t)), pend: g.pending && g.pending.kind }; });
   after.ask = ask; await pg.screenshot({ path: 'shots/ticket-gc.png' });
 }
 console.log(JSON.stringify({ setup, got, win: win.slice(0, 200), guard, after, errs }));

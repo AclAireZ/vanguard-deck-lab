@@ -19,7 +19,8 @@ for (let n = 0; n < 300; n++) {
 // put a half-automatic unit (an ACT on (RC) with no cost and no condition) on the table
 const put = await pg.evaluate(() => {
   const VG = window.VG, U = window.VGUI, g = U.S.game, p = g.pending.player;
-  const r = VG.DB.rows.find(x => x.semi && x.t === 'U' && x.ast.a.filter(a => a.t === 'k').length === 1 && x.ast.a.some(a => a.t === 'k' && a.as && !a.k && !a.c && a.z === 'R'));
+  // no card of the game is half-automatic any more (tools/jpauto.mjs): the support stays for new cards, so the test makes one
+  const r = VG.DB.rows.find(x => x.t === 'U' && x.beta && !x.part && x.grade === 1 && !x.trig && x.no.startsWith('BT01/')) || VG.DB.rows.slice().reverse().find(x => x.t === 'U' && x.beta && !x.trig); r.ast = { a: [{ t: 'k', z: 'R', l: 1, as: 1, d: [['man']] }], miss: 1, asst: 1 }; r.part = r.semi = true;
   if (!r) return null; const old = g.rcs(p).find(u => u.pos === 'FL'); if (old) g.move(old.iid, 'drop', { silent: true }); const c = g.newCard(r.no, p, 'new'); g.move(c.iid, 'RC', { pos: 'FL', silent: true }); g.pending.options = g.mainOptions(p);
   const i = g.pending.options.findIndex(o => o.a === 'act' && o.iid === c.iid); U.S.snap = g.snapshot();
   return { no: r.no, name: r.name, iid: c.iid, act: i, tag: U.tagOf(VG.card(r.no)), botSkips: (() => { const a = VG.bot(g); const o = g.pending.options[a[0]]; return !(o.a === 'act' && o.iid === c.iid); })() };
@@ -39,7 +40,7 @@ await pg.click('#prompt button:has-text("เสร็จแล้ว")'); await 
 const after = await pg.evaluate(() => { const g = window.VGUI.S.game; return { kind: g.pending.kind, manstep: !!g.pending.manstep }; });
 const overflow = await pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
 console.log(JSON.stringify({ lay, stat, put, wait1, mid, hand0, after, overflow }));
-const ok = /กึ่งออโต้/.test(stat) && put.act >= 0 && put.botSkips && /กึ่งออโต้/.test(put.tag) && wait1.manstep && wait1.btns.some(t => t.includes('เสร็จแล้ว')) && wait1.btns.some(t => t.includes('ทำเอง')) && wait1.detail && mid.manstep && mid.hand === hand0 + 1 && mid.panel && after.kind === 'main' && !after.manstep && !overflow && !errs.length;
+const ok = !/กึ่งออโต้ [1-9]/.test(stat) && put.act >= 0 && put.botSkips && /กึ่งออโต้/.test(put.tag) && wait1.manstep && wait1.btns.some(t => t.includes('เสร็จแล้ว')) && wait1.btns.some(t => t.includes('ทำเอง')) && wait1.detail && mid.manstep && mid.hand === hand0 + 1 && mid.panel && after.kind === 'main' && !after.manstep && !overflow && !errs.length;
 if (errs.length) console.log('PAGE ERRORS', errs);
 console.log(ok ? 'half-automatic skill ok (' + lay + ')' : 'ASSIST UI FAILED'); if (!ok) process.exitCode = 1;
 await b.close();
