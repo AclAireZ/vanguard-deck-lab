@@ -1,6 +1,6 @@
 // Plays a whole game against the bot through the real page with real mouse clicks (cards on the tilted board, circles, prompt buttons, picker).
 // usage: node test/click.mjs [land|port] [seed-ish runs]
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const mode = process.argv[2] || 'land'; const vp = mode === 'port' ? { width: 400, height: 820 } : { width: 1366, height: 800 };

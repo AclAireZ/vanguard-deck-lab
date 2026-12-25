@@ -1,6 +1,6 @@
 // Title screen: the opening never blocks a click, the menu switches the match set-up, the side sheets open and close, nothing overflows on a phone.
 // Run twice: plain (the animation library cannot be reached → style-sheet animations) and with GSAP_JS=<path to gsap.min.js> (the library runs the opening).
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8'); const lib = process.env.GSAP_JS && fs.existsSync(process.env.GSAP_JS) ? fs.readFileSync(process.env.GSAP_JS) : null;
 const b = await chromium.launch(); let ok = true; const out = {};

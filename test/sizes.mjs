@@ -1,5 +1,5 @@
 // Screens at several window sizes: lobby, my decks, deck builder, field → shots/size-<w>x<h>-<screen>.png
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/local/VanguardDeckLab.html', import.meta.url), 'utf8');
 const sizes = (process.argv[2] || '1024x640,1366x768,1920x1080,2560x1440,800x1000').split(',').map(s => s.split('x').map(Number));

@@ -6,12 +6,12 @@
 // CLOUD=1 runs 'list' and 'relay' against the real public services (PeerJS cloud + public MQTT brokers).
 // node test/rooms.mjs [list,relay,drop,restart]
 const CLOUD = !!process.env.CLOUD;
-const { chromium } = await import(process.env.PW || '/opt/npm-tools/node_modules/playwright/index.mjs');
+import { chromium, SRV } from './pw.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/local/VanguardDeckLab.html', import.meta.url), 'utf8');
 const want = (process.argv[2] || (CLOUD ? 'list,relay' : 'list,relay,drop,restart')).split(',');
-const kids = CLOUD ? [] : [spawn('node', [process.env.PEER_SRV || '/tmp/nzt/srv/srv.cjs', '9123'], { stdio: 'ignore' }), spawn('node', [process.env.MQ_SRV || '/tmp/claude-0/-home-claude/713a5eaf-d762-5313-a478-d97ec7af58a7/scratchpad/mq/mqsrv.cjs', '9124'], { stdio: 'ignore' })];
+const kids = CLOUD ? [] : [spawn('node', [process.env.PEER_SRV || SRV('peersrv.cjs'), '9123'], { stdio: 'ignore' }), spawn('node', [process.env.MQ_SRV || SRV('mqsrv.cjs'), '9124'], { stdio: 'ignore' })];
 if (kids.length) await new Promise(r => setTimeout(r, 1800));
 const b = await chromium.launch(); let errs = []; const out = [];
 async function open(name, opts) {

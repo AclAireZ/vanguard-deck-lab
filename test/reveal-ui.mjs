@@ -1,5 +1,5 @@
 // The strip that shows cards revealed or looked at by a skill: play bot games until one appears, screenshot it → shots/reveal-*.png
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 860 } });

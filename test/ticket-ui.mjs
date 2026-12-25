@@ -1,6 +1,6 @@
 // The Persona Shield ticket in the real page: Nasruddin is called → the ticket comes to hand and can be read; in the opponent's attack it is offered in the guard step,
 // playing it asks for Nasruddin's skill and the unit goes to (GC). Screenshots go to shots/.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 860 } });

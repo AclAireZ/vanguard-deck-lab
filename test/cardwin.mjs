@@ -1,4 +1,4 @@
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 // The card window with a very long text (it must scroll inside the window, never run off the screen) and the ways to the soul: node test/cardwin.mjs
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8'); let ok = true;

@@ -1,5 +1,5 @@
 // Screenshots of the skill question panel and of frames during an attack: node test/shotfx.mjs [name] → shots/<name>-ask.png, -atk0..5.png
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const name = process.argv[2] || 'fx'; const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 860 } });

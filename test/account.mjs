@@ -1,11 +1,11 @@
 // Accounts in the game, against a local stand-in Supabase (test/srv/sbmock.cjs), local MQTT broker and local PeerJS server:
 // sign up, wrong / right password, session kept after reopening, decks follow the account to a fresh computer, friends both ways,
 // online status, invite → room → whole online game → both histories record it, forgotten password with the e-mailed code, expired token refresh.
-const { chromium } = await import(process.env.PW || '/opt/npm-tools/node_modules/playwright/index.mjs');
+import { chromium, SRV } from './pw.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/local/VanguardDeckLab.html', import.meta.url), 'utf8');
-const kids = [spawn('node', [new URL('./srv/sbmock.cjs', import.meta.url).pathname, '9125'], { stdio: 'ignore' }), spawn('node', [process.env.PEER_SRV || '/tmp/nzt/srv/srv.cjs', '9123'], { stdio: 'ignore' }), spawn('node', [process.env.MQ_SRV || '/tmp/claude-0/-home-claude/713a5eaf-d762-5313-a478-d97ec7af58a7/scratchpad/mq/mqsrv.cjs', '9124'], { stdio: 'ignore' })];
+const kids = [spawn('node', [SRV('sbmock.cjs'), '9125'], { stdio: 'ignore' }), spawn('node', [process.env.PEER_SRV || SRV('peersrv.cjs'), '9123'], { stdio: 'ignore' }), spawn('node', [process.env.MQ_SRV || SRV('mqsrv.cjs'), '9124'], { stdio: 'ignore' })];
 await new Promise(r => setTimeout(r, 1800));
 await fetch('http://127.0.0.1:9125/__reset', { headers: { apikey: 'x' } }).catch(() => {});   // a stand-in left over from an earlier run starts empty too
 const b = await chromium.launch(); const errs = []; const log = []; let fails = 0;

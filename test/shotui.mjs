@@ -1,5 +1,5 @@
 // Screenshots for UI work: lobby, deck builder, the field during a main phase (actionable cards): node test/shotui.mjs [name] → shots/<name>-*.png
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const name = process.argv[2] || 'ui'; const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 860 } });

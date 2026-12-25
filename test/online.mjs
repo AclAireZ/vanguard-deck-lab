@@ -1,5 +1,5 @@
 // Two browser pages play a private room against each other through a stand-in for the shared database (same shape as the real one).
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const mock = uid => `(() => {

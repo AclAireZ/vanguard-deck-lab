@@ -1,5 +1,5 @@
 // How far each card sits from the middle of the circle / plate it belongs to, in screen pixels (dx, dy). node test/align.mjs
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch(); let worst = 0;

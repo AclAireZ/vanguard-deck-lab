@@ -1,5 +1,5 @@
 // Own card pictures: files named after the card number or the card name are matched, shown on the cards, kept across reloads, and can be cleared.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs'; import zlib from 'node:zlib';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 function png(w, h, rgb) { // a plain colour PNG made by hand

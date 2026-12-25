@@ -1,6 +1,6 @@
 // The copy that runs from disk: database rooms are replaced by the direct link (test/p2p.mjs); a card's picture comes from the official card lists (Japanese, then English), then from the spare "cards" folder, else the drawn face.
 // The official site cannot be reached from the test machine, so both sources are answered by the test itself; what is checked is the order and the fallbacks.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs'; import zlib from 'node:zlib';
 const html = fs.readFileSync(new URL('../dist/local/VanguardDeckLab.html', import.meta.url), 'utf8');
 function png(w, h, rgb) {

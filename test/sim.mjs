@@ -1,14 +1,15 @@
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import '../src/engine.js'; import '../src/cards.js'; import '../src/fx.js'; import '../src/db.js'; import '../src/bot.js';
 const VG = globalThis.VG;
 VG.loadDB(JSON.parse(fs.readFileSync(new URL('../src/db.json', import.meta.url), 'utf8')));
 if (fs.existsSync(new URL('../src/jp.json', import.meta.url))) VG.loadJP(JSON.parse(fs.readFileSync(new URL('../src/jp.json', import.meta.url), 'utf8')));   // the Japanese pool: names, numbers and the cards only it has
+export const ZONES = ['deck', 'hand', 'drop', 'damage', 'soul', 'bind', 'removed', 'ride', 'order', 'crest', 'trigger', 'GC', 'dress', 'gauge', 'prison', 'arms', 'music', 'gzone', 'heart', 'memory', 'mbox'];   // every list a card can be in (also used by manual.mjs)
 function invariants(G, tag) {
   for (const p of [0, 1]) {
     const P = G.players[p]; const seen = new Set();
-    const lists = ['deck', 'hand', 'drop', 'damage', 'soul', 'bind', 'removed', 'ride', 'order', 'crest', 'trigger', 'GC', 'dress', 'gauge', 'prison', 'arms', 'music', 'gzone', 'heart', 'memory', 'mbox'];
     let n = 0;
-    for (const z of lists) for (const i of P[z]) { if (seen.has(i)) throw new Error(tag + ' dup ' + i); seen.add(i); if (!G.cards[i].token) n++; if (G.cards[i].zone !== z) throw new Error(tag + ' zone mismatch ' + z + ' ' + G.cards[i].zone); if (G.cards[i].token && z !== 'GC' && z !== 'gauge' && !(G.cards[i].ticket && (z === 'hand' || z === 'order')) && !((z === 'order' || z === 'crest') && G.def(G.cards[i]).type !== 'token')) throw new Error(tag + ' token off field in ' + z); }
+    for (const z of ZONES) for (const i of P[z]) { if (seen.has(i)) throw new Error(tag + ' dup ' + i); seen.add(i); if (!G.cards[i].token) n++; if (G.cards[i].zone !== z) throw new Error(tag + ' zone mismatch ' + z + ' ' + G.cards[i].zone); if (G.cards[i].token && z !== 'GC' && z !== 'gauge' && !(G.cards[i].ticket && (z === 'hand' || z === 'order')) && !((z === 'order' || z === 'crest') && G.def(G.cards[i]).type !== 'token')) throw new Error(tag + ' token off field in ' + z); }
     for (const k in P.circles) { const i = P.circles[k]; if (!i) continue; if (seen.has(i)) throw new Error(tag + ' dup circle'); seen.add(i); const c = G.cards[i]; if (c.pos !== k) throw new Error(tag + ' pos mismatch'); if (!c.token) n++; }
     if (n !== P.total) throw new Error(tag + ' card count ' + n + ' for p' + p + ' expected ' + P.total);
     if (P.energy < 0 || P.energy > 10) throw new Error(tag + ' energy ' + P.energy);
@@ -43,7 +44,7 @@ export function play(cfg, opts = {}) {
   if (!opts.noReplay) { const R = VG.Game.replay(cfg, G.history); if (!R.over || R.over.winner !== G.over.winner || R.turnNo !== G.turnNo) throw new Error('replay mismatch seed ' + cfg.seed); }
   return { G, steps, stats };
 }
-if (import.meta.url === 'file://' + process.argv[1]) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const id in VG.DECKS) { const e = VG.checkDeck(VG.DECKS[id]); if (e.length) { console.error('DECK ILLEGAL', id, e); process.exit(1); } }
   const N = +process.argv[2] || 300;
   const pairs = [['1MCW2', 'TD01'], ['TD01', '1MCW2'], ['1MCW2', '1MCW2'], ['TD01', 'TD01']];

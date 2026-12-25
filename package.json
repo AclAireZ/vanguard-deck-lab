@@ -1,0 +1,11 @@
+{
+  "name": "vanguard-deck-lab-tests",
+  "private": true,
+  "description": "Only for the browser and online tests (npm install, npx playwright install chromium). The game itself needs no packages.",
+  "devDependencies": {
+    "aedes": "0.51.3",
+    "peer": "1.0.2",
+    "playwright": "1.49.1",
+    "ws": "8.18.0"
+  }
+}

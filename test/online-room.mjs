@@ -1,5 +1,5 @@
 // Two browser pages play a room through a stand-in for the live room (presence), as friends shared the page as Viewers do: the host's database write is refused (falls back), the guest has no database at all.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const mock = (uid, dbMode) => `(() => {

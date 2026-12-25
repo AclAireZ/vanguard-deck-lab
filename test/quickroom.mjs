@@ -2,11 +2,11 @@
 // A creates a room, B types the code, both play a whole game with the bot answering; both must end in the same state.
 // CLOUD=1: use the real free PeerJS service on the internet (as players do) and let card pictures load from the official sites, checking both windows show some.
 const CLOUD = !!process.env.CLOUD;
-const { chromium } = await import(process.env.PW || '/opt/npm-tools/node_modules/playwright/index.mjs');
+import { chromium, SRV } from './pw.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/local/VanguardDeckLab.html', import.meta.url), 'utf8');
-const srv = CLOUD ? null : spawn('node', [process.env.PEER_SRV || '/tmp/nzt/srv/srv.cjs', '9123'], { stdio: 'ignore' });
+const srv = CLOUD ? null : spawn('node', [process.env.PEER_SRV || SRV('peersrv.cjs'), '9123'], { stdio: 'ignore' });
 if (srv) await new Promise(r => setTimeout(r, 1500));
 const b = await chromium.launch(); const errs = [];
 async function open(name) {

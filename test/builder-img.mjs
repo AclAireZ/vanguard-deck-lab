@@ -1,5 +1,5 @@
 // Deck builder shows card faces: thumbnails in the card list and in the deck, a large face when a row is opened; pictures that arrive later replace the drawn face in place.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs'; import zlib from 'node:zlib';
 const html = fs.readFileSync(new URL('../dist/local/VanguardDeckLab.html', import.meta.url), 'utf8');
 function png(w, h, rgb) {

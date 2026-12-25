@@ -1,5 +1,5 @@
 // Screenshots of the windows: card window on the table (landscape + phone), card window in the deck editor, zone viewer, end screen: node test/shotwin.mjs [name] → shots/<name>-*.png
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const name = process.argv[2] || 'win'; const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch(); const out = {};
@@ -8,15 +8,15 @@ for (const [w, h, tag] of [[1440, 860, 'land'], [400, 820, 'port']]) {
   await ctx.route('http://vg.test/**', r => r.fulfill({ contentType: 'text/html', body: html }));
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
   await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
-  await pg.click('#newDeckBtn'); await pg.waitForTimeout(300);
+  await pg.click('#newDeckBtn'); await pg.click('#dkNew'); await pg.waitForTimeout(500);
   await pg.click('#bdList .crow .cthb'); await pg.waitForTimeout(450); await pg.screenshot({ path: 'shots/' + name + '-' + tag + '-bcard.png' });
   await pg.click('#cardwin [data-cwact="add"]'); await pg.click('#cardwin [data-cwact="add"]'); await pg.waitForTimeout(100);
   out[tag + 'Added'] = await pg.evaluate(() => document.querySelector('#cardwin .cw-deck b').textContent);
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
-  for (let k = 0; k < 6; k++) await pg.click('#bdList .crow:nth-child(' + (k + 3) + ') [data-add="main"]');
+  for (let k = 0; k < 6; k++) await pg.locator('#bdList .crow [data-add="main"]:not([disabled])').nth(k + 2).click();
   if (tag === 'port') await pg.click('#bdTabs [data-tab="deck"]');
   await pg.waitForTimeout(200); await pg.screenshot({ path: 'shots/' + name + '-' + tag + '-builder.png', fullPage: tag === 'port' });
-  await pg.click('#bdBack'); await pg.click('#bdBack'); await pg.waitForTimeout(300);
+  await pg.click('#bdBack'); await pg.waitForTimeout(200); if (!await pg.isVisible('#dkBack')) await pg.click('#bdBack'); await pg.click('#dkBack'); await pg.waitForTimeout(300);   // an unsaved deck asks for a second click; then back from My Decks
   await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
   for (let n = 0; n < 200; n++) {
     await pg.waitForFunction(() => { const U = window.VGUI, g = U.S.game; return g && g.pending && !U.S.busy && !U.S.running; }, null, { timeout: 20000 });

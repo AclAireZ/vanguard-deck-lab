@@ -1,5 +1,5 @@
 // Deck builder through the real page: build a legal deck out of machine-read (β) cards by clicking, save it, see it in the lobby after a reload, and play it against the bot.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } });

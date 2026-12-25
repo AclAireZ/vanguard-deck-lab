@@ -172,19 +172,22 @@ class Game {
     const e = Object.assign({ t }, data); if (this.snapOn) e.snap = this.snapshot(); this.events.push(e); }
   /* plain-data picture of the table for the UI (one per event while snapOn) */
   snapshot() {
-    const cards = {};
+    const cards = {}; const st = {};
+    const gap = !this.vg(0) || !this.vg(1);   // in the middle of a ride a vanguard circle is empty for a moment: abilities cannot be worked out, the numbers of the picture before stay
     for (const k in this.cards) {
       const c = this.cards[k]; if (c.zone === 'gone' || c.zone === 'new') continue;
       const o = { no: c.no, owner: c.owner, zone: c.zone, pos: c.pos, rest: c.rest, faceup: c.faceup, locked: c.locked, token: c.token };
       if (c.st) o.st = Object.keys(c.st); if (c.cbLess && c.cbLess.t === this.turnNo) o.cbLess = 1;
       if (c.zone === 'dress') o.host = c.host; if (c.zone === 'gauge') { o.gk = c.gk; if (c.gh != null) o.host = c.gh; } if (c.dress && c.dress.length) { o.dress = c.dress.slice(); if (c.xod) o.xod = true; }
-      if (isField(c.zone) && !c.locked) { const s = this.stat(c); o.power = s.power; o.crit = s.crit; o.shield = s.shield; o.cantAttack = s.cantAttack; o.cantBeHit = s.cantBeHit; }
+      if (isField(c.zone) && !c.locked) { const s = gap ? (this.snapSt && this.snapSt[k]) || (d => ({ power: d.power || 0, crit: d.crit == null ? 1 : d.crit, shield: d.shield || 0 }))(this.def(c)) : this.stat(c); st[k] = s; o.power = s.power; o.crit = s.crit; o.shield = s.shield; o.cantAttack = s.cantAttack; o.cantBeHit = s.cantBeHit; }
       cards[k] = o;
     }
+    if (!gap) this.snapSt = st;
     let battle = null;
-    if (this.battle) {
+    if (this.battle && gap) battle = this.snapB && this.snapB.attacker === this.battle.attacker ? this.snapB : null;
+    else if (this.battle) {
       const b = this.battle; const t = this.cards[b.targets[0]];
-      battle = { p: b.p, attacker: b.attacker, booster: b.booster, target: b.targets[0], atk: this.battlePower(), dfn: t && isField(t.zone) && !t.locked ? this.defensePower(t) : 0 };
+      battle = { p: b.p, attacker: b.attacker, booster: b.booster, target: b.targets[0], atk: this.battlePower(), dfn: t && isField(t.zone) && !t.locked ? this.defensePower(t) : 0 }; this.snapB = battle;
     }
     return {
       turnNo: this.turnNo, active: this.active, phase: this.phase, first: this.first, over: this.over, battle, cards, markers: this.markers.map(m => Object.assign({}, m)),

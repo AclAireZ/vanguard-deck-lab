@@ -1,5 +1,5 @@
 // Screenshot of the board early in a fight (few cards on it), landscape and phone: node test/shotmat.mjs [name] → shots/<name>-land.png, -port.png
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const name = process.argv[2] || 'board'; const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch();

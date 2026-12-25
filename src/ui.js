@@ -1459,7 +1459,7 @@ const P2P = {
       if (typeof m.room === 'string' && this.role === 'guest' && /^[a-z0-9]{5}$/.test(m.room)) { this.await = false; if (Net.code !== m.room) Net.join(m.room, S.decks[0]); return; }
       if (typeof m.p === 'string' && /^rooms\/[a-z0-9]{5}(\/log\/p[01])?$/.test(m.p) && String(e.data).length < 200000) this.write(m.p, m.v, true);
     });
-    ch.addEventListener('close', () => { if (this.ch === ch && this.open) { this.open = false; if (this.viaQL && QL.code && (Net.started || Net.code)) QL.lost(); else Net.fail('การเชื่อมต่อกับเพื่อนหลุด — ต้องสร้างรหัสและเชื่อมต่อใหม่'); } });
+    ch.addEventListener('close', () => { if (this.ch === ch && this.open) { this.open = false; if (this.viaQL && QL.code && (Net.started || Net.code)) QL.lost(); else if (this.viaQL && this.await && QL.code && QL.role === 'guest' && QL.rejoinGuest) QL.knock(); else Net.fail('การเชื่อมต่อกับเพื่อนหลุด — ต้องสร้างรหัสและเชื่อมต่อใหม่'); } });
   },
   netUp() { if (Net.db === this.store && Net.ready) return; Net.db = this.store; Net.gdb = this.store; Net.deckDb = false; Net.via = 'p2p'; Net.uid = this.role; Net.user = { id: async () => this.role, profiles: async () => ({}) }; Net.ready = true; },
   /* the other side's copy of the room after a reconnect: take whatever is newer (answer logs only grow), send back what they miss */
@@ -1562,7 +1562,7 @@ const Rooms = {
   },
 };
 const QL = {
-  peer: null, mq: null, code: null, role: null, gid: null, tryN: 0, linked: false, rejoin: false, everLinked: false, advT: 0, retryT: 0, lostT: 0,
+  peer: null, mq: null, code: null, role: null, gid: null, tryN: 0, linked: false, rejoin: false, everLinked: false, advT: 0, retryT: 0, lostT: 0, knockT: 0,
   cfg() { const h = store.get('vg.peerHost'); return h && typeof h === 'object' ? Object.assign({}, h) : {}; },
   active() { return !!(this.code && P2P.viaQL); },
   adapt(conn) {
@@ -1633,6 +1633,7 @@ const QL = {
     const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) return setStatus('รหัสห้องมี 6 ตัว', true);
     if (!window.Peer && !window.mqtt) return setStatus('ไฟล์เกมนี้ไม่มีระบบห้องออนไลน์ — ใช้วิธีแลกรหัสยาว', true);
     this.drop(); const my = this.tryN; this.code = code; this.role = 'guest'; this.rejoin = false; this.rejoinGuest = !!opts.rejoin;
+    if (opts.rejoin && !opts.resume) this.knockT = Date.now();
     if (!opts.resume || !this.gid) this.gid = 'g' + Math.random().toString(36).slice(2, 12);
     if (!opts.resume) setStatus('กำลังเข้าห้อง ' + code + '…');
     const finish = ch => { if (this.tryN !== my || this.linked) { try { ch.close(); } catch (e) { /* gone */ } return; } this.attach(ch, 'guest'); };
@@ -1655,6 +1656,13 @@ const QL = {
       setTimeout(relay, 5000);
     } else relay();
     if (!opts.resume) setTimeout(() => { if (this.tryN === my && !this.linked) setStatus(full ? 'ห้องนี้มีผู้เล่นครบแล้ว' : noRoom ? 'ไม่พบห้อง ' + code + ' — ตรวจรหัส หรือให้เพื่อนกดสร้างห้องใหม่' : 'เข้าห้องไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง', true); }, 18000);
+  },
+  /* back to the room right after closing the game: the host has not noticed yet that the old link is gone and turns us away → knock again for a minute */
+  knock() {
+    this.linked = false; const code = this.code;
+    if (Date.now() - this.knockT > 60000) return Net.fail('กลับเข้าห้อง ' + code + ' ไม่สำเร็จ — รอสักครู่แล้วกด "กลับเข้าห้องล่าสุด" อีกครั้ง');
+    setStatus('ห้องยังไม่ว่าง กำลังลองเข้าใหม่…'); clearTimeout(this.retryT);
+    this.retryT = setTimeout(() => { if (!P2P.open && this.code === code) this.join(code, { rejoin: true, resume: true }); }, 3000);
   },
   /* the link dropped during a game: try again by ourselves, the game goes on from where it was */
   lost() {

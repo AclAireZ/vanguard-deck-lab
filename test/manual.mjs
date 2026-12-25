@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import '../src/engine.js'; import '../src/cards.js'; import '../src/fx.js'; import '../src/db.js'; import '../src/bot.js';
-import { mulb, randomAnswer } from './sim.mjs';
+import { mulb, randomAnswer, ZONES } from './sim.mjs';
 const VG = globalThis.VG;
 VG.loadDB(JSON.parse(fs.readFileSync(new URL('../src/db.json', import.meta.url), 'utf8')));
 const M = VG.MAN.op, DEST = k => VG.MAN.dest.indexOf(k), KEY = k => VG.MAN.key.indexOf(k);
@@ -76,7 +76,7 @@ function randomManual(G, rng) {
 function invariants(G, tag) {
   for (const p of [0, 1]) {
     const P = G.players[p]; const seen = new Set(); let n = 0;
-    for (const z of ['deck', 'hand', 'drop', 'damage', 'soul', 'bind', 'removed', 'ride', 'order', 'crest', 'trigger', 'GC']) for (const i of P[z]) { if (seen.has(i)) throw new Error(tag + ' dup ' + i); seen.add(i); if (!G.cards[i].token) n++; if (G.cards[i].zone !== z) throw new Error(tag + ' zone mismatch ' + z + ' ' + G.cards[i].zone); }
+    for (const z of ZONES) for (const i of P[z]) { if (seen.has(i)) throw new Error(tag + ' dup ' + i); seen.add(i); if (!G.cards[i].token) n++; if (G.cards[i].zone !== z) throw new Error(tag + ' zone mismatch ' + z + ' ' + G.cards[i].zone); }
     for (const k in P.circles) { const i = P.circles[k]; if (!i) continue; if (seen.has(i)) throw new Error(tag + ' dup circle'); seen.add(i); if (G.cards[i].pos !== k) throw new Error(tag + ' pos mismatch'); if (!G.cards[i].token) n++; }
     if (n !== P.total) throw new Error(tag + ' card count ' + n + ' expected ' + P.total);
     if (!G.over && !G.vg(p)) throw new Error(tag + ' no vanguard');

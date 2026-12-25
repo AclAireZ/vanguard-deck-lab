@@ -7,7 +7,7 @@ const N = {
   varga: no('Fated One of Unparalleled, Varga Dragres'), rak: no('Unparalleled Drekasleif, Varga Dragres "Rakshasa"'), hw: no('Unparalleled Rakshasa Dragon, Varga Dragres "Heavenwake"'),
   taijou: no('Battle Monk of Raging Flames, Taijou'), storm: no('Storm Slasher Dragon'), yami: no('Stealth Beast, Yamihyouri'), zalva: no('Mythisch of Unparalleled, Zalva Dragnia'),
   glaive: no('Obduracy Glaive Dragon'), blade: no('Valorous Blade Dragon'), fugen: no('Boulder Axe Dragon, "Fugen"'), nabilla: no('Dragritter, Nabilla'), rock: no('Rockbound Edge Dragon'),
-  ushi: no('Fiend Beast, Ushionimaru'), aero: no('Aero Halberd Dragon'), muta: no('Dragritter, Mutawari'), touen: no('Blazembar Dragon, "Touen"'), shuura: no('Dragritter of Ashen Flower, Shuura'), rokusei: no('Battle Monk of Raging Flames, Rokusei'),
+  ushi: no('Fiend Beast, Ushionimaru'), aero: no('Aero Halberd Dragon'), muta: no('Dragritter, Mutawalli'), touen: no('Blazembar Dragon, "Touen"'), shuura: no('Dragritter of Ashen Flower, Shuura'), rokusei: no('Battle Monk of Raging Flames, Rokusei'),
 };
 let passed = 0; const fails = [];
 function test(name, fn) { try { fn(); passed++; if (!process.env.QUIET) console.log('  ok  ' + name); } catch (e) { fails.push(name); console.log('  FAIL ' + name + '\n       ' + String(e.stack || e).split('\n').slice(0, 6).map(l => l.slice(0, 300)).join('\n       ')); } }
@@ -102,7 +102,7 @@ test('support: retired by the vanguard (Ushionimaru, Storm Slasher, Touen), cann
   P(G3, 0).damage.forEach(i => { G3.cards[i].faceup = false; });   // no face-up damage: the skill is only possible through the discount
   toBattle(G3); attack(G3, top); assert.equal(pw(G3, top), 13000 + 10000, 'attack skill paid with the discount'); assert.equal(G3.cards[top].cbLess, null);
 });
-test('support: Nabilla from the drop zone, Zalva Dragnia, Rockbound Edge from drop, Aero Halberd, Mutawari, Rokusei, Yamihyouri', () => {
+test('support: Nabilla from the drop zone, Zalva Dragnia, Rockbound Edge from drop, Aero Halberd, Mutawalli, Rokusei, Yamihyouri', () => {
   const G = mk(N.varga); const v = G.vg(0).iid;
   // Zalva: +5000 and Boost on your turn while no same-named rear-guard shares its row
   const z = sp(G, 0, N.zalva, 'RC', 'FL'); assert.equal(pw(G, z), G.def(G.cards[z]).power + 5000); assert.equal(G.stat(G.cards[z]).boost, true); assert.equal(G.stat(G.cards[z]).noRetOwn, true);
@@ -121,12 +121,12 @@ test('support: Nabilla from the drop zone, Zalva Dragnia, Rockbound Edge from dr
   const base = pw(G2, G2.vg(0).iid); G2.answer(pick(G2.pending, o => o.a === 'attack' && o.iid === G2.vg(1).iid && o.target === G2.vg(0).iid));
   run(G2, d => (d.kind === 'guard' ? undefined : null));
   assert.equal(pw(G2, G2.vg(0).iid), base + 10000); assert.equal([G2.cards[n1].zone, G2.cards[n2].zone].sort().join(), 'bind,drop', 'only one copy per turn');
-  // Aero Halberd stands when a front-row unit of its column is retired; Mutawari chains a second retire; Rokusei trades itself for a card
+  // Aero Halberd stands when a front-row unit of its column is retired; Mutawalli chains a second retire; Rokusei trades itself for a card
   const G3 = mk(N.varga); const v3 = G3.vg(0).iid; dmg(G3, 0, 2); G3.move(P(G3, 0).deck[0], 'soul', { silent: true });
   const fl = plainRG(G3, 0, 'FL'); const ah = sp(G3, 0, N.aero, 'RC', 'BL'); G3.cards[ah].rest = true; const ro = sp(G3, 0, N.rokusei, 'RC', 'BR'); const fr = plainRG(G3, 0, 'FR'); const mu = sp(G3, 0, N.muta, 'drop');
   const oF = plainRG(G3, 1, 'FL'), oB = plainRG(G3, 1, 'BL'); const h = P(G3, 0).hand.length;
   toBattle(G3); attack(G3, v3, d => (d.kind === 'cards' && /คอลัมน์เดียวกัน/.test(d.title) ? pick(d, o => o.iid === oB) : null));
-  assert.equal(G3.cards[fl].zone, 'drop'); assert.equal(G3.cards[ah].rest, false, 'Aero Halberd stood'); assert.equal(G3.cards[oF].zone, 'drop'); assert.equal(G3.cards[oB].zone, 'drop', 'Mutawari retired the unit behind'); assert.equal(G3.cards[mu].zone, 'bind');
+  assert.equal(G3.cards[fl].zone, 'drop'); assert.equal(G3.cards[ah].rest, false, 'Aero Halberd stood'); assert.equal(G3.cards[oF].zone, 'drop'); assert.equal(G3.cards[oB].zone, 'drop', 'Mutawalli retired the unit behind'); assert.equal(G3.cards[mu].zone, 'bind');
   assert.equal(G3.cards[ro].zone, 'drop', 'Rokusei retired itself'); assert.equal(P(G3, 0).hand.length, h + 2 + 1, 'twin drive + Rokusei\'s card'); void fr;
 });
 

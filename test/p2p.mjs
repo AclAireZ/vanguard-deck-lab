@@ -1,6 +1,6 @@
 // Two local copies link up directly (WebRTC data channel, connection texts carried by hand) and play a whole game; manual actions included.
 // Both pages run on this machine, so this checks the exchange of codes, the replicated room store and the game staying in step — not a link across the internet.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/local/VanguardDeckLab.html', import.meta.url), 'utf8');
 const b = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });

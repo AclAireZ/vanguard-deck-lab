@@ -1,5 +1,5 @@
 // overDress in the real page: call a card with overDress on top of the named rear-guard, answer the question, see the originalDress under the unit; screenshots go to shots/.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const lay = process.argv[2] === 'port' ? 'port' : 'land';

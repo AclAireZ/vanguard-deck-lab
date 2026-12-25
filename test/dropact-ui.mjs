@@ -1,5 +1,5 @@
 // A skill used from the drop zone by clicking: two "Adoring Dragon" in the drop, the drop zone glows, the viewer lists the card with a "use skill" button, the button uses it.
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 860 } });

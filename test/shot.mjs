@@ -1,5 +1,5 @@
 // Screenshots of the built page: node test/shot.mjs [name] → shots/<name>-*.png  (lobby, table mid-game in landscape + phone portrait)
-import { chromium } from '/opt/npm-tools/node_modules/playwright/index.mjs';
+import { chromium } from './pw.mjs';
 import fs from 'node:fs';
 const name = process.argv[2] || 'ui'; const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf8');
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' in {} ? undefined : undefined });
