@@ -17,6 +17,16 @@ Owner asked (2026-10-10) that tasks are saved every working session so work is n
 - `tools/skillc.mjs` skill compiler (card wording → structured skills) · `build.mjs` bundles everything into `dist/`
 - Tests: `test/rules.mjs` (rule scenarios) · `test/sim.mjs` (bot/random games) · others listed under "Tests"
 
+## UI redesign (started 2026-12-26, branch `ui-redesign`, no push or release until the owner says so)
+Brief and approved pictures: `docs/redesign/` on the owner's PC (gitignored: big, repo is public). Look and rules: `docs/art-direction.md`.
+Order (one commit each; section 8 of the brief):
+- [x] 1. Direction recorded, art-direction skill updated
+- [ ] 2. Fonts, tokens, drawn parts and icons, card corners
+- [ ] 3. Field pictures, new `LAY.land`, `test/matcol.mjs`
+- [ ] 4. Battle, read-card page, home page + motion of 4.6 -> screenshots, then STOP for the owner's OK
+- [ ] 5. After the OK: cut-ins, bot, my decks, builder, solo, online, profile, settings, how-to, end of fight
+- [ ] 6. Music and sounds (own commit, test that the page picks the right track)
+
 ## Done
 - [x] Rules engine, D-format flow, triggers, persona ride, energy, orders, tokens, lock
 - [x] Hand-written decks: Deck Log 1MCW2 (Artisaria), Triumph Dragon sparring deck

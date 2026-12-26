@@ -9,3 +9,4 @@ app/electron/dist/
 *.v[0-9]*.bak
 smoke.png
 *.pdf
+docs/redesign/
