@@ -46,7 +46,7 @@ Order (one commit each; section 8 of the brief):
   - Hand back to the first approved design; it no longer covers a question (`#cards.asked`, right limit in `LAY.land.hand`)
   - Drive / damage check on the land table = `Check` (camera turns in on the deck, the card flips into the trigger zone, sign and light of the trigger; click or Space goes on). The old `Cut.show` scene stays for the tall layout
   - Card pictures: cards in sight are loaded first (`onScreen`, `pumpAuto`, 12 at once, 6 for preloading), a slow site gives its place away after 6 s, a card that got nothing is tried once more after 20 s, the chosen decks are fetched from the home page on (`deckWarm`). Real bug fixed: `autoDone` started its timer over with every arrival, so finished pictures stayed hidden until the stream paused
-- [ ] 7c. Waiting for the owner: merge / push / release ONLY when the owner says so
+- [x] 7c. Merged into `main` and pushed on the owner's order, 2026-12-27 (release v1.0.40)
 
 ## Done
 - [x] Rules engine, D-format flow, triggers, persona ride, energy, orders, tokens, lock
