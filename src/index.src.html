@@ -234,18 +234,17 @@
   </div>
 </main>
 
-<main id="mydecks" hidden>
-    <header class="bd-head">
-    <button type="button" class="ghost" id="dkBack">← กลับ</button>
-    <div class="bd-title"><b>เด็คของฉัน</b></div>
-    <span class="dk-count" id="dkCount"></span>
-    <input id="dkQ" type="search" class="dk-q" placeholder="ค้นหาชื่อเด็คหรือเนชั่น" aria-label="ค้นหาเด็ค" autocomplete="off">
-    <button type="button" class="go sm" id="dkNew">+ จัดเด็คใหม่</button>
-  </header>
-  <div class="status" id="dkStatus" role="status"></div>
-  <div class="dk-grid" id="dkGrid"></div>
-  <section class="dk-built"><h3>เริ่มจากเด็คพร้อมเล่น — กดเพื่อคัดลอกมาเป็นเด็คของคุณ</h3><div class="chips" id="dkBuilt"></div></section>
-</main>
+<main id="mydecks" hidden><div class="pg" id="dkPg"><div class="dk-shade"></div>
+  <h2 class="vh" id="dkTitle">เด็คของฉัน</h2><div class="hd6" id="dkHead" aria-hidden="true"></div>
+  <button type="button" class="back6" id="dkBack">กลับ<kbd>Esc</kbd></button>
+  <div class="dk-left"><input id="dkQ" type="search" class="in6" placeholder="ค้นหาชื่อเด็คหรือเนชั่น" aria-label="ค้นหาเด็ค" autocomplete="off" hidden><span class="vh" id="dkCount"></span>
+    <div class="dk-list" id="dkList"><div id="dkGrid"></div><div id="dkBuilt"></div><p class="dk-none" id="dkNone" hidden>ไม่พบเด็คที่ค้นหา ลองคำอื่น หรือลบคำค้นหา</p></div>
+    <button type="button" class="pl6" id="dkNew">จัดเด็คใหม่<kbd>N</kbd></button></div>
+  <div id="dkWheel"></div><div id="dkRide"></div><div id="dkTop"></div>
+  <h3 class="foil" id="dkName"></h3><div id="dkCnt"></div><div id="dkInfo"></div>
+  <div id="dkStatus" role="status"></div><div id="dkActs"></div>
+  <button type="button" class="pl6 yel go6" id="dkUse"><span>ใช้เด็คนี้</span><kbd>Enter</kbd></button>
+</div></main>
 
 <section id="table" hidden>
   <div id="wrap">

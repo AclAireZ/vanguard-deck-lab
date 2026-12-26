@@ -396,33 +396,6 @@ p.manual a, p.betan a, .bd-list a, .irow a { color: var(--cyan); }
 /* ----- fighter gauges ----- */
 /* ----- battle read-out ----- */
 /* ----- phase track, menu, console ----- */
-/* ================= my decks ================= */
-#mydecks { max-width: 1240px; margin: 0 auto; padding-inline: 16px; padding-block: 18px 40px; display: flex; flex-direction: column; gap: 14px; min-height: 100%; position: relative; }
-.dkt { position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(160deg, color-mix(in srgb, var(--gold) 7%, var(--mat)), var(--mat) 55%); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); transition: border-color .15s, transform .15s; }
-.dkt:hover { border-color: color-mix(in srgb, var(--gold) 60%, var(--line)); transform: translateY(-2px); }
-.dkt.bad { background: linear-gradient(160deg, color-mix(in srgb, #ff6b4a 8%, var(--mat)), var(--mat) 55%); }
-.dkt-fan { position: relative; height: 150px; cursor: pointer; }
-.dkf { position: absolute; left: 50%; top: 76px; width: 0; height: 0; transform-origin: 0 50px; transform: translateX(calc(var(--k) * 26px)) rotate(calc(var(--k) * 9deg)) scale(.7); filter: brightness(.8); z-index: 1; }
-.dkf.lead { z-index: 2; filter: none; transform: translateY(-4px) scale(.8); }
-.dkt-body { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.dkt-body h3 { margin: 0; font-family: var(--f-display); font-size: 19px; line-height: 1.2; overflow-wrap: anywhere; color: var(--ink); }
-.dkt-meta { margin: 0; color: var(--dim); font-size: 13px; }
-.dkt-st { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
-.dkt-st b { font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); }
-.dkt-st b.ok { color: var(--mint); border-color: var(--mint); }
-.dkt-st b.warn { color: #ffb36b; border-color: #ffb36b; }
-.dkt-st b.auto { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 60%, var(--line)); }
-.dkt-st b.use { color: var(--gold); border-color: var(--gold); }
-.dkt-err { margin: 0; font-size: 12.5px; color: #ffb36b; }
-.dkt-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
-.dkt-acts button { padding: 6px 11px; font-size: 13.5px; }
-.dkt-acts .danger { color: #ff8a7a; border-color: color-mix(in srgb, #ff8a7a 50%, var(--line)); }
-@media (max-width: 520px) {
-  .dkt { grid-template-columns: 96px minmax(0, 1fr); }
-  .dkf { top: 60px; transform: translateX(calc(var(--k) * 22px)) rotate(calc(var(--k) * 10deg)) scale(.58); }
-  .dkf.lead { transform: translateY(-3px) scale(.66); }
-  .dkt-fan { height: 120px; }
-}
 /* ================= battle arena (V57): a scorched, ember-lit arena instead of the calm night sky ================= */
 /* ================= what you can act on (V57): unmistakable gold frame, beacon, lift ================= */
 @keyframes beacon { from { transform: translateY(0); } to { transform: translateY(-8px); } }
@@ -440,8 +413,8 @@ p.manual a, p.betan a, .bd-list a, .irow a { color: var(--cyan); }
 .qlman summary { cursor: pointer; color: var(--dim); font-size: 13.5px; padding: 6px 0; }
 .qlman[open] summary { margin-bottom: 8px; }
 /* ---- V62 responsive: scale menus on big screens, compact on short ones, portrait field fits ---- */
-#mydecks, #builder { zoom: var(--uiz); }
-#mydecks, #builder { min-height: calc(100% / var(--uiz)); }
+#builder { zoom: var(--uiz); }
+#builder { min-height: calc(100% / var(--uiz)); }
 .bd-deck { max-height: calc(100vh / var(--uiz) - 16px); }
 @media (min-width: 1700px) {
   #builder { max-width: 1680px; }
@@ -627,7 +600,7 @@ input, select, textarea { accent-color: var(--gold); }
 input[type="search"], input[type="text"], .bd-name, .code-in, .codebox, .qlname input, .acf input, .bd-filters select { background: #12161c !important; border: 1px solid var(--line); border-radius: var(--r) !important; color: var(--ink); }
 .note b { color: var(--ink); }
 /* ---------- title page ---------- */
-#mydecks, #builder { max-width: 1480px; margin-inline: auto; }
+#builder { max-width: 1480px; margin-inline: auto; }
 .bd-head { min-height: var(--bar); padding: 9px 0; gap: 10px 20px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
 .lb-stage { padding: 0; border: 0; background: none; border-radius: 0; box-shadow: none; animation: none; backdrop-filter: none; gap: 14px; }
 .lb-stage::before, .lb-stage::after { display: none; }
@@ -660,8 +633,8 @@ input[type="search"], input[type="text"], .bd-name, .code-in, .codebox, .qlname 
 .qlx-empty { background: none; border-radius: var(--r); }
 .qlcode { border-radius: var(--r); background: #12161c; }
 /* ---------- deck pages ---------- */
-#mydecks, #builder { padding: 0 clamp(14px, 2vw, 28px) 24px; gap: 14px; }
-#mydecks .status:empty, #builder .status:empty { display: none; }
+#builder { padding: 0 clamp(14px, 2vw, 28px) 24px; gap: 14px; }
+#builder .status:empty { display: none; }
 .bd-head { position: static; }
 .bd-title { transform: none; border: 0; padding: 0; }
 .bd-title b { font: 600 20px var(--f-display); letter-spacing: 0; }
@@ -699,10 +672,6 @@ input[type="search"], input[type="text"], .bd-name, .code-in, .codebox, .qlname 
   .bd-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 8px 4px; }
   .bd-deck { position: static; max-height: none; min-height: 0; }
 }
-.dkt, .dkt.bad { border-radius: var(--r); background: var(--mat); box-shadow: none; }
-.dkt:hover { transform: none; border-color: #66727f; }
-.dkt-body h3 { font: 600 19px/1.3 var(--f-display); }
-.dkt-st b { font-weight: 500; border: 0; padding: 0 10px 0 0; }
 /* ---------- the table ---------- */
 /* the mat: matte black print, crimson vanguard circle, bronze rear-guard circles, green guardian circle, grey printed plates with the zone names */
 /* on the owner's own mat picture the drawn circles step back */

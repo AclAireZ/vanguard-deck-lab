@@ -1,7 +1,7 @@
 /* Deck builder: pick cards from the full card list, check deck rules live, save to "my decks". */
 (function () {
 'use strict';
-const VG = window.VG, U = window.VGUI, $ = U.$, esc = U.esc;
+const VG = window.VG, U = window.VGUI, K = window.VGKit, $ = U.$, esc = U.esc;
 const GRADES = [['all', 'ทุกเกรด'], ['0', 'G0'], ['1', 'G1'], ['2', 'G2'], ['3', 'G3'], ['4', 'G4+']];
 const ICONS = [['all', 'ทุกไอคอน'], ['aichi', 'Aichi'], ['kai', 'Kai'], ['ren', 'Ren'], ['chrono', 'Chrono'], ['shinemon', 'Shinemon']];
 const TYPES = [['all', 'ทุกประเภท'], ['unit', 'ยูนิท'], ['trig', 'ทริกเกอร์'], ['order', 'ออเดอร์'], ['crest', 'เครสต์']];
@@ -76,7 +76,7 @@ const tag = r => (r.auto ? (r.semi ? '<span class="tags">กึ่งออโ�
 /* a small card face; it shows the owner's picture when there is one (imported, from the cards folder, or loaded by the local copy) */
 const thumb = (no, cls) => '<span class="cth' + (cls ? ' ' + cls : '') + '" data-th="' + esc(no) + '">' + U.staticCard(no, true) + '</span>';
 /* pictures that arrive after the list was drawn are put in place without redrawing the list */
-function refreshThumbs() { if ($('#builder').hidden) return; for (const el of document.querySelectorAll('#builder [data-th]')) { if (el.querySelector('.has-img')) continue; if (U.imgFor(VG.card(el.dataset.th))) el.innerHTML = U.staticCard(el.dataset.th, true); } }
+function refreshThumbs() { Decks.refresh(); if ($('#builder').hidden) return; for (const el of document.querySelectorAll('#builder [data-th]')) { if (el.querySelector('.has-img')) continue; if (U.imgFor(VG.card(el.dataset.th))) el.innerHTML = U.staticCard(el.dataset.th, true); } }
 const stTag = r => (r.auto ? (r.semi ? ['s', 'กึ่งออโต้'] : r.part ? ['p', 'บางส่วน'] : r.beta ? ['b', 'β'] : null) : ['m', 'ทำเอง']);
 /* one card of the library: a tile with its face; the face opens the card window, the buttons below add / remove */
 function rowHTML(r, off) {
@@ -199,56 +199,94 @@ function wire() {
   $('#bdSave').addEventListener('click', () => {
     const d = deckObj(); const r = VG.inspectDeck(d);
     U.My.save(d); B.existing = true; B.dirty = false; $('#bdDelete').hidden = false;
-    U.S.decks[B.slot] = d.id; U.store.set('vg.decks', U.S.decks);
+    U.S.decks[B.slot] = d.id; U.store.set('vg.decks', U.S.decks); Decks.sel = d.id;
     status('บันทึก "' + d.name + '" แล้ว' + (U.Net.ready ? ' (เก็บกับบัญชีของคุณ)' : ' (เก็บในเบราว์เซอร์นี้)') + (r.errors.length ? ' · ยังไม่ผ่านกฎ ' + r.errors.length + ' ข้อ' : '') + (r.playable ? '' : ' · ยังเล่นไม่ได้จนกว่าจะมีเกรด 0 ในไรด์เด็คและเมนเด็ค 20 ใบขึ้นไป'), !r.playable);
   });
   $('#bdBack').addEventListener('click', () => { if (B.dirty && !B.armBack) { B.armBack = true; return status('มีการแก้ไขที่ยังไม่บันทึก กด "กลับ" อีกครั้งเพื่อทิ้งการแก้ไข หรือกด "บันทึก"', true); } close(); });
   $('#bdDelete').addEventListener('click', () => { if (!B.armDel) { B.armDel = true; $('#bdDelete').textContent = 'กดอีกครั้งเพื่อลบ'; return; } U.My.remove(B.id); close(); });
 }
-/* ---- my decks: every deck you made, with edit / copy / delete / use buttons ---- */
+/* ---- my decks: every deck in one list, the picked one laid out on the right; also the page where a deck is chosen for a side ---- */
 const Decks = {
-  q: '', armDel: null,
-  open() { $('#lobby').hidden = true; $('#builder').hidden = true; $('#mydecks').hidden = false; this.armDel = null; window.scrollTo(0, 0); this.render(); },
-  close() { $('#mydecks').hidden = true; $('#lobby').hidden = false; U.renderLobby(); window.scrollTo(0, 0); },
+  q: '', sel: null, armDel: null, side: 0, title: '', drawn: null,
+  /* o.side = the side the picked deck is for (0 / 1), o.title = what is being chosen; without o the page comes back as it was (from the editor) */
+  open(o) {
+    if (o || !this.sel) { this.side = (o && o.side) || 0; this.title = (o && o.title) || 'เด็คของฉัน'; this.sel = U.S.decks[this.side]; this.q = ''; $('#dkQ').value = ''; }
+    $('#lobby').hidden = true; $('#builder').hidden = true; $('#mydecks').hidden = false; this.armDel = null; this.drawn = null; this.status('');
+    $('#dkPg').style.backgroundImage = 'url("' + K.art('bg/decks') + '")'; $('#dkHead').innerHTML = U.headSVG(this.title, '#b87a10'); $('#dkTitle').textContent = this.title;
+    this.render(); const r = document.querySelector('#mydecks .dkl[aria-current]'); if (r) { r.focus({ preventScroll: true }); this.into(r); }
+  },
+  close() { $('#mydecks').hidden = true; $('#lobby').hidden = false; U.renderLobby(); const b = document.querySelector('#lobby[data-page="home"] .wi.on'); if (b) b.focus({ preventScroll: true }); },
   mine() { return Object.values(VG.DECKS).filter(d => d.custom).sort((a, b) => (b.t || 0) - (a.t || 0)); },
-  face(d) { const ride = (d.ride || []).map(no => VG.card(no)).filter(c => c && c.type === 'unit'); ride.sort((a, b) => (b.grade || 0) - (a.grade || 0)); const top = ride.slice(0, 3).map(c => c.no); const ord = top.length === 3 ? [top[1], top[0], top[2]] : top; return ord.map((no, i) => '<span class="dkf' + (no === top[0] ? ' lead' : '') + '" style="--k:' + (ord.length === 3 ? i - 1 : i) + '">' + U.staticCard(no, true) + '</span>').join(''); },
+  built() { return Object.values(VG.DECKS).filter(d => !d.custom); },
+  found(L) { const q = this.q.trim().toLowerCase(); return q ? L.filter(d => d.name.toLowerCase().includes(q) || (VG.deckNation(d) || '').toLowerCase().includes(q)) : L; },
+  list() { return this.found(this.mine()).concat(this.found(this.built())); },
+  into(r) { const L = $('#dkList'); const y = r.offsetTop, h = r.offsetHeight; if (y - 10 < L.scrollTop) L.scrollTop = y - 10; else if (y + h + 14 > L.scrollTop + L.clientHeight) L.scrollTop = y + h + 14 - L.clientHeight; },
   tile(d) {
-    const r = VG.inspectDeck(d); const k = r.counts || {}; const nat = VG.deckNation(d) || 'หลายเนชั่น';
-    const cards = [...(d.ride || []), ...d.main.flatMap(e => Array(e.n).fill(e.no))]; const auto = cards.filter(no => { const c = VG.card(no); return c && c.auto; }).length; const pc = cards.length ? Math.round(auto * 100 / cards.length) : 0;
-    const when = d.t ? new Date(d.t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
-    const slotOf = i => U.S.decks[i] === d.id;
-    const ok = !r.errors.length;
-    return '<article class="dkt' + (ok ? '' : ' bad') + '" data-id="' + esc(d.id) + '">'
-      + '<div class="dkt-fan" aria-hidden="true">' + this.face(d) + '</div>'
-      + '<div class="dkt-body"><h3>' + esc(d.name) + '</h3>'
-      + '<p class="dkt-meta">' + esc(nat) + ' · เมน ' + (k.main || 0) + ' · ทริกเกอร์ ' + (k.trig || 0) + (when ? ' · แก้ล่าสุด ' + esc(when) : '') + '</p>'
-      + '<p class="dkt-st"><b class="' + (ok ? 'ok' : 'warn') + '">' + (ok ? 'ผ่านกติกา' : 'ยังไม่ครบ ' + r.errors.length + ' ข้อ') + '</b><b class="auto">ออโต้ ' + pc + '%</b>' + (slotOf(0) ? '<b class="use">ใช้อยู่ P1</b>' : '') + (slotOf(1) ? '<b class="use">ใช้อยู่ P2</b>' : '') + '</p>'
-      + (ok ? '' : '<p class="dkt-err">' + esc(r.errors[0]) + '</p>')
-      + '<div class="dkt-acts"><button type="button" class="go sm" data-dk="edit">แก้ไข</button><button type="button" class="ghost" data-dk="p1">ใช้เป็น P1</button><button type="button" class="ghost" data-dk="p2">ใช้เป็น P2</button><button type="button" class="ghost" data-dk="copy">ทำสำเนา</button><button type="button" class="ghost danger" data-dk="del">' + (this.armDel === d.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ') + '</button></div></div></article>';
+    const on = d.id === this.sel; const no = U.topVanguard(d.id); const use = U.S.decks[this.side] === d.id;
+    return '<button type="button" class="pl6 dkl' + (on ? ' on' : '') + '" data-id="' + esc(d.id) + '"' + (on ? ' aria-current="true"' : '') + '><span class="dkl-f" aria-hidden="true" data-th="' + esc(no || '') + '">' + (no ? U.staticCard(no, true) : '') + '</span>'
+      + '<span class="dkl-t"><b>' + esc(d.name) + '</b><small>' + esc(VG.deckNation(d) || 'หลายเนชั่น') + (use ? '<i>ใช้อยู่</i>' : '') + '</small></span></button>';
   },
   render() {
-    const all = this.mine(); const q = this.q.trim().toLowerCase(); const L = q ? all.filter(d => d.name.toLowerCase().includes(q) || (VG.deckNation(d) || '').toLowerCase().includes(q)) : all;
-    $('#dkCount').textContent = all.length + ' เด็ค';
-    $('#dkGrid').innerHTML = L.length ? L.map(d => this.tile(d)).join('') : '<div class="dk-empty"><b>' + (all.length ? 'ไม่พบเด็คที่ค้นหา' : 'ยังไม่มีเด็คของคุณ') + '</b><p>' + (all.length ? 'ลองคำอื่น หรือลบคำค้นหา' : 'กด "+ จัดเด็คใหม่" เพื่อเลือกการ์ดเอง หรือคัดลอกเด็คพร้อมเล่นด้านล่างไปแก้') + '</p></div>';
-    const built = Object.values(VG.DECKS).filter(d => !d.custom);
-    $('#dkBuilt').innerHTML = built.map(d => '<button type="button" class="ghost" data-copy="' + esc(d.id) + '">' + esc(d.name) + '</button>').join('');
+    const n = this.mine().length + this.built().length; const L = this.list(); if (!VG.DECKS[this.sel]) this.sel = U.S.decks[this.side]; if (this.q && L.length && !L.some(d => d.id === this.sel)) this.sel = L[0].id;
+    $('#dkQ').hidden = n <= 8 && !this.q; $('#dkCount').textContent = n + ' เด็ค'; const top = $('#dkList').scrollTop;
+    $('#dkGrid').innerHTML = this.found(this.mine()).map(d => this.tile(d)).join(''); $('#dkBuilt').innerHTML = this.found(this.built()).map(d => this.tile(d)).join('');
+    $('#dkNone').hidden = !!L.length; $('#dkList').scrollTop = top; this.detail();
+  },
+  pick(id, focus) {
+    if (!VG.DECKS[id]) return; const was = this.sel; this.sel = id; if (this.armDel !== id) this.armDel = null; if (was !== id) { U.Sfx.hover(); this.status(''); this.render(); }
+    const r = [...document.querySelectorAll('#mydecks .dkl')].find(x => x.dataset.id === id); if (r) { this.into(r); if (focus) r.focus({ preventScroll: true }); }
+  },
+  /* the picked deck: ride cards, vanguard on its wheel, name, how many cards of each grade, whether it passes the rules */
+  detail() {
+    const d = VG.DECKS[this.sel]; if (!d) return; const topNo = U.topVanguard(d.id); const fresh = this.drawn !== d.id; this.drawn = d.id; const M = K.M;
+    const ride = d.ride.map(VG.canon).filter(no => VG.card(no)); const step = {}, more = []; let seenTop = false;
+    for (const no of ride) { const c = VG.card(no); if (no === topNo && !seenTop) { seenTop = true; continue; } if (c.type === 'unit' && c.grade <= 2 && !c.trigger && step[c.grade] == null) step[c.grade] = no; else more.push(no); }
+    const card = (no, x, y, w, cls) => '<button type="button" class="dkc ' + (cls || '') + '" data-card="' + esc(no) + '" data-th="' + esc(no) + '" aria-label="อ่านการ์ด ' + esc(VG.card(no).name) + '" style="left:' + x + 'px;top:' + y + 'px;--w:' + w + '">' + U.staticCard(no, true) + '</button>';
+    $('#dkRide').innerHTML = [0, 1, 2].map(g => step[g] ? card(step[g], 560 + g * 158, [360, 340, 320][g], [130, 142, 154][g]) : '').join('') + more.map((no, i) => card(no, 560 + i * 112, 176, 92, VG.card(no).type === 'crest' ? 'ls' : '')).join('');
+    $('#dkTop').innerHTML = topNo ? card(topNo, 0, 0, 284, 'big') : '';
+    $('#dkName').textContent = d.name; { const el = $('#dkName'); el.style.fontSize = ''; const w = el.scrollWidth, m = el.clientWidth; if (w > m) el.style.fontSize = Math.max(30, Math.floor(62 * m / w)) + 'px'; }
+    const cnt = [0, 0, 0, 0, 0]; let ord = 0; for (const e of d.main) { const c = VG.card(e.no); if (!c) continue; if (c.type === 'order') ord += e.n; else cnt[Math.min(4, c.grade || 0)] += e.n; }
+    const gz = (d.g || []).reduce((a, e) => a + (e.n || 1), 0);
+    $('#dkCnt').innerHTML = cnt.map((n, g) => [n, 'G' + g + (g === 4 ? '+' : '')]).filter((x, g) => g < 4 || x[0]).concat([[ord, 'ออเดอร์']], gz ? [[gz, 'G โซน']] : []).map(x => '<span><b>' + x[0] + '</b>' + x[1] + '</span>').join('');
+    const r = VG.inspectDeck(d); const cards = [...ride, ...d.main.flatMap(e => Array(e.n).fill(e.no))]; const auto = cards.filter(no => { const c = VG.card(no); return c && c.auto; }).length;
+    $('#dkInfo').innerHTML = (r.errors.length ? '<b class="warn">' + esc(r.errors[0]) + (r.errors.length > 1 ? ' และอีก ' + (r.errors.length - 1) + ' ข้อ' : '') + '</b>' : '<b class="ok">ผ่านกติกา</b>') + '<span>สกิลออโต้ ' + (cards.length ? Math.round(auto * 100 / cards.length) : 0) + '%</span>' + (d.t ? '<span>แก้ล่าสุด ' + esc(new Date(d.t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })) + '</span>' : '');
+    const act = (a, t, k, cls) => '<button type="button" class="tx6' + (cls || '') + '" data-dk="' + a + '">' + t + K.key(k) + '</button>';
+    $('#dkActs').innerHTML = act('edit', d.custom ? 'แก้เด็ค' : 'คัดลอกไปแก้', 'F') + act('copy', 'คัดลอก', 'C') + act('view', 'ดูการ์ด', 'V') + (d.custom ? act('del', this.armDel === d.id ? 'กดอีกครั้งเพื่อลบ' : 'ลบ', 'Del', this.armDel === d.id ? ' warn' : '') : '');
+    if (!fresh || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const slide = (el, dist, t0) => el && el.animate(M.frames(.6, 24, t => ({ translate: ((1 - M.spring(t, .72, 11)) * dist).toFixed(1) + 'px 0', opacity: K.clamp(t / .1) })), { duration: 600, delay: t0, fill: 'backwards' });
+    slide($('#dkTop').firstChild, 220, 0); [...$('#dkRide').children].forEach((el, i) => slide(el, 90, 30 + i * 35)); slide($('#dkName'), 60, 0);
   },
   status(t) { $('#dkStatus').textContent = t || ''; },
   act(id, a) {
     const d = VG.DECKS[id]; if (!d) return;
     if (a !== 'del') this.armDel = null;
-    if (a === 'edit') return open(id, U.S.decks[1] === id ? 1 : 0, 'decks');
-    if (a === 'p1' || a === 'p2') { U.S.decks[a === 'p1' ? 0 : 1] = id; U.store.set('vg.decks', U.S.decks); this.status('ตั้ง "' + d.name + '" เป็นเด็ค' + (a === 'p1' ? 'ฝั่งคุณ (P1)' : 'อีกฝั่ง (P2)') + 'แล้ว'); return this.render(); }
+    if (a === 'edit') return open(id, this.side, 'decks');
+    if (a === 'view') return U.deckViewer(id);
+    if (a === 'use') { U.S.decks[this.side] = id; U.store.set('vg.decks', U.S.decks); U.Sfx.pick(); return this.close(); }
     if (a === 'copy') return this.copy(d);
-    if (a === 'del') { if (this.armDel !== id) { this.armDel = id; return this.render(); } this.armDel = null; U.My.remove(id); for (let i = 0; i < 2; i++) if (U.S.decks[i] === id) U.S.decks[i] = i ? 'TD01' : '1MCW2'; U.store.set('vg.decks', U.S.decks); this.status('ลบ "' + d.name + '" แล้ว'); return this.render(); }
+    if (a === 'del' && d.custom) { if (this.armDel !== id) { this.armDel = id; return this.detail(); } this.armDel = null; const L = this.list(), i = L.findIndex(x => x.id === id); U.My.remove(id); for (let k = 0; k < 2; k++) if (U.S.decks[k] === id) U.S.decks[k] = k ? 'TD01' : '1MCW2'; U.store.set('vg.decks', U.S.decks); this.sel = (L[i + 1] || L[i - 1] || {}).id || U.S.decks[this.side]; this.render(); this.status('ลบ "' + d.name + '" แล้ว'); }
   },
-  copy(d) { const n = { id: 'my' + Date.now().toString(36), name: (d.name + (d.custom ? ' (สำเนา)' : ' (ของฉัน)')).slice(0, 40), ride: d.ride.map(VG.canon), main: d.main.map(e => ({ no: VG.canon(e.no), n: e.n })), g: (d.g || []).map(e => ({ no: VG.canon(e.no), n: e.n || 1 })) }; U.My.save(n); this.status('สร้าง "' + n.name + '" แล้ว'); this.render(); },
+  copy(d) { const n = { id: 'my' + Date.now().toString(36), name: (d.name + (d.custom ? ' (สำเนา)' : ' (ของฉัน)')).slice(0, 40), ride: d.ride.map(VG.canon), main: d.main.map(e => ({ no: VG.canon(e.no), n: e.n })), g: (d.g || []).map(e => ({ no: VG.canon(e.no), n: e.n || 1 })) }; U.My.save(n); this.sel = n.id; this.render(); $('#dkList').scrollTop = 0; this.status('สร้าง "' + n.name + '" แล้ว'); },
+  key(e) {
+    if ($('#mydecks').hidden || !$('#picker').hidden || !$('#cardwin').hidden || e.ctrlKey || e.metaKey || e.altKey) return; const t = document.activeElement; const typing = t && t.id === 'dkQ';
+    if (e.key === 'Escape') { e.preventDefault(); if (typing && this.q) { this.q = t.value = ''; return this.render(); } return this.close(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const L = this.list(), i = L.findIndex(d => d.id === this.sel); const d = L[Math.max(0, Math.min(L.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; return d && this.pick(d.id, !typing); }
+    if (e.key === 'Enter' && (typing || !t || t === document.body || t.classList.contains('dkl'))) { e.preventDefault(); return this.act(this.sel, 'use'); }
+    if (typing) return; const k = { KeyF: 'edit', KeyC: 'copy', KeyV: 'view', Delete: 'del' }[e.code];
+    if (k && !e.repeat) { e.preventDefault(); return this.act(this.sel, k); } if (e.code === 'KeyN') { e.preventDefault(); $('#dkNew').click(); }
+  },
+  refresh() { if ($('#mydecks').hidden) return; for (const el of document.querySelectorAll('#mydecks [data-th]')) if (el.dataset.th && !el.querySelector('.has-img') && U.imgFor(VG.card(el.dataset.th))) el.innerHTML = U.staticCard(el.dataset.th, true); },
   wire() {
+    $('#dkWheel').innerHTML = K.wheel('gold', 290);
     $('#dkBack').addEventListener('click', () => this.close());
-    $('#dkNew').addEventListener('click', () => open(null, 0, 'decks'));
+    $('#dkNew').addEventListener('click', () => open(null, this.side, 'decks'));
+    $('#dkUse').addEventListener('click', () => this.act(this.sel, 'use'));
     $('#dkQ').addEventListener('input', e => { this.q = e.target.value; this.render(); });
-    $('#dkGrid').addEventListener('click', e => { const b = e.target.closest('[data-dk]'); if (b) return this.act(b.closest('.dkt').dataset.id, b.dataset.dk); const f = e.target.closest('.dkt-fan'); if (f) this.act(f.closest('.dkt').dataset.id, 'edit'); });
-    $('#dkBuilt').addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) this.copy(VG.DECKS[b.dataset.copy]); });
+    $('#dkList').addEventListener('click', e => { const b = e.target.closest('.dkl'); if (b) this.pick(b.dataset.id, true); });
+    $('#dkList').addEventListener('dblclick', e => { const b = e.target.closest('.dkl'); if (b) this.act(b.dataset.id, 'use'); });
+    $('#dkActs').addEventListener('click', e => { const b = e.target.closest('[data-dk]'); if (b) this.act(this.sel, b.dataset.dk); });
+    $('#dkPg').addEventListener('click', e => { const b = e.target.closest('[data-card]'); if (b) U.openCard(b.dataset.card); });
+    document.addEventListener('keydown', e => this.key(e));
   },
 };
 wire(); Decks.wire();

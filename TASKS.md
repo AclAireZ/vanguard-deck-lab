@@ -24,13 +24,14 @@ Order (one commit each; section 8 of the brief):
 - [x] 2. Fonts, tokens, drawn parts and icons, card corners
 - [x] 3. Field pictures, new `LAY.land`, `test/matcol.mjs` (small zones appear only when used; own mat picture still works)
 - [x] 4. Battle, read-card page, home page + motion of 4.6 (committed together with 3: both live in the same new table code of `src/ui.js`). WAITING FOR THE OWNER'S OK before 5
+- [x] 5b. My decks (`Decks` in `src/builder.js`): one list with the ready-made decks, picked deck laid out on the right, keys F C V Del N Enter; `Decks.open({side, title})` also chooses the deck for a side of the set-up pages (that replaces the old "use as P1 / P2" buttons)
 - [x] 5a. Cut scenes: drive check, damage check, persona ride (`Cut`, `cutCheck`, `cutPersona`; a click or Space goes on at once)
   - Owner's review, round 1 (2026-12-26): card boxes now have the true 59:86 ratio (official pictures were cut about 2 % at each end); the whole hand is on screen; crest cards lie sideways on the table and on the read page; lock effect = black hoop with a red glow floating over the upright card, one 3D orbit round a steel lock, drawn in code (`lockHTML`, owner's wish); tokens and markers load official pictures in the local copy only (`TOKIMG` holds addresses, no pictures; "Goat" is not in the official list, so it stays drawn). energy = one burning orb each, five to a row along the crest box, sparks, flare and burst (`energyHTML`). Default card back: the official one, loaded live from the wiki on each computer (owner, 2026-12-26; `DEF_BACK`), the own drawing only when it cannot be loaded; steps 5-7 approved to go on
       - Code map: `Home` (wheel menu, set-up pages), `LAY.land`, `poseOf/glide` (card motion), `FXC` + `strike/landing/wave/bigText` (canvas effects), `openCard/skillParts/skillPanels` (read page), `tableKey/cardKey` (keys), `#pause` (menu, field colours, game log)
       - `src/theme.css` = the new system; `src/style.css` = only pages not redrawn yet, remove its parts page by page in 5 (its `!important` lines go with them)
       - Speed on the owner's PC, 1920x1080, real graphics card: home 136 fps, battle still 143, attacks 109. Headless tests draw without a graphics card: run at most 2 at a time or they time out; `sizes` one size per run (`node test/sizes.mjs 1920x1080`)
       - Still old look until 5: set-up pages, deck viewer, my decks, builder, account, settings and how-to sheets, end of fight, drive-check and persona cut-ins
-- [ ] 5. After the OK: cut-ins, bot, my decks, builder, solo, online, profile, settings, how-to, end of fight
+- [ ] 5. After the OK (rest): bot, builder, solo, online, profile, settings, how-to, end of fight
 - [ ] 6. Music and sounds (own commit, test that the page picks the right track)
 
 ## Done

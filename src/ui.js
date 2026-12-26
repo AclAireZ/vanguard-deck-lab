@@ -257,7 +257,7 @@ const Home = {
   pick(i) { const b = this.items()[i]; if (!b) return; const same = i === this.sel; this.go(i); const w = b.dataset.go; clearTimeout(this.t); if (w === 'opt' || w === 'help') return this.open(w); if (PAGE_T[w]) { S.mode = w; S.lbSwap = true; Sfx.pick(); renderLobby(); this.drawn = w; } this.t = setTimeout(() => { if (!$('#lobby').hidden) this.open(w); }, same || lowMotion() ? 60 : 240); },
   open(w) {
     if (w === 'opt' || w === 'help') return Lobby.drawer(w);
-    if (w === 'decks') { Sfx.open(); return window.VGBuilder.Decks.open(); }
+    if (w === 'decks') { Sfx.open(); return window.VGBuilder.Decks.open({}); }
     clearTimeout(this.t); if (w === 'home' && S.mode === 'online') S.mode = this.lastLocal();
     const drawn = w !== 'home' && S.mode === w && this.drawn === w; this.drawn = ''; if (PAGE_T[w]) S.mode = w; this.show(w); if (drawn) this.render(null); else renderLobby(); if (w === 'home') { Sfx.close(); const b = this.items()[this.sel]; if (b) b.focus({ preventScroll: true }); } else $('#suBack').focus({ preventScroll: true });
   },
@@ -2616,6 +2616,6 @@ const MobUpd = {
     document.body.appendChild(el); el.querySelector('#ugGo').addEventListener('click', e => { e.preventDefault(); location.href = url; });
   },
 };
-window.VGUI = { dn, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
+window.VGUI = { dn, headSVG, topVanguard, deckViewer, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
 boot();
 })();
