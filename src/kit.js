@@ -95,7 +95,7 @@ const stops = a => a.map(([o, c]) => '<stop offset="' + o + '" stop-color="' + c
 const lin = (id, a, xy) => '<linearGradient id="' + id + '" ' + (xy || 'x1="0" y1="0" x2="0" y2="1"') + '>' + stops(a) + '</linearGradient>';
 const DEFS = '<svg id="kitDefs" width="0" height="0" aria-hidden="true" style="position:absolute"><defs>'
   + lin('gd2', [[0, '#fff3a0'], [.45, '#f2c21c'], [1, '#9a6a08']], 'x1="0" y1="0" x2="1" y2="1"') + lin('ivo', [[0, '#fff'], [1, '#b9bcc2']]) + lin('or2', [[0, '#ffb52a'], [1, '#ff7a0a']])
-  + lin('sil', [[.3, '#fff'], [.62, '#d4d7dc'], [.85, '#8e949d']]) + lin('yel', [[.25, '#fff9b0'], [.55, '#ffe838'], [.9, '#c99a10']])
+  + lin('sil', [[.3, '#fff'], [.62, '#d4d7dc'], [.85, '#8e949d']]) + lin('yl2', [[.25, '#fffde0'], [.9, '#ffe92a']]) + lin('yel', [[.25, '#fff9b0'], [.55, '#ffe838'], [.9, '#c99a10']])
   + '<radialGradient id="orb">' + stops([[0, '#fff'], [.16, '#fff2c8'], [.24, '#e8761a'], [.62, '#c8500c'], [.8, '#ff9a3c'], [.92, '#fff0c0'], [1, '#ffb050']]) + '</radialGradient>'
   + '<radialGradient id="sol" cx=".4" cy=".4">' + stops([[0, '#fff'], [.4, '#ffc9a0'], [1, '#e8261a']]) + '</radialGradient>'
   + '<linearGradient id="gm" x1="0" y1="0" x2="1" y2="1">' + stops([[0, '#fff'], [.45, '#cfd9ee'], [.55, '#8fa0c4'], [1, '#fff']]) + '</linearGradient>'

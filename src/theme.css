@@ -203,6 +203,17 @@ body:not(.still-field) .es { animation: spark 1.7s ease-in-out infinite alternat
 .rv-row { display: flex; gap: 12px; overflow-x: auto; padding: 4px; } .rv-c { flex: none; width: 104px; cursor: pointer; } .rv-c .card { position: relative; margin: 0; } .rv-c i { display: block; margin-top: 6px; font: 400 14px/1.3 var(--f-body); }
 @media (prefers-reduced-motion: reduce) { .wheel .wl, .cring, #atk .sp, #atk .ch { animation: none; } }
 
+/* cut scenes */
+#cutsc { position: absolute; left: calc(-1 * var(--ex)); right: calc(-1 * var(--ex)); top: calc(-1 * var(--ey)); bottom: calc(-1 * var(--ey)); cursor: pointer; z-index: 1200; } #cutsc.out { pointer-events: none; } #cutsc.stay { cursor: default; }
+#cutsc > * { margin-left: var(--ex); margin-top: var(--ey); position: absolute; } #cutsc > .cs-bg { inset: 0; margin: 0; background: #06120a center / cover; }
+.cs-c .card .in { box-shadow: none; } .cs-t, .cs-d { left: 0; top: 0; } .cs-c { width: 0; height: 0; } .cs-c > div { transform: rotate(-3deg) scale(3); filter: drop-shadow(0 0 .7px #fff) drop-shadow(0 3px 5px #000c); } .cs-c .card { left: 0; top: 0; }
+.cs-b { transform-origin: 0 0; } .cs-b img { position: absolute; left: -120px; top: -90px; width: 1100px; max-width: none; transform: rotate(-5deg); transform-origin: 120px 90px; } .cs-b .sv { transform: rotate(-5deg); transform-origin: 0 0; }
+.cs-p { left: 946px; right: 0; min-height: 140px; padding: 26px 40px 22px 46px; isolation: isolate; } .cs-p::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #07080bee; clip-path: polygon(26px 0, 100% 0, 100% 100%, 44px 100%, 0 calc(100% - 40px), 0 26px); box-shadow: inset 0 8px 0 #e0222c, inset 0 -6px 0 #dfe2e7; }
+.cs-p p { margin: 0; } .cs-p .t { font: 500 30px/1.4 var(--f-body); } .cs-p .n { font: 400 21px/1.4 var(--f-body); color: #ffd24a; margin-top: 6px; }
+.cs-fx { display: flex; gap: 34px; } .cs-fx span { position: relative; padding-top: 58px; } .cs-fx span > .sv { top: 29px; } .cs-fx b { position: absolute; left: 62px; top: 48px; } .cs-fx i { font: 400 20px/1.4 var(--f-body); }
+#sweeps { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1201; } .cs-s { position: absolute; left: calc(-300px - var(--ex)); top: calc(-60px - var(--ey)); width: calc(2300px + 2 * var(--ex)); height: calc(1020px + 2 * var(--ey)); background: #030406; border: solid var(--c); border-width: 0 14px; will-change: transform; }
+.stage-port #cutsc { transform: scale(.36); width: 1600px; height: 2200px; right: auto; bottom: auto; transform-origin: 0 0; }
+
 /* pause */
 #pause { position: fixed; inset: 0; z-index: 1500; background: #020306d9; --acc: #d81b60; } #pause .pg { background: none; }
 #pause .wheel { left: -580px; top: -70px; opacity: .42; }

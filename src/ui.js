@@ -1047,6 +1047,68 @@ function cutin(title, sub, cls, ms) {
   e.querySelector('.rg').animate(M.frames(1, 24, u => ({ transform: 'rotate(' + (u * 80).toFixed(1) + 'deg)', opacity: .75 * VGKit.clamp(u / .15) * (1 - VGKit.clamp((u - .72) / .28)) })), { duration: life, fill: 'forwards' });
   clearTimeout(cutin.t); cutin.t = setTimeout(() => { e.innerHTML = ''; }, life + 60);
 }
+/* ================= cut scenes =================
+   Drive check, damage check, persona ride and the end of the fight: black slanted bars, the card in front of the wheel, a big word and a panel. A click goes on at once; the rules, the bot and an online room never wait for it. */
+const Cut = {
+  t: 0, bg: {}, raf: 0,
+  /* the field as a small blurred picture, made once per colour: moving a live blur would cost every frame */
+  back() {
+    const c = matColor(); if (this.bg[c]) return; const im = new Image(); im.onload = () => { const v = document.createElement('canvas'); v.width = 192; v.height = 108; const x = v.getContext('2d'); x.filter = 'blur(2.2px) brightness(.62)'; x.translate(96, 54); x.rotate(-.1); const k = 192 / im.width * 1.9; x.scale(k, k); x.drawImage(im, -im.width * .52, -im.height * .5); this.bg[c] = v.toDataURL('image/webp', .8); const b = $('#cutsc .cs-bg'); if (b && !b.style.backgroundImage) b.style.backgroundImage = 'url(' + this.bg[c] + ')'; }; im.src = VGKit.art('field/' + c);
+  },
+  /* the circuit lines shoot out of the wheel, slow down and stay */
+  lines(cv, x0, col, sd) {
+    cancelAnimationFrame(this.raf); const w = 1600 + 2 * S.ex, h = 900 + 2 * S.ey, q = Math.min(1, S.k * Math.min(1.25, devicePixelRatio || 1)); cv.style.cssText = 'left:' + -S.ex + 'px;top:' + -S.ey + 'px;width:' + w + 'px;height:' + h + 'px'; cv.width = Math.round(w * q); cv.height = Math.round(h * q);
+    const c = cv.getContext('2d'), L = FXC.lines(405, 1150, sd, 20), t0 = performance.now(), E = VGKit.M.easeOut; const low = lowMotion();
+    const draw = () => { const t = low ? 9 : (performance.now() - t0) * S.speed / 1000; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(q, 0, 0, q, (x0 + S.ex) * q, (452 + S.ey) * q); FXC.burst(c, L, col, -1 + 1.05 * E(t / 1.3, 3)); FXC.bits(c, 760, col, sd + 1, .5 + .5 * E(t / 1.6), 60); if (t < 1.7 && cv.isConnected) this.raf = requestAnimationFrame(draw); };
+    draw();
+  },
+  /* o: title · tc its colour · lc colour of the bars' edge · wheel · no card number · x centre of the wheel · big [small line, large line, size, font] · panel html · py its top · buttons html · ms (0 = stays) */
+  show(o) {
+    const e = $('#cutsc'); const T = VGKit.TT, M = VGKit.M; const x = o.x || 560; const col = VGKit.PL[o.wheel][1]; const sp = Math.min(S.speed, 6); const low = lowMotion(); clearTimeout(this.t); this.back(); const id = this.id = (this.id || 0) + 1; const c = matColor();
+    const word = (tx, ty, an) => '<g transform="translate(' + tx + ' ' + ty + ') rotate(-4.200) skewX(-14)"><text text-anchor="' + an + '" font-family="CK" font-weight="700" fill="' + o.tc + '" letter-spacing="-1">' + o.title.split(' ').map((w, i) => '<tspan font-size="96"' + (i ? ' dx="22"' : '') + '>' + w[0] + '</tspan><tspan font-size="70">' + w.slice(1) + '</tspan>').join('') + '</text></g>';
+    const h = '<div class="cs-bg"' + (this.bg[c] ? ' style="background-image:url(' + this.bg[c] + ')"' : '') + '></div><canvas></canvas>' + VGKit.wheel(o.wheel, 392, { cls: 'cs-w', st: 'left:' + (x - 415.5) + 'px;top:36.500px' })
+      + (o.no ? '<div class="cs-c" style="left:' + x + 'px;top:452px"><div>' + staticCard(o.no, true) + '</div></div>' : '')
+      + '<div class="cs-t">' + VGKit.sv('<path d="M-900 -900H2500V-43L1600 6L812 58L788 116L0 168L-900 218Z" fill="#030406"/><path d="M2500 -35L1600 14L820 65L796 123L0 176L-900 228" fill="none" stroke="' + o.lc + '" stroke-width="7"/>' + word(44, 126, 'start')) + '</div>'
+      + '<div class="cs-d">' + VGKit.sv('<path d="M2500 1800H-900V944L0 894L770 842L794 784L1600 730L2500 678Z" fill="#030406"/><path d="M-900 936L0 886L762 835L786 777L1600 722L2500 670" fill="none" stroke="' + o.lc + '" stroke-width="7"/>' + word(1562, 838, 'end')) + '</div>'
+      + (o.big ? '<div class="cs-b" style="left:930px;top:' + (o.by || 424) + 'px"><img alt="" src="' + VGKit.simg('cbeam', '-120 -90 1100 260', () => '<defs><filter id="a" filterUnits="userSpaceOnUse" x="-120" y="-90" width="1100" height="260"><feGaussianBlur stdDeviation="22"/></filter><filter id="b" filterUnits="userSpaceOnUse" x="-120" y="-90" width="1100" height="260"><feGaussianBlur stdDeviation="4"/></filter></defs><path d="M-60 34H900" stroke="#f4ff5a" stroke-width="60" filter="url(#a)" opacity=".7"/><path d="M-60 40H900" stroke="#fffde0" stroke-width="8" filter="url(#b)"/>') + '">' + VGKit.sv((o.big[0] ? T(-40, -o.big[2] * .86, 42, o.big[0], { f: 'h', w: 9, c: '#fff36a' }) : '') + T(0, 0, o.big[2], o.big[1], { f: o.big[3] || 'h', b: o.big[3] === 'm' ? 600 : 800, w: o.big[2] * .15, c: 'url(#yl2)', sp: o.big[3] === 'm' ? null : -1 })) + '</div>' : '')
+      + (o.panel ? '<div class="cs-p" style="top:' + (o.py || 500) + 'px">' + o.panel + '</div>' : '') + (o.buttons || '');
+    const put = () => {
+      if (this.id !== id) return; e.innerHTML = h; e.hidden = false; e.className = o.ms ? '' : 'stay'; e.style.opacity = ''; e.getAnimations().forEach(a => a.cancel()); this.lines(e.querySelector('canvas'), x, col, o.sd || 5); if (low) return;
+      const go = (q, f, sec) => { const n = e.querySelector(q); if (n) n.animate(M.frames(sec || 1.1, 40, f), { duration: (sec || 1.1) * 1000 / sp, fill: 'backwards' }); };
+      go('.cs-t', t => ({ transform: 'translate(' + (-(1 - M.easeOut(t / .34)) * 520).toFixed(1) + 'px,' + (-(1 - M.easeOut(t / .34)) * 60).toFixed(1) + 'px)' })); go('.cs-d', t => ({ transform: 'translate(' + ((1 - M.easeOut(t / .34)) * 520).toFixed(1) + 'px,' + ((1 - M.easeOut(t / .34)) * 60).toFixed(1) + 'px)' }));
+      go('.cs-w', t => ({ transform: 'scale(' + (.72 + .28 * M.spring(t, .7, 9)).toFixed(3) + ') rotate(' + (-50 * (1 - M.easeOut(t / 1))).toFixed(1) + 'deg)', opacity: VGKit.clamp(t / .12) }));
+      go('.cs-c', t => { const k = M.spring(t - .12, .6, 9); return { transform: 'translate(' + (-(1 - k) * 620).toFixed(1) + 'px,' + ((1 - k) * 90).toFixed(1) + 'px) rotate(' + (-(1 - k) * 22).toFixed(2) + 'deg)', opacity: VGKit.clamp((t - .1) / .1) }; }, 1.3);
+      go('.cs-b', t => { const k = M.spring(t - .34, .68, 9); return { transform: 'translateX(' + ((1 - k) * 700).toFixed(1) + 'px)', opacity: VGKit.clamp((t - .32) / .1) }; }, 1.4); go('.cs-p', t => { const k = M.spring(t - .52, .74, 8); return { transform: 'translateX(' + ((1 - k) * 640).toFixed(1) + 'px)', opacity: VGKit.clamp((t - .5) / .1) }; }, 1.5);
+      e.querySelectorAll('.cs-k').forEach((b, i) => b.animate([{ opacity: 0, transform: 'translateY(30px)' }, { opacity: 1, transform: 'none' }], { duration: 320 / sp, delay: (900 + i * 90) / sp, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' }));
+      const cd = e.querySelector('.cs-c > div'); if (cd) cd.animate(M.frames(7.392, 32, t => ({ transform: 'translateY(' + (Math.sin(t * 1.7) * 5).toFixed(2) + 'px) rotate(-3deg) scale(3)' })), { duration: 7392, iterations: Infinity });   // floats while it stays
+    };
+    /* a black slanted sheet sweeps across; the scene is changed while it covers everything */
+    if (low) put(); else {
+      const w = document.createElement('div'); w.className = 'cs-s'; w.style.setProperty('--c', o.sweep || col); $('#sweeps').replaceChildren(w); const X = 2350 + S.ex * 2;
+      w.animate(M.frames(.6, 30, t => ({ transform: 'translateX(' + ((M.easeInOut(t / .6) * 2 - 1) * X).toFixed(0) + 'px) skewX(-16deg)' })), { duration: 600 / sp, fill: 'both' }).onfinish = () => w.remove(); setTimeout(put, 300 / sp);
+    }
+    if (o.ms) this.t = setTimeout(() => this.hide(), o.ms / S.speed);
+  },
+  hide(now) { clearTimeout(this.t); this.id = (this.id || 0) + 1; const e = $('#cutsc'); cancelAnimationFrame(this.raf); if (e.hidden) return; const done = () => { e.hidden = true; e.innerHTML = ''; }; if (now || lowMotion()) return done(); e.classList.add('out'); const id = this.id; e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 / Math.min(S.speed, 6), fill: 'forwards' }).onfinish = () => { if (this.id === id) done(); }; },
+};
+/* effects in the panel: a drawn icon, the number, and a word under it */
+const cutFx = a => '<div class="cs-fx">' + a.map(([ic, n, t]) => '<span style="min-width:' + Math.max(170, 70 + String(n).length * 27) + 'px"><svg class="sv" width="10" height="10" aria-hidden="true">' + (ic === 's' ? VGKit.I.sword(0, -27, 54) : ic === 'c' ? VGKit.I.crit(27, 0, 58) : ic === 'heal' ? '<path d="M18 -26H36V-9H53V9H36V26H18V9H1V-9H18Z" fill="#66dca2" stroke="#000" stroke-width="6" paint-order="stroke" stroke-linejoin="round"/>' : '<g transform="translate(26 4) scale(1.7)">' + VGKit.I.hand() + '</g>') + '</svg><b>' + VGKit.sv(VGKit.TT(0, 0, 54, n, { f: 'p', i: 0, w: 9, c: '#ffe838' })) + '</b><i>' + esc(t) + '</i></span>').join('') + '</div>';
+const TRIG_CUT = { crit: ['Critical Trigger', 'amber'], draw: ['Draw Trigger', 'coral'], front: ['Front Trigger', 'sky'], heal: ['Heal Trigger', 'mint'], over: ['Over Trigger', 'lav'] };
+const CUT_MS = { trig: 2500, none: 1500, persona: 2900 };
+function cutCheck(e) {
+  const sn = e.snap, drive = e.kind === 'drive', b = sn.battle; const k = S.game.battleNo + ':' + e.kind + ':' + e.p + ':' + sn.turnNo; const n = (S.chk && S.chk.k === k ? S.chk.n : 0) + 1; S.chk = { k, n }; const me = S.mode !== 'solo' && e.p === S.viewer; const t = e.trigger, d = C[e.no]; const pw = '+' + fmtP(d.triggerPower || (t === 'over' ? 100000000 : 10000));
+  let of = ''; if (drive && b && S.game.cards[b.attacker]) { try { const m = S.game.stat(S.game.cards[b.attacker]).drive; if (m >= n) of = ' จาก ' + m; } catch (x) { /* the unit has left the field */ } }
+  const cnt = drive ? 'ไดรฟ์ใบที่ ' + n + of : (me ? 'คุณ' : S.mode === 'solo' ? sn.players[e.p].name : 'คู่แข่ง') + 'รับดาเมจ ' + (sn.players[e.p].damage.length + 1);
+  const pick = 'ยูนิทที่เลือก'; const F = { crit: [['c', '+1', pick], ['s', pw, pick]], draw: [['h', '+1', 'จั่วการ์ด'], ['s', pw, pick]], front: [['s', pw, 'แถวหน้าทุกใบ']], heal: sn.players[e.p].damage.length && sn.players[e.p].damage.length >= sn.players[1 - e.p].damage.length ? [['heal', '-1', 'ฮีลดาเมจ'], ['s', pw, pick]] : [['s', pw, pick]], over: [['h', '+1', 'จั่วการ์ด'], ['s', '+100000000', pick]] };
+  Cut.show({ title: drive ? 'DRIVE CHECK' : 'DAMAGE CHECK', tc: drive ? '#d568b6' : '#ff3b40', lc: drive ? '#c0142c' : '#1f55e0', wheel: t ? TRIG_CUT[t][1] : drive ? 'silver' : 'coral', no: e.no, sd: 3 + n * 2, ms: t ? CUT_MS.trig : CUT_MS.none,
+    big: t ? ['GET TRIGGER', TRIG_CUT[t][0], 75] : null, py: t ? 500 : 390, panel: t ? cutFx(F[t]) + '<p class="n">' + esc(cnt) + '</p>' : '<p class="t">' + (drive ? 'ไม่มีทริกเกอร์ เข้ามือ' : esc(cnt)) + '</p><p class="n">' + (drive ? esc(cnt) : 'ไม่มีทริกเกอร์') + '</p>' });
+}
+function cutPersona(e) {
+  const v = e.snap.cards[e.snap.players[e.p].circles.V]; let pw = '10000', dr = '1'; try { const g = S.game, plus = g.hasFlag(e.p, 'personaPlus'); if (plus || g.hasFlag(e.p, 'personaPw')) pw = '15000'; if (plus) dr = '2'; } catch (x) { /* keeps the printed rule */ }
+  Cut.show({ title: 'PERSONA RIDE', tc: '#ffd24a', lc: '#8a1fc0', wheel: 'pink', no: v && v.no, sd: 11, ms: CUT_MS.persona, big: ['RIDE BONUS', 'Power +' + pw, 82], panel: cutFx([['s', '+' + pw, 'แถวหน้าทุกใบ'], ['h', '+' + dr, 'จั่วการ์ด']]) });
+}
+/* a wait that a click on a cut scene can end */
+function nap(ms) { return new Promise(done => { const t = setTimeout(end, ms); function end() { clearTimeout(t); S.skip = null; done(); } S.skip = end; }); }
 function banner(text, sub) { cutin(text, sub, 'gold', 1000); }
 /* which skill is working: a panel that slides in at the lower right */
 function skillToast(p, name, zone, label) {
@@ -1065,12 +1127,12 @@ function dur(e) {
   let d;
   switch (e.t) {
     case 'move': d = e.reason === 'draw' ? (S.snap && S.snap.turnNo === 0 ? 70 : 220) : e.reason === 'guardEnd' ? 70 : /Check$/.test(e.reason) ? 110 : e.reason === 'mulligan' ? 90 : e.reason === 'ride' && e.to === 'VC' ? 750 : e.to === 'RC' && e.from !== 'RC' ? 560 : e.to === 'GC' ? 320 : e.to === 'damage' ? 460 : 280; break;
-    case 'check': d = e.trigger ? 1350 : 780; break;
+    case 'check': d = e.trigger ? CUT_MS.trig : CUT_MS.none; break;
     case 'attack': d = 650; break; case 'result': d = 1500; break; case 'ability': d = 760; break; case 'stand': d = e.iid != null && S.snap && S.snap.phase !== 'stand' ? 260 : 50; break;
     case 'phase': d = e.phase === 'stand' || e.phase === 'draw' || e.phase === 'mulligan' ? 140 : e.phase === 'battle' ? 520 : 300; break;
     case 'turn': d = 1050; break; case 'mod': d = 240; break; case 'cost': case 'energy': d = 220; break;
     case 'marker': d = 420; break;
-    case 'persona': case 'standup': d = 1100; break; case 'state': d = 900; break; case 'reveal': d = 800; break; case 'lock': d = 450; break; case 'shuffle': d = 110; break;
+    case 'persona': d = CUT_MS.persona; break; case 'standup': d = 1100; break; case 'state': d = 900; break; case 'reveal': d = 800; break; case 'lock': d = 450; break; case 'shuffle': d = 110; break;
     default: d = 50;
   }
   return d / S.speed;
@@ -1084,18 +1146,14 @@ function fx(e) {
     case 'turn': cutin('TURN ' + e.n, whoseTurn(sn, e.p), side(e.p), 1000); logLine('เทิร์น ' + e.n + ' ' + sn.players[e.p].name, 't'); break;
     case 'standup': cutin('FIGHT!', 'เริ่มไฟท์', 'me', 1100); break;
     case 'phase': if (PH_TH[e.phase] && sn.turnNo > 0 && !(e.phase === 'battle' && sn.turnNo === 1)) cutin(PH_BIG[e.phase], PH_TH[e.phase] + ' ' + whoseTurn(sn, e.p), side(e.p), 1100); break;
-    case 'persona': cutin('PERSONA RIDE', 'จั่ว 1 ใบ แถวหน้าพลัง +10000', 'gold', 1100); at(scrOf(e.p, L.circles.V, 4), '#ffd75a', 1.4); break;
+    case 'persona': cutPersona(e); break;
     case 'move': {
       if (e.from === 'RC' && e.fromPos && L.circles[e.fromPos] && (e.to === 'drop' || e.to === 'gone' || e.to === 'bind') && e.reason !== 'ride') { const q = scrOf(e.p, L.circles[e.fromPos], 4); at(q, '#ff8a7a', .7, { soft: true }); pop(q[0], q[1] - 34 * q[2], e.to === 'bind' ? 'BIND' : 'RETIRE', 'bad'); }
       else if (e.from === 'RC' && e.fromPos && L.circles[e.fromPos] && e.to === 'hand') { const q = scrOf(e.p, L.circles[e.fromPos], 4); at(q, '#58d0ff', .7, { soft: true }); pop(q[0], q[1] - 30 * q[2], 'RETURN'); }
       else if (e.to === 'damage' || (e.from === 'damage' && e.to === 'drop')) { const heal = e.from === 'damage'; const D = L.damage; const q = scrOf(e.p, D.box ? [D.box[0], D.box[1]] : [D.x, D.y + D.step * 2], 4); at(q, heal ? '#66dca2' : '#ff6a4a', .8, { soft: true }); if (heal) pop(q[0], q[1] - 40 * q[2], 'HEAL', 'ok big'); }
       break;
     }
-    case 'check': {
-      pop(L.trigger[0], L.trigger[1] - 126 * L.trigger[2] / 1.34, e.kind === 'drive' ? 'DRIVE CHECK' : 'DAMAGE CHECK', e.kind === 'drive' ? '' : 'bad');
-      if (e.trigger) { wave(L.trigger[0], L.trigger[1], BAN['t-' + e.trigger] || '#fff', 1.2 * K, { flat: false }); cutin(TRIG[e.trigger] + ' TRIGGER', dn(C[e.no]), 't-' + e.trigger, 1150); }
-      showDetail(e.no); break;
-    }
+    case 'check': cutCheck(e); showDetail(e.no); break;
     case 'attack': S.result = null; break;
     case 'result': { const k = e.attacker + ':' + S.game.battleNo; const again = S.result && S.result.k === k; S.result = { k, hit: e.hit || (again && S.result.hit) }; renderClash(sn); if (!again) strike(e); break; }
     case 'ability': { mark(e.iid, 'hl', 750); card(e.iid, '#ffd75a', .8); const c = sn.cards[e.iid]; if (c) { showDetail(e.no, e.iid); const ab = e.idx != null && S.game && S.game.cards[e.iid] ? S.game.getAb(S.game.cards[e.iid], e.idx) : null; skillToast(e.p, dn(C[e.no]), c.zone, ab && ab.label); } break; }
@@ -1139,7 +1197,7 @@ async function play(events) {
     S.snap = e.snap;
     if (S.mode === 'solo' && S.view === 'auto' && e.t === 'turn' && S.viewer !== e.p) { S.viewer = e.p; buildZones(); }
     render(); fx(e); if (e.t === 'result') setTimeout(() => snd(e), HIT_AT * 1000 / S.speed); else snd(e);
-    await sleep(dur(e));
+    await (e.t === 'check' || e.t === 'persona' ? nap : sleep)(dur(e));
   }
 }
 
@@ -1210,7 +1268,7 @@ function newLocal(o) {
   openTable(g);
 }
 function openTable(g) {
-  S.game = g; S.running = false; S.busy = false; S.sending = false; S.src = null; S.picks = new Set(); S.picker = null; S.view = 'auto'; S.slot = { 0: {}, 1: {} }; S.aim = S.over = null; S.result = null; FXC.clear(); $('#pops').innerHTML = ''; $('#cutin').innerHTML = ''; $('#mFlip').textContent = 'มุมมอง: ตามเทิร์น';
+  S.game = g; S.running = false; S.busy = false; S.sending = false; S.src = null; S.picks = new Set(); S.picker = null; S.view = 'auto'; S.slot = { 0: {}, 1: {} }; S.aim = S.over = null; S.result = null; FXC.clear(); $('#pops').innerHTML = ''; $('#cutin').innerHTML = ''; Cut.hide(true); S.chk = null; $('#mFlip').textContent = 'มุมมอง: ตามเทิร์น';
   for (const k in S.els) S.els[k].remove(); S.els = {};
   $('#log').innerHTML = ''; $('#detail').innerHTML = '';
   $('#endov').hidden = true; closePicker(); S.man = null; $('#pause').hidden = true; if (!$('#cardwin').hidden) closeCard();
@@ -1233,7 +1291,7 @@ function undo() {
 }
 function exitTable() {
   if (S.mode === 'online') Net.leave();
-  S.game = null; closePicker(); S.man = null; $('#endov').hidden = true; $('#table').hidden = true; $('#pause').hidden = true; if (!$('#cardwin').hidden) closeCard(); clearTimeout(S.revT); $('#revealBar').hidden = true; $('#lobby').hidden = false; Home.show(S.mode === 'online' ? 'online' : 'home'); renderLobby(); applyMat();
+  S.game = null; closePicker(); S.man = null; $('#endov').hidden = true; Cut.hide(true); if (S.skip) S.skip(); $('#table').hidden = true; $('#pause').hidden = true; if (!$('#cardwin').hidden) closeCard(); clearTimeout(S.revT); $('#revealBar').hidden = true; $('#lobby').hidden = false; Home.show(S.mode === 'online' ? 'online' : 'home'); renderLobby(); applyMat();
 }
 function showEnd() {
   const g = S.game; const o = g.over; const m = $('#endov');
@@ -1420,6 +1478,7 @@ function tableKey(e) {
     return pauseOpen(true);
   }
   if (pz || end) return;
+  if ((e.key === 'Enter' || e.key === ' ') && !$('#cutsc').hidden && S.skip) { e.preventDefault(); Cut.hide(); return S.skip(); }
   if (e.key === 'Enter' || e.key === ' ') { if (f && f.tagName === 'BUTTON' && f.offsetParent) return; const b = S.picker || S.man ? $('#picker .btn.pri') : $('#prompt .btn.pri'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
   if (pk || e.repeat) return;
   if (e.code === 'KeyV') return readKey(); if (e.code === 'KeyZ') { const b = $('#mUndo'); if (!b.hidden) b.click(); return; }
@@ -1493,6 +1552,7 @@ function wire() {
     else if (b.dataset.end === 'undo') undo();
     else if (b.dataset.end === 'again') newLocal(Object.assign({}, S.meta, { seed: newSeed(), history: null }));
   });
+  $('#cutsc').addEventListener('click', e => { if (e.currentTarget.classList.contains('stay')) return; Cut.hide(); if (S.skip) S.skip(); });
   $('#mUndo').addEventListener('click', undo); $('#mMenu').addEventListener('click', () => pauseOpen(true)); $('#pzGo').addEventListener('click', () => pauseOpen(false)); $('#readBtn').addEventListener('click', readKey);
   $('#pause').addEventListener('click', e => { if (e.target.id === 'pause' || e.target.classList.contains('pg')) pauseOpen(false); });
   // a button pressed with the mouse gives the keyboard back, so Space is the main button again
