@@ -2,10 +2,17 @@ import fs from 'node:fs';
 const r = f => fs.readFileSync(new URL('./src/' + f, import.meta.url), 'utf8');
 const dbPath = new URL('./src/db.json', import.meta.url);
 const db = fs.existsSync(dbPath) ? fs.readFileSync(dbPath, 'utf8').trim() : 'null';
-const parts = ['engine.js', 'cards.js', 'fx.js', 'db.js', 'bot.js', 'ui.js', 'builder.js'].filter(f => fs.existsSync(new URL('./src/' + f, import.meta.url)));
+const parts = ['engine.js', 'cards.js', 'fx.js', 'db.js', 'bot.js', 'kit.js', 'ui.js', 'builder.js'].filter(f => fs.existsSync(new URL('./src/' + f, import.meta.url)));
 const jpPath = new URL('./src/jp.json', import.meta.url); const jp = fs.existsSync(jpPath) ? fs.readFileSync(jpPath, 'utf8').trim() : 'null';
-const css = r('style.css') + '\n' + r('theme.css');   // theme.css = the look (V78), on top of the structure in style.css
-const js = 'window.VG_DB_DATA = ' + db + ';\nwindow.VG_JP_DATA = ' + jp + ';\n' + parts.map(r).join('\n');
+// fonts (all SIL Open Font License, texts in src/fonts) and the game's own pictures travel inside the page, so nothing is fetched to draw a screen
+const b64 = f => fs.readFileSync(new URL('./src/' + f, import.meta.url)).toString('base64');
+const THAI = 'U+0E01-0E5B,U+200C-200D,U+25CC';
+const face = (name, file, weight, style, range) => "@font-face{font-family:'" + name + "';font-weight:" + weight + ';font-style:' + (style || 'normal') + ';font-display:block;src:url(data:font/woff2;base64,' + b64('fonts/' + file + '.woff2') + ") format('woff2')" + (range ? ';unicode-range:' + range : '') + '}';
+const fonts = [face('DL', 'dlnum', 700), face('PH', 'archivo-latin-800-italic', 800, 'italic'), face('LB', 'overlock-latin-700-normal', 700), face('LB', 'overlock-latin-700-italic', 700, 'italic'), face('CK', 'oxanium-latin-700-normal', 700), face('TN', 'goldman-latin-700-normal', 700)]
+  .concat(...[400, 500, 600].map(w => [face('MT', 'mitr-latin-' + w + '-normal', w), face('MT', 'mitr-thai-' + w + '-normal', w, '', THAI)])).join('\n');
+const art = {}; for (const d of ['bg', 'field']) for (const f of fs.readdirSync(new URL('./src/art/' + d + '/', import.meta.url))) if (f.endsWith('.webp')) art[d + '/' + f.slice(0, -5)] = b64('art/' + d + '/' + f);
+const css = fonts + '\n' + r('style.css') + '\n' + r('theme.css');
+const js = 'window.VG_ART = ' + JSON.stringify(art) + ';\nwindow.VG_DB_DATA = ' + db + ';\nwindow.VG_JP_DATA = ' + jp + ';\n' + parts.map(r).join('\n');
 if (/<\/script/i.test(js)) throw new Error('script close tag inside JS');
 const html = r('index.src.html').replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js);
 fs.mkdirSync(new URL('./dist/', import.meta.url), { recursive: true });
@@ -23,4 +30,5 @@ fs.writeFileSync(new URL('./dist/test.html', import.meta.url), '<!doctype html><
   const h2 = r('index.src.html').replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => local + pj + '\n;' + mq + '\n;' + js);
   fs.mkdirSync(new URL('./dist/local/', import.meta.url), { recursive: true });
   fs.writeFileSync(new URL('./dist/local/VanguardDeckLab.html', import.meta.url), '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><style>:root{color-scheme:light}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style></head><body>' + h2 + '</body></html>'); }
+if (html.length > 16 * 1048576) throw new Error('the page is over 16 MB');
 console.log('built', (html.length / 1024).toFixed(0) + ' KB', db === 'null' ? '(no card db)' : '');

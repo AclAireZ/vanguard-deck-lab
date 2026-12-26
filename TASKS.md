@@ -21,7 +21,7 @@ Owner asked (2026-10-10) that tasks are saved every working session so work is n
 Brief and approved pictures: `docs/redesign/` on the owner's PC (gitignored: big, repo is public). Look and rules: `docs/art-direction.md`.
 Order (one commit each; section 8 of the brief):
 - [x] 1. Direction recorded, art-direction skill updated
-- [ ] 2. Fonts, tokens, drawn parts and icons, card corners
+- [x] 2. Fonts, tokens, drawn parts and icons, card corners
 - [ ] 3. Field pictures, new `LAY.land`, `test/matcol.mjs`
 - [ ] 4. Battle, read-card page, home page + motion of 4.6 -> screenshots, then STOP for the owner's OK
 - [ ] 5. After the OK: cut-ins, bot, my decks, builder, solo, online, profile, settings, how-to, end of fight

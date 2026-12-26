@@ -7,8 +7,8 @@
   --bg: #101318; --mat: #1a1f27; --mat2: #242b35; --line: #353e4b; --ink: #f3f5f7; --dim: #a3aebb;
   --gold: #ffd034; --cyan: #58a6ff; --rose: #ff6257; --mint: #57d38c; --blue: #58a6ff; --violet: #b9a5ff; --glass: rgba(20, 24, 31, .95);
   --on-act: #1b1600; --r: 8px; --bar: 56px;
-  --f-display: 'Kanit', 'Leelawadee UI', 'Noto Sans Thai', 'Yu Gothic UI', 'Noto Sans JP', Meiryo, sans-serif;
-  --f-body: 'IBM Plex Sans Thai', 'Leelawadee UI', 'Noto Sans Thai', 'Yu Gothic UI', 'Noto Sans JP', Meiryo, sans-serif;
+  --f-display: MT, 'Leelawadee UI', 'Noto Sans Thai', 'Yu Gothic UI', 'Noto Sans JP', Meiryo, sans-serif;
+  --f-body: MT, 'Leelawadee UI', 'Noto Sans Thai', 'Yu Gothic UI', 'Noto Sans JP', Meiryo, sans-serif;
 }
 body { background: var(--bg); }
 ::selection { background: var(--cyan); color: #06111f; }
@@ -220,3 +220,21 @@ input[type="search"], input[type="text"], .bd-name, .dk-q, .dk select, .code-in,
 .backpick { background: var(--mat2); border-radius: var(--r); }
 @media (min-width: 861px) { #slots.one .dk { padding-block: 10px; } #slots.one .dk-fan { height: 142px; } #slots.one .dk .fc { top: 72px; transform: translateX(calc(var(--k) * 44px)) rotate(calc(var(--k) * 6deg)) scale(.82); } #slots.one .dk .fc.mid { transform: scale(.94); } }
 .vg-local .lb-stage.is-online { display: flex; }
+
+/* ---------- card faces ----------
+   Flat, one corner on every layer: 3 mm of a 59 mm card = 5.1 px on the 100 px card. The picture runs to the edge; the only frame is one thin white line inside. */
+.card { --cr: 5.1px; }
+.card .in, .card .cb, .cf { border-radius: var(--cr); }
+.card .in { background: none; }
+.card .cb, .card.locked .cb { border: 0; background: #0b1428 var(--cbimg) center / cover no-repeat; }
+.card .cb::after, .cf::after { content: ''; position: absolute; inset: 0; width: auto; height: auto; margin: 0; transform: none; border: 0; border-radius: var(--cr); box-shadow: inset 0 0 0 .55px #ffffff70; pointer-events: none; z-index: 3; }
+.card.locked .cb { filter: grayscale(1) brightness(.55); }
+.card.gz .cb { background-image: var(--cbimgG, var(--cbimg)); }
+.cf { border: 0; background: #05060c; }
+.cf.trg { box-shadow: none; }
+.cf-art, .cf.ord .cf-art { background: repeating-conic-gradient(from var(--a) at 50% 34%, #ffffff22 0 3deg, transparent 3deg 11deg), linear-gradient(160deg, hsl(calc(var(--h) + 30) 85% 48%), hsl(calc(var(--h) - 30) 85% 20%)); }
+.cf-art svg { fill: url(#gm); filter: drop-shadow(0 2px 2px #0006); }
+.cf-n { font: 500 9.5px/1.18 var(--f-body); }
+.cf-ks i { font: 600 7px/1.5 var(--f-body); letter-spacing: 0; }
+.cf-t { font: 600 8.5px/1.4 var(--f-body); letter-spacing: 0; box-shadow: none; }
+.cf-st { font-family: var(--f-body); }
