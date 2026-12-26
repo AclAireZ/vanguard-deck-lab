@@ -31,7 +31,7 @@ const LAY = {
     deck: [1240, 802, 0.84], drop: [1240, 1047, 0.84], ride: [1392, 802, 0.84], bind: [1392, 1047, 0.84],
     order: { x: 214, y: 758, s: 0.7, step: 25, box: [263, 758, 188, 118] }, damage: { x: 263, y: 972, step: 52, s: 0.908, box: [263, 999, 139, 179] }, crest: [1356, 602, 1.04], crestBox: [1360, 606, 127, 77],
     gc: { y: 606, s: 0.908, step: 109, w: 520, h: 140 },
-    hand: { s: 0.95, y: 827, up: 827 }, trigger: [1330, 480, 1.5], plate: [108, 790], oppPlate: [1240, 130],
+    hand: { s: 1.1, y: 873, up: 818 }, trigger: [1330, 480, 1.5], plate: [108, 790], oppPlate: [1240, 130],
   },
   port: {
     W: 720, H: 1280, cx: 360, hy: 966, th: 24, D: 2100, oy: 250, BW: 700, BH: 830, cs: 0.9, cd: 124,
@@ -129,29 +129,45 @@ function autoImg(d) {
     im.src = known; return known;
   }
   AUTO[key] = '';
-  AQ.push({ key, tries }); pumpAuto();
+  AQ.push({ key, tries, all: tries.filter(t => t[0] !== 'folder') }); pumpSoon();
   return null;
 }
+/* The queue. A card that is on the screen now goes first, however late it was asked for; the rest (preloading, cards scrolled past) follows in order and never takes every place.
+   A site that is slow to answer gives its place away after 6 s (the picture is still used when it comes); a card for which nothing came is asked from the sites once more later, as the line may only have dropped for a moment. */
+const A_MAX = 12, A_BACK = 6; let aSoon = 0, aSeenAt = 0, aSeen = new Set();
+function pumpSoon() { if (!aSoon) aSoon = setTimeout(() => { aSoon = 0; aSeenAt = 0; pumpAuto(); }, 0); }   // after the page has been drawn, so it is known which cards are in sight
+function onScreen() {
+  const now = performance.now(); if (now - aSeenAt < 120) return aSeen; aSeenAt = now; aSeen = new Set();
+  for (const el of document.querySelectorAll('.cf[data-ck]')) { const r = el.getBoundingClientRect(); if (r.width && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) aSeen.add(el.dataset.ck); }
+  return aSeen;
+}
 function pumpAuto() {
-  while (aBusy < 6 && AQ.length) {
-    const job = AQ.shift(); aBusy++;
-    const next = () => {
-      const t = job.tries.shift();
-      if (!t) { ASTAT.none++; aBusy--; autoDone(null); return; }
-      const im = new Image(); im.referrerPolicy = 'no-referrer'; im.decoding = 'async';
-      im.onload = () => {
-        const fin = () => { AUTO[job.key] = t[1]; AKEEP[job.key] = im; ASTAT[t[0]]++; amap()[job.key] = t[1]; aBusy--; autoDone(job.key); };
-        if (im.decode) im.decode().then(fin, fin); else fin();   // decoded before it is shown, so putting it on a card does not stall a frame
-      };
-      im.onerror = next; im.src = t[1];
-    };
-    next();
+  while (aBusy < A_MAX && AQ.length) {
+    const see = onScreen(); let n = AQ.findIndex(q => see.has(q.key)); if (n < 0) { if (aBusy >= A_BACK) return; n = 0; }
+    startAuto(AQ.splice(n, 1)[0]);
   }
 }
+function startAuto(job) {
+  let held = true; aBusy++; const free = () => { if (held) { held = false; clearTimeout(slow); aBusy--; } }; const slow = setTimeout(() => { free(); pumpAuto(); }, 6000);
+  const next = () => {
+    const t = job.tries.shift();
+    if (!t) { free(); if (!job.again) { ASTAT.none++; if (job.all.length) setTimeout(() => { if (AUTO[job.key] === '') { AQ.push({ key: job.key, tries: job.all.slice(), all: job.all, again: true }); pumpSoon(); } }, 20000); } autoDone(null); return; }
+    const im = new Image(); im.referrerPolicy = 'no-referrer'; im.decoding = 'async';
+    im.onload = () => {
+      const fin = () => { AUTO[job.key] = t[1]; AKEEP[job.key] = im; ASTAT[t[0]]++; if (job.again) ASTAT.none--; amap()[job.key] = t[1]; free(); autoDone(job.key); };
+      if (im.decode) im.decode().then(fin, fin); else fin();   // decoded before it is shown, so putting it on a card does not stall a frame
+    };
+    im.onerror = next; im.src = t[1];
+  };
+  next();
+}
+/* scrolling a list changes which cards are in sight */
+document.addEventListener('scroll', () => { if (AQ.length) pumpSoon(); }, true);
 /* a picture that has arrived replaces the drawn face of exactly the cards that show that card — nothing else is redrawn */
 function autoDone(key) {
   pumpAuto(); if (key) AKEYS.add(key);
-  clearTimeout(aTimer); aTimer = setTimeout(() => {
+  if (aTimer) return;   // not started over by each arrival: with a steady stream nothing would be shown until the very end
+  aTimer = setTimeout(() => { aTimer = 0;
     for (const el of document.querySelectorAll('.cf[data-ck]')) { const k = el.dataset.ck; if (AKEYS.has(k) && AUTO[k] && ANO[k]) el.outerHTML = faceHTML(C[ANO[k]]); }
     AKEYS.clear(); imgStatus();
     clearTimeout(aSave); aSave = setTimeout(() => store.set('vg.imgMap', amap()), 1500);
@@ -160,6 +176,14 @@ function autoDone(key) {
 function autoReset() { for (const k in AUTO) delete AUTO[k]; AMAP = {}; store.set('vg.imgMap', {}); ASTAT.folder = ASTAT.jp = ASTAT.web = ASTAT.none = 0; refreshFaces(); imgStatus(); }
 /* every card of both decks is asked for when a fight opens, so pictures are ready before the cards are first turned face up */
 function autoWarm(g) { if (!LOCAL) return; const seen = new Set(); for (const k in g.cards) { const no = g.cards[k].no; if (!seen.has(no)) { seen.add(no); imgFor(C[no]); } } }
+
+/* the decks chosen for the next fight are asked for while the player is still on the home and set-up pages */
+function deckWarm(id) { const d = LOCAL && VG.DECKS[id]; if (!d) return; for (const L of Object.values(d)) if (Array.isArray(L)) for (const e of L) { const c = C[VG.canon(e && e.no || e)]; if (c) imgFor(c); } }
+
+/* only once the page itself has finished loading: pictures asked for before that would hold its loading up */
+let warmT = 0; function warmSoon() { clearTimeout(warmT); if (document.readyState !== 'complete') return window.addEventListener('load', warmSoon, { once: true }); warmT = setTimeout(warmNow, 600, 0); }
+/* and only when a card site has given at least one picture: without a line, hundreds of useless questions would get in the way of everything else */
+function warmNow(n) { if (Object.values(AUTO).some(u => /^http/.test(u))) S.decks.forEach(deckWarm); else if (n < 6) warmT = setTimeout(warmNow, 2000, n + 1); }
 
 /* ---- card back ----
    The drawn back is the game's own. The owner can use a picture of their own instead: an imported file named "back", a file cards/back.png|jpg|webp beside the local copy,
@@ -322,6 +346,7 @@ const LVL_NOTE = { easy: 'เล่นหลวม ๆ เหมาะฝึก'
 function renderLobby() {
   const online = S.mode === 'online';
   for (let i = 0; i < 2; i++) if (!VG.DECKS[S.decks[i]]) S.decks[i] = i ? 'TD01' : '1MCW2';
+  warmSoon();
   document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
   document.querySelectorAll('#firstChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.first === String(S.first))));
   const labels = online ? ['เด็คของคุณ'] : S.mode === 'bot' ? ['เด็คของคุณ', 'เด็คของบอท'] : ['เด็คฝั่ง 1', 'เด็คฝั่ง 2'];
@@ -489,13 +514,38 @@ function matButtons() {
   }
   const n = $('#matNat'); if (n) n.checked = store.get('vg.matnat') === true; Opts.view();
 }
+/* The living field: the hexagons of the field picture light up in turn, a soft wave from the middle outwards. The light is drawn once per colour on a few small pictures;
+   about 30 times a second they are mixed into one small canvas that lies over the field, so the screen has a single extra layer.
+   The places are those of the picture itself (hexagons of 62, first one at -820, -420, picture 2320 x 1440 from -480, -180). */
+const Glow = {
+  N: 6, SEC: 6.5, Q: 0.4, made: {}, cv: null, raf: 0, last: 0, hit: 0,
+  layers(c) {
+    if (this.made[c]) return this.made[c]; const q = this.Q, r = 62, dx = r * Math.sqrt(3), rnd = VGKit.rnd(23), col = VGKit.FIELD_LIGHT[c];
+    const L = Array.from({ length: this.N }, () => { const v = document.createElement('canvas'); v.width = 2320 * q; v.height = 1440 * q; const x = v.getContext('2d'); x.scale(q, q); x.fillStyle = x.strokeStyle = x.shadowColor = col; return x; });
+    for (let j = 0, y = -420; y < 1482; j++, y += r * 1.5) for (let x = -820 + (j % 2 ? dx / 2 : 0); x < 2287; x += dx) {
+      const a = rnd(), far = rnd(); if (a < .3) continue; const d = Math.hypot(x - 680, (y - 534) * 1.25) + far * 90; const k = L[Math.floor(d / 110) % this.N]; const p = new Path2D(VGKit.hex(x + 480, y + 180, r * .86));
+      k.globalAlpha = .1 + .22 * a; k.shadowBlur = 0; k.fill(p); k.globalAlpha = .35 + .5 * a; k.lineWidth = 3; k.shadowBlur = 14 * q; k.stroke(p);
+    }
+    return this.made[c] = L.map(x => x.canvas);
+  },
+  still() { return lowMotion() || document.body.classList.contains('still-field'); },
+  put(pic) { const v = this.cv || (this.cv = document.createElement('canvas')); v.className = 'hexl'; v.setAttribute('aria-hidden', 'true'); if (!v.width || v.width !== 2320 * this.Q) { v.width = 2320 * this.Q; v.height = 1440 * this.Q; } v.style.cssText = pic.style.cssText; pic.after(v); this.draw(performance.now()); this.wake(); },
+  wake() { if (!this.raf) this.raf = requestAnimationFrame(t => this.tick(t)); },
+  tick(t) { this.raf = 0; if (!this.cv.isConnected || $('#table').hidden) return; if (t - this.last > 30) { this.last = t; this.draw(performance.now()); } this.wake(); },
+  draw(now) {
+    const c = this.cv.getContext('2d'); c.clearRect(0, 0, this.cv.width, this.cv.height); if (this.still()) return; const T = now / 1000 / this.SEC, h = (now - this.hit) * S.speed / 1000;
+    this.layers(matColor()).forEach((v, i) => { const u = (T - i / this.N + 1) % 1; let a = u < .56 ? .85 * Math.sin(u / .56 * Math.PI) ** 2 : 0; const w = (h - i * .09) / .7; if (w > 0 && w < 1) a = Math.max(a, Math.sin(Math.sqrt(w) * Math.PI)); if (a > .01) { c.globalAlpha = a; c.drawImage(v, 0, 0); } });
+  },
+  /* one quick bright wave: a new turn, a hit */
+  surge() { if (S.speed < 6) this.hit = performance.now(); },
+};
 function buildZones() {
   const L = LAY[S.lay]; const K = L.bk; let h = '';
   const F = VGKit.FIELD[matColor()]; h += '<img class="fieldpic" alt="" src="' + VGKit.art('field/' + matColor()) + '" style="' + (K ? 'left:-545px;top:-204px;width:2634px;height:1635px' : 'left:' + (-L.BW * 0.9) + 'px;top:' + (-L.BH * 0.3) + 'px;width:' + L.BW * 2.8 + 'px;height:' + L.BH * 1.6 + 'px') + '">';
   // the owner's own picture: one per half
   h += '<i class="mown far" style="left:0;top:0;width:' + L.BW + 'px;height:' + L.BH / 2 + 'px"></i><i class="mown near" style="left:0;top:' + L.BH / 2 + 'px;width:' + L.BW + 'px;height:' + L.BH / 2 + 'px"></i>';
   if (K) {
-    const ring = (x, y, R, c, i) => { const w = R * 2 * K; return '<img class="cring' + (i % 2 ? ' r' : '') + '" alt="" src="' + VGKit.circleRing(c, R) + '" style="left:' + (x - w / 2).toFixed(1) + 'px;top:' + (y - w / 2).toFixed(1) + 'px;width:' + w.toFixed(1) + 'px">'; };
+    const ring = (x, y, R, c, i) => { const w = R * 2 * K; return '<img class="cring' + (i % 2 ? ' r' : '') + (R > 80 ? ' v' : '') + '" alt="" src="' + VGKit.circleRing(c, R) + '" style="left:' + (x - w / 2).toFixed(1) + 'px;top:' + (y - w / 2).toFixed(1) + 'px;width:' + w.toFixed(1) + 'px">'; };
     for (const near of [false, true]) Object.entries(L.circles).forEach(([k, xy], i) => { if (k === 'V2') return; const q = near ? xy : [L.BW - xy[0], L.BH - xy[1]]; h += ring(q[0], q[1], k === 'V' ? 90 : 76, near ? F.r : F.far, i); });
     h += ring(L.BW / 2, L.gc.y, 62, '#7f86ff', 0);
   }
@@ -512,7 +562,7 @@ function buildZones() {
     { const O = L.order; const B = O.box || [O.x + O.step * 2, O.y, 100 * O.s + O.step * 4 + 12, 145.7 * O.s + 12]; const [x, y] = mirB(p, B); h += box('pile' + o, x, y, B[2], B[3], at + ' data-z="order" id="zn-' + p + '-order" title="ออเดอร์โซน"', ''); }
     { const D = L.damage; const B = D.box || [D.x, D.y + D.step * 2.5, 145.7 * D.s + 14, D.step * 5 + 100 * D.s + 14]; const [x, y] = mirB(p, B); h += box('pile dmg' + o, x, y, B[2], B[3], at + ' data-z="damage" title="ดาเมจโซน"', ''); }
   }
-  $('#zones').innerHTML = h;
+  $('#zones').innerHTML = h; if (K) Glow.put($('#zones .fieldpic'));
   $('#plates').innerHTML = [0, 1].map(p => '<div class="plate co ' + (p === S.viewer ? 'bl me' : 'tr opp') + '" id="pl-' + p + '"></div>').join('');
   for (const k in S.tags) { S.tags[k].remove(); delete S.tags[k]; }
   $('#tags').innerHTML = ''; S.atkKey = null;
@@ -527,7 +577,7 @@ function placements(sn) {
     P.soul.forEach((iid, i) => { out[iid] = B(p, [L.circles.V[0], L.circles.V[1]], { s: vs, h: 1, z: 60 + i, soul: true, under: true }); });
     const n = P.hand.length;
     if (land) {   // our hand: bottom centre, sunk by half until it is time to choose from it; the opponent's cards wait beyond the far edge (their number is on the plate)
-      if (mine) { const H = L.hand; const x0 = S.plateR || 668, x1 = 1134 + S.ex; const room = x1 - x0 - 110; const step = n > 1 ? Math.min(98, room / (n - 1)) : 0; const c = (x0 + x1) / 2; const sx = n > 1 && step * (n - 1) < 368 ? c - step * (n - 1) / 2 : x0 + 55; const y = (S.handUp ? H.up : H.y) + S.ey;
+      if (mine) { const H = L.hand; const x0 = S.plateR || 668, x1 = 1134 + S.ex; const room = x1 - x0 - 110; const step = n > 1 ? Math.min(92, room / (n - 1)) : 0; const c = (x0 + x1) / 2; const sx = n > 1 && step * (n - 1) < 368 ? c - step * (n - 1) / 2 : x0 + 55; const y = (S.handUp ? H.up : H.y) + S.ey;
         P.hand.forEach((iid, i) => { out[iid] = { x: sx + step * i, y, s: H.s, r: 0, z: 300 + i }; }); }
       else P.hand.forEach((iid, i) => { out[iid] = { x: 800 + (i - (n - 1) / 2) * 60, y: -130 - S.ey, s: 0.8, r: 180, z: 300 + i }; });
     } else {
@@ -544,7 +594,7 @@ function placements(sn) {
     { const O = L.order; const m = P.order.length; const st = Math.min(O.step, 100 / Math.max(1, m - 1)); P.order.forEach((iid, i) => { out[iid] = B(p, [O.x + st * i, O.y], { s: O.s, h: 1 + i * 0.4, z: 20 + i }); }); }
     { const D = L.damage; const m = P.damage.length; const st = land ? Math.min(D.step, 66 / Math.max(1, m - 1)) : D.step; P.damage.forEach((iid, i) => { out[iid] = B(p, [D.x, D.y + st * (land ? i : Math.min(i, 5))], { s: D.s, r: 90, h: 1 + i * 0.4, z: 20 + i }); }); }
     { const G = L.gc; const m = P.GC.length; P.GC.forEach((iid, i) => { out[iid] = { flat: true, bx: L.BW / 2 + (i - (m - 1) / 2) * Math.min(G.step, G.w / Math.max(m, 1)), by: G.y, h: 6 + i * 0.4, s: G.s, z: 400 + i, r: land && !mine ? 180 : 0 }; }); }
-    P.trigger.forEach(iid => { out[iid] = { x: L.trigger[0], y: L.trigger[1], s: L.trigger[2], z: 800 }; });
+    P.trigger.forEach(iid => { out[iid] = land ? B(p, TZONE, { s: TZONE[2], r: 90, h: 4, z: 450 }) : { x: L.trigger[0], y: L.trigger[1], s: L.trigger[2], z: 800 }; });
     // originalDress cards lie under their unit, fanned out a little so they can be seen and clicked
     { const seen = {}; (P.dress || []).forEach(iid => { const h = sn.cards[iid] && sn.cards[iid].host; const hp = out[h]; if (!hp) return; const k = seen[h] = (seen[h] || 0) + 1; out[iid] = hp.flat ? Object.assign({}, hp, { bx: hp.bx + 6 * k, by: hp.by + 5 * k, h: Math.max(0.6, hp.h - 0.5 * k), z: hp.z - k, host: h }) : Object.assign({}, hp, { x: hp.x + 6 * k, y: hp.y + 5 * k, z: hp.z - k, host: h }); }); }
   }
@@ -563,7 +613,11 @@ function glide(el, to, how, ghost) {
   const from = how ? poseNow(el) : null; if (el._j) { el._j.an.cancel(); el._j = null; }
   el._q = to; el._k = key; el.style.transform = key; if (!from) return 0;
   const M = VGKit.M; const d = Math.hypot(from.x - to.x, from.y - to.y); let at, ms, fr;
-  if (how === 2 && d > 60) {
+  if (how === 3) {   // the checked card: up towards the camera with its back to us, over, and down into the check zone
+    ms = Check.FLY / S.speed; at = u => { const k = M.easeInOut(u), w = Math.sin(Math.PI * Math.min(1, u * 1.08)); return { x: mix(from.x, to.x, k), y: mix(from.y, to.y, k) - 26 * w, z: mix(from.z, to.z, k) + 150 * w, rx: mix(from.rx, to.rx, k) - 26 * w, r: mix(from.r, to.r, k), s: mix(from.s, to.s, k) * (1 + .22 * w) }; };
+    el._j = { at, ms, t0: performance.now(), an: el.animate(M.frames(1, 24, u => ({ transform: tfOf(at(u)) })), { duration: ms }) };
+    if (!lowMotion()) { el.dataset.fb = 1; setTimeout(() => { delete el.dataset.fb; }, ms * .55); el.firstChild.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: .25 }, { transform: 'rotateY(90deg)', offset: .55 }, { transform: 'rotateY(0deg)', offset: .9 }, { transform: 'rotateY(0deg)' }], { duration: ms }); }
+  } else if (how === 2 && d > 60) {
     ms = (ghost ? 650 : 460) / S.speed; const P = [from.x, from.y], Q = [to.x, to.y];
     at = u => { const f = M.fly(P, Q, u); return { x: f.x, y: f.y, z: mix(from.z, to.z, f.k), rx: mix(from.rx, to.rx, f.k), r: mix(from.r, to.r, f.k) + f.rot, s: mix(from.s, to.s, f.k) * f.scale }; };
     fr = M.frames(1, 24, u => ({ transform: tfOf(at(u)) }));
@@ -639,7 +693,7 @@ function render() {
   if (LAY[S.lay].bk && smallSlots(sn)) buildZones();
   S.handUp = handWanted(sn); S.plateR = plateRight(sn);
   const L = LAY[S.lay]; const pl = S.pl = placements(sn); const mk = marks(); const cf = $('#cfield'), ch = $('#chand'); const b = sn.battle; const src = S.src;
-  $('#cards').classList.toggle('pick', S.handUp); $('#cards').style.setProperty('--lift', '-26px');
+  $('#cards').classList.toggle('pick', S.handUp); $('#cards').style.setProperty('--lift', S.handUp ? '-16px' : '-55px');
   $('#stage').classList.toggle('fighting', sn.phase === 'battle' || !!b);
   for (const iid in sn.cards) {
     const c = sn.cards[iid]; const p = pl[iid]; if (!p) continue;
@@ -648,7 +702,7 @@ function render() {
     const home = p.flat ? cf : ch; if (el.parentNode !== home) home.appendChild(el);
     const up = faceVisible(c); const onfield = !!FIELDZ[c.zone];
     const moved = el._z !== c.zone || (c.zone === 'RC' && el._pos !== c.pos); const toField = onfield && moved && !born;
-    const ms = glide(el, poseOf(L, p), S.jump || born || (p.pile && !moved) ? 0 : moved ? 2 : 1, toField && el._z !== 'VC' && L.bk);
+    const ms = glide(el, poseOf(L, p), S.jump || born || (p.pile && !moved) ? 0 : moved ? (c.zone === 'trigger' && L.bk ? 3 : 2) : 1, toField && el._z !== 'VC' && L.bk);
     if (toField && ms && c.zone !== 'GC') landing(p, c.owner, ms, c.zone);
     el._z = c.zone; el._pos = c.pos; el.style.zIndex = p.z + (c.locked ? 60 : 0);
     const up2 = i => b && (i === b.attacker || i === b.booster);   // the two units of this attack are shown standing until the attack is over
@@ -861,7 +915,7 @@ function renderPrompt() {
   const live = !!pendingForMe();
   // a decision about a skill (use it? which option?) is asked in a panel over the board; the card it belongs to glows
   const ask = live && !S.picker && !!d && !['main', 'attack', 'ride', 'guard', 'mulligan', 'cards', 'circle'].includes(d.kind);
-  el.className = (live ? 'live' : '') + (ask ? ' ask' : '');
+  el.className = (live ? 'live' : '') + (ask ? ' ask' : ''); $('#cards').classList.toggle('asked', ask);
   S.asking = ask && d.iid != null ? d.iid : null; for (const k in S.els) S.els[k].classList.toggle('asking', +k === S.asking);
   t = shownText(t); s = shownText(s);
   const h = '<div class="pc"><p class="pt">' + esc(t) + '</p>' + (s ? '<p class="ps">' + esc(s) + '</p>' : '') + (btn.length ? '<div class="pb">' + btn.join('') + '</div>' : '') + '</div>' + man;
@@ -1034,7 +1088,7 @@ function strike(e) {
   const calm = lowMotion() || sp >= 6; const amp = e.hit ? 17 : 8;
   if (!calm) { const cam = $('#cam'); cam.style.transformOrigin = t.x + 'px ' + t.y + 'px'; cam.animate(M.frames(2.06, 124, s => { const q = M.shake(s - HIT_AT, amp); return { transform: 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) scale(' + (1 + M.camera(s - HIT_AT)).toFixed(4) + ')' }; }), { duration: 2060 / sp }); }
   later(HIT_AT, () => {
-    $('#atk').classList.add('off'); if (!calm) $('#flash').animate(M.frames(0.4, 12, s => ({ opacity: (e.hit ? .8 : .35) * Math.exp(-s * 9) })), { duration: 400 / sp });
+    $('#atk').classList.add('off'); if (e.hit) Glow.surge(); if (!calm) $('#flash').animate(M.frames(0.4, 12, s => ({ opacity: (e.hit ? .8 : .35) * Math.exp(-s * 9) })), { duration: 400 / sp });
     const col = e.hit ? '#ff6a4a' : '#6ab8ff'; const K = L.bk ? 1 : 0.5; const Ln = lowMotion() ? null : FXC.lines(60 * K, (e.hit ? 1000 : 640) * K, 21, 24); const E = M.easeOut;
     FXC.add({ x: t.x, y: t.y, sec: 1.2, draw(c, s) { c.globalAlpha = 1 - smooth((s - .42) / .75); if (Ln) { FXC.burst(c, Ln, col, -.95 + 1.85 * E(s / 1.1, 2.8)); FXC.bits(c, 620 * K, e.hit ? '#ffb08a' : '#c8e8ff', 22, E(s / .9), 60); } FXC.ring(c, (90 + (e.hit ? 400 : 210) * E(s / .7)) * K, col, 23, s * 90); c.globalAlpha = 1; } });
     const T = VGKit.TT; const tc = sn.cards[e.target], ac = sn.cards[e.attacker]; const gs = sn.players[0].GC.concat(sn.players[1].GC); const sh = gs.reduce((s, i) => s + ((sn.cards[i] || {}).shield || 0), 0);
@@ -1081,14 +1135,18 @@ const Cut = {
     const draw = () => { const t = low ? 9 : (performance.now() - t0) * S.speed / 1000; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(q, 0, 0, q, (x0 + S.ex) * q, (452 + S.ey) * q); FXC.burst(c, L, col, -1 + 1.05 * E(t / 1.3, 3)); FXC.bits(c, 760, col, sd + 1, .5 + .5 * E(t / 1.6), 60); if (t < 1.7 && cv.isConnected) this.raf = requestAnimationFrame(draw); };
     draw();
   },
+  /* the two black slanted bars with the title in both; every letter is a piece of its own, so the title can be written in */
+  bars(o) {
+    const word = (tx, ty, an) => '<g transform="translate(' + tx + ' ' + ty + ') rotate(-4.200) skewX(-14)"><text text-anchor="' + an + '" font-family="CK" font-weight="700" fill="' + o.tc + '" letter-spacing="-1">' + o.title.split(' ').map((w, i) => w.split('').map((c, j) => '<tspan class="lt" font-size="' + (j ? 70 : 96) + '"' + (i && !j ? ' dx="22"' : '') + '>' + c + '</tspan>').join('')).join('') + '</text></g>';
+    return '<div class="cs-t">' + VGKit.sv('<path d="M-900 -900H2500V-43L1600 6L812 58L788 116L0 168L-900 218Z" fill="#030406"/><path d="M2500 -35L1600 14L820 65L796 123L0 176L-900 228" fill="none" stroke="' + o.lc + '" stroke-width="7"/>' + word(44, 126, 'start')) + '</div>'
+      + '<div class="cs-d">' + VGKit.sv('<path d="M2500 1800H-900V944L0 894L770 842L794 784L1600 730L2500 678Z" fill="#030406"/><path d="M-900 936L0 886L762 835L786 777L1600 722L2500 670" fill="none" stroke="' + o.lc + '" stroke-width="7"/>' + word(1562, 838, 'end')) + '</div>';
+  },
   /* o: title · tc its colour · lc colour of the bars' edge · wheel · no card number · x centre of the wheel · big [small line, large line, size, font] · panel html · py its top · buttons html · ms (0 = stays) */
   show(o) {
     const e = $('#cutsc'); const T = VGKit.TT, M = VGKit.M; const x = o.x || 560; const col = VGKit.PL[o.wheel][1]; const sp = Math.min(S.speed, 6); const low = lowMotion(); clearTimeout(this.t); this.back(); const id = this.id = (this.id || 0) + 1; const c = matColor();
-    const word = (tx, ty, an) => '<g transform="translate(' + tx + ' ' + ty + ') rotate(-4.200) skewX(-14)"><text text-anchor="' + an + '" font-family="CK" font-weight="700" fill="' + o.tc + '" letter-spacing="-1">' + o.title.split(' ').map((w, i) => '<tspan font-size="96"' + (i ? ' dx="22"' : '') + '>' + w[0] + '</tspan><tspan font-size="70">' + w.slice(1) + '</tspan>').join('') + '</text></g>';
     const h = '<div class="cs-bg"' + (this.bg[c] ? ' style="background-image:url(' + this.bg[c] + ')"' : '') + '></div><canvas></canvas>' + VGKit.wheel(o.wheel, 392, { cls: 'cs-w', st: 'left:' + (x - 415.5) + 'px;top:36.500px' })
       + (o.no ? '<div class="cs-c" style="left:' + x + 'px;top:452px"><div>' + staticCard(o.no, true) + '</div></div>' : '')
-      + '<div class="cs-t">' + VGKit.sv('<path d="M-900 -900H2500V-43L1600 6L812 58L788 116L0 168L-900 218Z" fill="#030406"/><path d="M2500 -35L1600 14L820 65L796 123L0 176L-900 228" fill="none" stroke="' + o.lc + '" stroke-width="7"/>' + word(44, 126, 'start')) + '</div>'
-      + '<div class="cs-d">' + VGKit.sv('<path d="M2500 1800H-900V944L0 894L770 842L794 784L1600 730L2500 678Z" fill="#030406"/><path d="M-900 936L0 886L762 835L786 777L1600 722L2500 670" fill="none" stroke="' + o.lc + '" stroke-width="7"/>' + word(1562, 838, 'end')) + '</div>'
+      + this.bars(o)
       + (o.big ? '<div class="cs-b" style="left:930px;top:' + (o.by || 424) + 'px"><img alt="" src="' + VGKit.simg('cbeam', '-120 -90 1100 260', () => '<defs><filter id="a" filterUnits="userSpaceOnUse" x="-120" y="-90" width="1100" height="260"><feGaussianBlur stdDeviation="22"/></filter><filter id="b" filterUnits="userSpaceOnUse" x="-120" y="-90" width="1100" height="260"><feGaussianBlur stdDeviation="4"/></filter></defs><path d="M-60 34H900" stroke="#f4ff5a" stroke-width="60" filter="url(#a)" opacity=".7"/><path d="M-60 40H900" stroke="#fffde0" stroke-width="8" filter="url(#b)"/>') + '">' + VGKit.sv((o.big[0] ? T(-40, -o.big[2] * .86, 42, o.big[0], { f: 'h', w: 9, c: '#fff36a' }) : '') + T(0, 0, o.big[2], o.big[1], { f: o.big[3] || 'h', b: o.big[3] === 'm' ? 600 : 800, w: o.big[2] * .15, c: 'url(#yl2)', sp: o.big[3] === 'm' ? null : -1 })) + '</div>' : '')
       + (o.panel ? '<div class="cs-p" style="top:' + (o.py || 500) + 'px">' + o.panel + '</div>' : '') + (o.buttons || '');
     const put = () => {
@@ -1108,10 +1166,58 @@ const Cut = {
     }
     if (o.ms) this.t = setTimeout(() => this.hide(), o.ms / S.speed);
   },
-  hide(now) { clearTimeout(this.t); this.id = (this.id || 0) + 1; const e = $('#cutsc'); cancelAnimationFrame(this.raf); if (e.hidden) return; const done = () => { e.hidden = true; e.innerHTML = ''; }; if (now || lowMotion()) return done(); e.classList.add('out'); const id = this.id; e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 / Math.min(S.speed, 6), fill: 'forwards' }).onfinish = () => { if (this.id === id) done(); }; },
+  hide(now) { if (Check.on) return Check.end(now); clearTimeout(this.t); this.id = (this.id || 0) + 1; const e = $('#cutsc'); cancelAnimationFrame(this.raf); if (e.hidden) return; const done = () => { e.hidden = true; e.innerHTML = ''; }; if (now || lowMotion()) return done(); e.classList.add('out'); const id = this.id; e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 / Math.min(S.speed, 6), fill: 'forwards' }).onfinish = () => { if (this.id === id) done(); }; },
 };
 /* effects in the panel: a drawn icon, the number, and a word under it */
 const cutFx = a => '<div class="cs-fx">' + a.map(([ic, n, t]) => '<span style="min-width:' + Math.max(170, 70 + String(n).length * 27) + 'px"><svg class="sv" width="10" height="10" aria-hidden="true">' + (ic === 's' ? VGKit.I.sword(0, -27, 54) : ic === 'c' ? VGKit.I.crit(27, 0, 58) : ic === 'heal' ? '<path d="M18 -26H36V-9H53V9H36V26H18V9H1V-9H18Z" fill="#66dca2" stroke="#000" stroke-width="6" paint-order="stroke" stroke-linejoin="round"/>' : '<g transform="translate(26 4) scale(1.7)">' + VGKit.I.hand() + '</g>') + '</svg><b>' + VGKit.sv(VGKit.TT(0, 0, 54, n, { f: 'p', i: 0, w: 9, c: '#ffe838' })) + '</b><i>' + esc(t) + '</i></span>').join('') + '</div>';
+/* ---- drive check and damage check on the table itself ----
+   The camera leans in to the deck between two black bars, goes on to the trigger check zone, the top card rises towards the camera, turns over and lands there; a trigger lights its frame up, its sign rises,
+   the vanguard of that player looks in from the left, and a streak of light carries the name. Then the camera goes back. A click or Space ends it at once. (The tall layout keeps the cut scene.) */
+const TZONE = [1180.7, 606, 0.8];
+const TRIG_COL = { crit: ['#ffe34d', '#fffbc0', 'CRITICAL'], draw: ['#ff5a48', '#ffe2d6', 'DRAW'], front: ['#3ea2ff', '#e0f2ff', 'FRONT'], heal: ['#5fe05a', '#eaffd0', 'HEAL'], over: ['#b07aff', '#f4e6ff', 'OVER'] };
+const Check = {
+  on: false, skipped: false, v: null, an: null, IN: 950, FLY: 430, HOLD: { trig: 1900, none: 1150 },
+  can() { return S.lay === 'land'; },
+  tf: v => 'translate(' + v.tx.toFixed(1) + 'px,' + v.ty.toFixed(1) + 'px) rotate(' + v.r.toFixed(2) + 'deg) scale(' + v.s.toFixed(3) + ') translate(' + (-v.cx).toFixed(1) + 'px,' + (-v.cy).toFixed(1) + 'px)',
+  /* the camera: the stage point (cx, cy) is shown at (tx, ty), turned by r, s times as large */
+  cam(to, sec, done) {
+    const c = $('#cam'); const a = this.v || { cx: to.cx, cy: to.cy, tx: to.cx, ty: to.cy, r: 0, s: 1 }; const old = this.an; const E = VGKit.M.easeInOut; c.style.transformOrigin = '0 0'; c.style.willChange = 'auto';
+    this.v = to; this.an = c.animate(VGKit.M.frames(1, 24, u => { const k = E(u), q = {}; for (const x in to) q[x] = mix(a[x], to[x], k); return { transform: this.tf(q) }; }), { duration: lowMotion() ? 1 : sec * 1000 / S.speed, fill: 'forwards' }); if (old) old.cancel(); if (done) this.an.onfinish = done;
+  },
+  start(e) {
+    if (this.on) this.end(true); clearTimeout(this.t); $('#stage').classList.remove('trg'); const L = LAY.land, drive = /^drive/.test(e.reason), p = e.p, far = p !== S.viewer; const c = e.snap.cards[e.iid]; this.on = true; this.skipped = false; this.trig = c ? C[c.no].trigger : null;
+    const d = scrOf(p, L.deck, 4), z = scrOf(p, TZONE, 4); this.z = z; this.drive = drive;
+    this.cam({ cx: d[0] * .6 + z[0] * .4, cy: d[1] * .6 + z[1] * .4, tx: far ? 740 : 860, ty: 440, r: -5, s: far ? 2.7 : 2.2 }, .4); $('#stage').classList.add('chk');
+    const o = $('#cutsc'); clearTimeout(Cut.t); Cut.id = (Cut.id || 0) + 1; o.getAnimations().forEach(a => a.cancel()); o.style.opacity = ''; o.className = 'chk'; o.hidden = false; const lc = drive ? '#c0142c' : '#1f55e0';
+    o.innerHTML = '<div class="ck-in"></div>' + Cut.bars({ title: drive ? 'DRIVE CHECK' : 'DAMAGE CHECK', tc: drive ? '#d568b6' : '#ff3b40', lc }); if (lowMotion()) return; const sp = S.speed;
+    o.querySelector('.cs-t').animate([{ transform: 'translate(-90px,-240px)' }, { transform: 'none' }], { duration: 300 / sp, easing: 'cubic-bezier(.2,.8,.2,1)' }); o.querySelector('.cs-d').animate([{ transform: 'translate(90px,240px)' }, { transform: 'none' }], { duration: 300 / sp, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    for (const q of ['.cs-t', '.cs-d']) o.querySelectorAll(q + ' .lt').forEach((t, i) => { t.animate([{ fillOpacity: 0 }, { fillOpacity: 0, offset: .9 }, { fillOpacity: 1 }], { duration: (200 + i * 24) / sp }); t.animate([{ fillOpacity: 0, fill: '#fff' }, { fillOpacity: 1, fill: '#fff' }], { duration: 170 / sp, delay: (820 + i * 26) / sp }); });
+  },
+  /* the camera goes on to the check zone while the card is in the air */
+  pan() { this.cam({ cx: this.z[0], cy: this.z[1], tx: this.trig ? 1060 : 800, ty: this.trig ? 400 : 430, r: -6, s: 3.1 }, .36); },
+  /* o: t trigger · vg number of the vanguard · fx short lines · cnt which check this is · res what happens to the card without a trigger */
+  show(o) {
+    const box = $('#cutsc .ck-in'); if (!box) return; const T = VGKit.TT, I = VGKit.I, M = VGKit.M, sp = S.speed, low = lowMotion(); const go = (q, f, opt) => { if (!low) box.querySelectorAll(q).forEach((n, i) => n.animate(f, Object.assign({ fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' }, opt, { duration: opt.duration / sp, delay: ((opt.delay || 0) + i * (opt.gap || 0)) / sp }))); };
+    if (!o.t) { box.innerHTML = '<div class="ck-n no"><b>' + esc(o.res) + '</b><span>' + esc(o.cnt) + '</span></div>'; go('.ck-n', [{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], { duration: 260 }); wave(this.z[0], this.z[1], '#dfe6ee', .32, { soft: true }); return; }
+    const [col, pale, name] = TRIG_COL[o.t]; $('#stage').style.setProperty('--tc', col); $('#stage').classList.add('trg');
+    const mark = o.t === 'crit' ? I.crit(0, -8, 62) : o.t === 'heal' ? '<path transform="translate(-27 -8)" d="M18 -26H36V-9H53V9H36V26H18V9H1V-9H18Z" fill="#fff" stroke="#0a2a10" stroke-width="6" paint-order="stroke" stroke-linejoin="round"/>' : o.t === 'draw' ? '<g transform="translate(4 -2) scale(1.55)">' + I.hand() + '</g>' : o.t === 'front' ? I.sword(-30, -38, 60) : '<path d="M0 -44L10 -18L38 -20L18 0L30 26L0 12L-30 26L-18 0L-38 -20L-10 -18Z" fill="#fff" stroke="#24104a" stroke-width="6" paint-order="stroke" stroke-linejoin="round"/>';
+    const sign = VGKit.sv('<path d="' + VGKit.hex(0, -4, 66) + '" fill="#05070b" fill-opacity=".82" stroke="' + col + '" stroke-width="5"/><path d="' + VGKit.hex(0, -4, 56) + '" fill="' + col + '" fill-opacity=".28" stroke="' + pale + '" stroke-width="1.500"/>' + mark + T(0, 84, 30, name, { f: 'h', a: 'middle', w: 7, c: pale }));
+    box.innerHTML = (o.vg ? '<div class="ck-v ' + (this.drive ? 'dr' : 'dm') + '"><div>' + staticCard(o.vg, true) + '</div></div>' : '')
+      + '<i class="ck-l"></i><div class="ck-i"><div class="g">' + sign + '</div><div class="g">' + sign + '</div><div>' + sign + '</div></div>'
+      + '<div class="ck-g">' + VGKit.sv('<defs><linearGradient id="tgc" x1="0" y1="0" x2="0" y2="1"><stop offset=".2" stop-color="' + pale + '"/><stop offset=".85" stop-color="' + col + '"/></linearGradient></defs>' + T(-46, -78, 40, 'GET TRIGGER', { f: 'h', w: 9, c: pale }) + T(0, 0, 88, TRIG_CUT[o.t][0], { f: 'h', w: 13, c: 'url(#tgc)', sp: -1 })) + '</div>'
+      + '<div class="ck-n"><b>' + o.fx.map(esc).join('<i></i>') + '</b><span>' + esc(o.cnt) + '</span></div>';
+    go('.ck-v', [{ transform: 'translateX(-760px)' }, { transform: 'none' }], { duration: 240 }); go('.ck-l', [{ transform: 'rotate(-5deg) scale(0,.2)', opacity: 1 }, { transform: 'rotate(-5deg) scale(1,1.7)', opacity: 1, offset: .5 }, { transform: 'rotate(-5deg)', opacity: 1 }], { duration: 380 });
+    go('.ck-g', [{ transform: 'translateX(420px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: 90 }); go('.ck-n', [{ opacity: 0, transform: 'translateX(80px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 260 });
+    go('.ck-i > div:last-child', [{ transform: 'translateY(70px) scale(.4)', opacity: 0, filter: 'brightness(4)' }, { transform: 'translateY(0) scale(1.12)', opacity: 1, filter: 'brightness(2.4)', offset: .55 }, { transform: 'none', opacity: 1, filter: 'none' }], { duration: 420 });
+    go('.ck-i > .g', [{ transform: 'scale(1)', opacity: 0 }, { transform: 'translateY(6px) scale(1.05)', opacity: .5, offset: .15 }, { transform: 'translateY(34px) scale(1.3)', opacity: 0 }], { duration: 900, delay: 330, gap: 240 });
+    const [x, y] = this.z; wave(x, y, col, .46, { soft: true }); if (!low) FXC.add({ x: x - 26, y: y - 8, sec: 1.5, draw(c, t) { const r = VGKit.rnd(77); for (let i = 0; i < 26; i++) { const a = r() * 6.28, s = 20 + r() * 80, k = t / (.7 + r() * .8), q = .8 + r() * 1.5; if (k > 1) { r(); continue; } c.globalAlpha = (1 - k) * .95; c.fillStyle = r() < .4 ? '#fff' : col; c.beginPath(); c.arc(Math.cos(a) * s * k ** .6, Math.sin(a) * s * .6 * k ** .6 - 22 * k, q, 0, 6.3); c.fill(); } c.globalAlpha = 1; } });
+  },
+  end(now) {
+    if (!this.on) return; this.on = false; this.skipped = true; const st = $('#stage'), c = $('#cam'), v = this.v; const o = $('#cutsc'); clearTimeout(this.t); const bare = () => { if (!this.on) st.classList.remove('chk', 'trg'); }; const shut = () => { o.hidden = true; o.className = ''; o.innerHTML = ''; }; const rest = () => { if (this.on) return; if (this.an) this.an.cancel(); this.an = this.v = null; c.style.transformOrigin = c.style.willChange = ''; };
+    if (now || lowMotion() || !v) { bare(); shut(); return rest(); }
+    this.t = setTimeout(bare, 340 / S.speed); this.cam({ cx: v.cx, cy: v.cy, tx: v.cx, ty: v.cy, r: 0, s: 1 }, .5, rest); c.style.willChange = 'transform'; const id = Cut.id = (Cut.id || 0) + 1; o.classList.add('out'); o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 / S.speed, fill: 'forwards' }).onfinish = () => { if (Cut.id === id) { shut(); o.getAnimations().forEach(x => x.cancel()); } };
+  },
+};
 const TRIG_CUT = { crit: ['Critical Trigger', 'amber'], draw: ['Draw Trigger', 'coral'], front: ['Front Trigger', 'sky'], heal: ['Heal Trigger', 'mint'], over: ['Over Trigger', 'lav'] };
 const CUT_MS = { trig: 2500, none: 1500, persona: 2900 };
 function cutCheck(e) {
@@ -1119,6 +1225,7 @@ function cutCheck(e) {
   let of = ''; if (drive && b && S.game.cards[b.attacker]) { try { const m = S.game.stat(S.game.cards[b.attacker]).drive; if (m >= n) of = ' จาก ' + m; } catch (x) { /* the unit has left the field */ } }
   const cnt = drive ? 'ไดรฟ์ใบที่ ' + n + of : (me ? 'คุณ' : S.mode === 'solo' ? sn.players[e.p].name : 'คู่แข่ง') + 'รับดาเมจ ' + (sn.players[e.p].damage.length + 1);
   const pick = 'ยูนิทที่เลือก'; const F = { crit: [['c', '+1', pick], ['s', pw, pick]], draw: [['h', '+1', 'จั่วการ์ด'], ['s', pw, pick]], front: [['s', pw, 'แถวหน้าทุกใบ']], heal: sn.players[e.p].damage.length && sn.players[e.p].damage.length >= sn.players[1 - e.p].damage.length ? [['heal', '-1', 'ฮีลดาเมจ'], ['s', pw, pick]] : [['s', pw, pick]], over: [['h', '+1', 'จั่วการ์ด'], ['s', '+100000000', pick]] };
+  if (Check.can()) { if (!Check.on) return; const v = sn.cards[sn.players[e.p].circles.V]; const nm = { c: 'คริติคอล ', s: 'พลัง ', h: 'จั่ว ', heal: 'ฮีลดาเมจ ' }; return Check.show({ t, vg: v && v.no, cnt, res: drive ? 'ไม่มีทริกเกอร์ เข้ามือ' : 'ไม่มีทริกเกอร์', fx: t ? F[t].map(x => nm[x[0]] + (x[0] === 'h' ? x[1].slice(1) + ' ใบ' : x[0] === 'heal' ? '1 ใบ' : x[1])) : [] }); }
   Cut.show({ title: drive ? 'DRIVE CHECK' : 'DAMAGE CHECK', tc: drive ? '#d568b6' : '#ff3b40', lc: drive ? '#c0142c' : '#1f55e0', wheel: t ? TRIG_CUT[t][1] : drive ? 'silver' : 'coral', no: e.no, sd: 3 + n * 2, ms: t ? CUT_MS.trig : CUT_MS.none,
     big: t ? ['GET TRIGGER', TRIG_CUT[t][0], 75] : null, py: t ? 500 : 390, panel: t ? cutFx(F[t]) + '<p class="n">' + esc(cnt) + '</p>' : '<p class="t">' + (drive ? 'ไม่มีทริกเกอร์ เข้ามือ' : esc(cnt)) + '</p><p class="n">' + (drive ? esc(cnt) : 'ไม่มีทริกเกอร์') + '</p>' });
 }
@@ -1146,7 +1253,7 @@ function dur(e) {
   let d;
   switch (e.t) {
     case 'move': d = e.reason === 'draw' ? (S.snap && S.snap.turnNo === 0 ? 70 : 220) : e.reason === 'guardEnd' ? 70 : /Check$/.test(e.reason) ? 110 : e.reason === 'mulligan' ? 90 : e.reason === 'ride' && e.to === 'VC' ? 750 : e.to === 'RC' && e.from !== 'RC' ? 560 : e.to === 'GC' ? 320 : e.to === 'damage' ? 460 : 280; break;
-    case 'check': d = e.trigger ? CUT_MS.trig : CUT_MS.none; break;
+    case 'check': d = Check.can() ? (Check.on ? Check.HOLD[e.trigger ? 'trig' : 'none'] : 0) : e.trigger ? CUT_MS.trig : CUT_MS.none; break;
     case 'attack': d = 650; break; case 'result': d = 1500; break; case 'ability': d = 760; break; case 'stand': d = e.iid != null && S.snap && S.snap.phase !== 'stand' ? 260 : 50; break;
     case 'phase': d = e.phase === 'stand' || e.phase === 'draw' || e.phase === 'mulligan' ? 140 : e.phase === 'battle' ? 520 : 300; break;
     case 'turn': d = 1050; break; case 'mod': d = 240; break; case 'cost': case 'energy': d = 220; break;
@@ -1162,7 +1269,7 @@ function fx(e) {
   const L = LAY[S.lay]; const sn = e.snap; const side = p => (p === S.viewer ? 'me' : 'opp'); const K = L.bk ? 1 : 0.6;
   const at = (q, col, k, o) => wave(q[0], q[1], col, (k || 1) * K * (q[2] || 1), o); const card = (iid, col, k) => { const p = S.pl[iid]; if (p) wave(p.x, p.y, col, (k || .7) * K * (p.k || 1), { soft: true }); };
   switch (e.t) {
-    case 'turn': cutin('TURN ' + e.n, whoseTurn(sn, e.p), side(e.p), 1000); logLine('เทิร์น ' + e.n + ' ' + sn.players[e.p].name, 't'); break;
+    case 'turn': Glow.surge(); cutin('TURN ' + e.n, whoseTurn(sn, e.p), side(e.p), 1000); logLine('เทิร์น ' + e.n + ' ' + sn.players[e.p].name, 't'); break;
     case 'standup': cutin('FIGHT!', 'เริ่มไฟท์', 'me', 1100); break;
     case 'phase': if (PH_TH[e.phase] && sn.turnNo > 0 && !(e.phase === 'battle' && sn.turnNo === 1)) cutin(PH_BIG[e.phase], PH_TH[e.phase] + ' ' + whoseTurn(sn, e.p), side(e.p), 1100); break;
     case 'persona': cutPersona(e); break;
@@ -1213,10 +1320,13 @@ async function play(events) {
       snd(e); await sleep((700 + 120 * nos.length) / S.speed); continue;
     }
     if (e.t === 'look') { S.snap = e.snap; render(); const mine = S.mode !== 'online' || e.own === S.seat; const nos = (e.iids || []).map(i => e.snap.cards[i] && e.snap.cards[i].no).filter(Boolean); if (mine && nos.length) showCards('ดูการ์ดบนสุดของเด็ค', nos, e.snap.players[e.own].name); else if (nos.length) logLine(e.snap.players[e.p].name + ' ดูการ์ดบนสุดของเด็ค ' + nos.length + ' ใบ', 'p' + e.p); await sleep(250 / S.speed); continue; }
+    if (e.t === 'move' && /Check$/.test(e.reason) && Check.can()) {   // the scene starts before the card leaves the deck
+      Check.start(e); await nap(Check.IN / S.speed); if (S.game !== g) return; if (Check.on) Check.pan(); S.snap = e.snap; render(); snd(e); if (Check.on) await nap(Check.FLY / S.speed); if (S.game !== g) return; continue;
+    }
     S.snap = e.snap;
     if (S.mode === 'solo' && S.view === 'auto' && e.t === 'turn' && S.viewer !== e.p) { S.viewer = e.p; buildZones(); }
     render(); fx(e); if (e.t === 'result') setTimeout(() => snd(e), HIT_AT * 1000 / S.speed); else snd(e);
-    await (e.t === 'check' || e.t === 'persona' ? nap : sleep)(dur(e));
+    await (e.t === 'check' || e.t === 'persona' ? nap : sleep)(dur(e)); if (e.t === 'check' && Check.on) { Check.end(); await sleep(320 / S.speed); }
   }
 }
 

@@ -41,6 +41,11 @@ Order (one commit each; section 8 of the brief):
 - [x] 7a. Last old-look windows redrawn (picker, deck viewer, do it by hand), old style sheet removed
 - [x] 7b. Full check of section 9 of the brief: all tests pass, 4 window sizes and 8 field colours looked at, 101-128 fps at 1920x1080. `mobupd` needs a build with `VG_VERSION=1.0.5`
 - [x] Account server (free Supabase plan) had been paused for lack of use, restored 2026-12-26 with all data. `tools/keepalive.mjs` + `.github/workflows/keepalive.yml` ask it something every 2 days (works once it is on `main`; GitHub switches the timer off after 60 days without a commit)
+- [x] Owner's review, round 2 (2026-12-26):
+  - Yellow frames glow (`--neon`, `@keyframes neon`; `.bx6.on`, `.mbox`, `.card.can/.act`). The field lives: `Glow` in `src/ui.js` mixes six drawn light pictures (`VGKit.FIELD_LIGHT`) on one canvas, circles turn slowly; off with `still-field` or reduced motion
+  - Hand back to the first approved design; it no longer covers a question (`#cards.asked`, right limit in `LAY.land.hand`)
+  - Drive / damage check on the land table = `Check` (camera turns in on the deck, the card flips into the trigger zone, sign and light of the trigger; click or Space goes on). The old `Cut.show` scene stays for the tall layout
+  - Card pictures: cards in sight are loaded first (`onScreen`, `pumpAuto`, 12 at once, 6 for preloading), a slow site gives its place away after 6 s, a card that got nothing is tried once more after 20 s, the chosen decks are fetched from the home page on (`deckWarm`). Real bug fixed: `autoDone` started its timer over with every arrival, so finished pictures stayed hidden until the stream paused
 - [ ] 7c. Waiting for the owner: merge / push / release ONLY when the owner says so
 
 ## Done

@@ -31,6 +31,8 @@ const FIELD = {
   purple: { g: '#050208', r: '#c79bff', far: '#ff7a5a', l: '#8fe0ff', n: 'ม่วง' }, orange: { g: '#020607', r: '#ff9c5a', far: '#ff7a5a', l: '#ffb070', n: 'ส้ม' },
   white: { g: '#aeb6c2', r: '#2c3442', far: '#3a4454', l: '#3a4454', n: 'ขาวดำ' }, pink: { g: '#d79ab4', r: '#c2447a', far: '#b03a70', l: '#b03a70', n: 'ชมพู' },
 };
+/* the light that runs over the field's honeycomb */
+const FIELD_LIGHT = { green: '#4dff8e', blue: '#4ab0ff', red: '#ff5a3c', gold: '#ffc640', purple: '#b070ff', orange: '#ff9440', white: '#ffffff', pink: '#ffffff' };
 const NATION_FIELD = { 'Dragon Empire': 'red', 'Dark States': 'purple', 'Brandt Gate': 'blue', 'Keter Sanctuary': 'gold', 'Stoicheia': 'green', 'Lyrical Monasterio': 'pink' };
 
 /* ---------- shapes ---------- */
@@ -159,5 +161,5 @@ const M = {
   frames(sec, n, make) { const a = []; for (let i = 0; i <= n; i++) a.push(Object.assign({ offset: i / n }, make(sec * i / n))); return a; },
 };
 if (!document.getElementById('kitDefs')) document.body.insertAdjacentHTML('afterbegin', DEFS);
-window.VGKit = { rnd, esc, art, simg, PL, FIELD, NATION_FIELD, seg, hex, wheel, circleRing, FX, TT, sv, I, li, COST, key, frame, M, clamp };
+window.VGKit = { rnd, esc, art, simg, PL, FIELD, FIELD_LIGHT, NATION_FIELD, seg, hex, wheel, circleRing, FX, TT, sv, I, li, COST, key, frame, M, clamp };
 })();
