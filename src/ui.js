@@ -29,9 +29,9 @@ const LAY = {
     W: 1600, H: 900, cx: 800, hy: 846, th: 40, D: 1267.15, oy: 97.9, BW: 1544, BH: 1212.5, cs: 1.067, vs: 1.113, cd: 172, cdv: 204, bk: 1.13529,
     circles: { V: [772, 802], FL: [504, 802], FR: [1040, 802], BL: [504, 1047], BC: [772, 1047], BR: [1040, 1047], V2: [842, 745] },
     deck: [1240, 802, 0.84], drop: [1240, 1047, 0.84], ride: [1392, 802, 0.84], bind: [1392, 1047, 0.84],
-    order: { x: 214, y: 758, s: 0.7, step: 25, box: [263, 758, 188, 118] }, damage: { x: 263, y: 972, step: 52, s: 0.908, box: [263, 999, 139, 179] }, crest: [1330, 606, 0.44], crestBox: [1360, 606, 127, 77],
+    order: { x: 214, y: 758, s: 0.7, step: 25, box: [263, 758, 188, 118] }, damage: { x: 263, y: 972, step: 52, s: 0.908, box: [263, 999, 139, 179] }, crest: [1356, 602, 1.04], crestBox: [1360, 606, 127, 77],
     gc: { y: 606, s: 0.908, step: 109, w: 520, h: 140 },
-    hand: { s: 1.1, y: 873, up: 832 }, trigger: [1330, 480, 1.5], plate: [108, 790], oppPlate: [1240, 130],
+    hand: { s: 0.95, y: 827, up: 827 }, trigger: [1330, 480, 1.5], plate: [108, 790], oppPlate: [1240, 130],
   },
   port: {
     W: 720, H: 1280, cx: 360, hy: 966, th: 24, D: 2100, oy: 250, BW: 700, BH: 830, cs: 0.9, cd: 124,
@@ -107,8 +107,11 @@ function autoPath(d) {
 let AMAP = null, aSave = 0; const AKEEP = {}; const ANO = {}; const AKEYS = new Set();
 function amap() { if (!AMAP) { const m = store.get('vg.imgMap'); AMAP = m && typeof m === 'object' ? m : {}; } return AMAP; }
 const autoKey = d => d.name + (d.jimg ? '|' + d.jimg : d.official ? '|' + d.official : '');   // a same-name remake (icon card) has its own picture
+/* token cards: the picture file of the Japanese list for each token the game can make (only the address; the picture stays on the official site) */
+const TOKIMG = { 'Shadow Army': 'D-SS08/dss08_024', Plant: 'DZ-BT10/dzbt10_347', Blast: 'DZ-SS08/dzss08_043', 'Almajest Celestage': 'DZ-BT16/dzbt16_246', 'Demon Wolf, Fenrir': 'DZ-TB03/dztb03_280', 'Great Magick Caster of Transitory, Zerith "Fantôme"': 'D-PR/dpr_1673', 'Moon Gate': 'DZ-BT17/dzbt17_352', 'Erosion Fantôme Cage': 'DZ-BT17/dzbt17_351' };
 function autoImg(d) {
-  if (!LOCAL || d.type === 'token') return null;
+  if (LOCAL && !d.jimg && TOKIMG[d.name]) d.jimg = TOKIMG[d.name];
+  if (!LOCAL || (d.type === 'token' && !d.jimg)) return null;
   const key = autoKey(d); if (AUTO[key] !== undefined) return AUTO[key] || null;
   ANO[key] = d.no;
   const path = autoPath(d); const safe = d.name.replace(/[\\/:*?"<>|]/g, '').trim(); const tries = [];
@@ -198,7 +201,21 @@ function faceHTML(d) {
     + (d.trigger ? '<b class="cf-t">' + TRIG[d.trigger] + '</b>' : '')
     + '<div class="cf-b"><span class="cf-n' + (dn(d).split(/\s/).some(w => w.length > 16) ? ' lw' : '') + '">' + esc(dn(d)) + '</span><span class="cf-st">' + (stats || '<em>' + esc(kw) + '</em>') + '</span></div></div>';
 }
-function staticCard(no, up, cls) { return '<div class="card nomove ' + (up === false ? '' : 'up ') + (cls || '') + '"><div class="in"><div class="cb"></div>' + faceHTML(C[no]) + '</div></div>'; }
+/* is the picture lying or standing? (crest cards are printed sideways) */
+document.addEventListener('load', e => { const i = e.target; if (i.classList && i.classList.contains('cf-img') && i.naturalWidth) { i.classList.toggle('wide', i.naturalWidth > i.naturalHeight); i.classList.toggle('tall', i.naturalWidth <= i.naturalHeight); } }, true);
+const lying = no => !!C[no] && C[no].type === 'crest';
+function lockHTML() {
+  const c = '#b18cff', d = '#ff4f8b'; const ring = VGKit.simg('lockr', '-88 -88 176 176', () => { let g = '<circle r="80" fill="none" stroke="#0b0614" stroke-width="11" opacity=".75"/><circle r="80" fill="none" stroke="' + c + '" stroke-width="1.6"/><circle r="66" fill="none" stroke="' + d + '" stroke-width="1.4" stroke-dasharray="3 4"/>'; for (let i = 0; i < 12; i++) g += '<path d="' + VGKit.seg(84, 76, i * 30 + 3, i * 30 + (i % 3 ? 17 : 26)) + '" fill="' + (i % 3 ? c : '#fff') + '"/>'; for (let i = 0; i < 4; i++) g += '<path transform="rotate(' + i * 90 + ')" d="M0 -87l7 13H-7Z" fill="' + d + '"/>'; return g; });
+  const band = VGKit.simg('lockb', '-88 -88 176 176', () => [34, -34].map(a => '<g transform="rotate(' + a + ')"><path d="M-9 -76H9V76H-9Z" fill="#0b0614" fill-opacity=".9" stroke="' + c + '" stroke-width="1.6"/>' + Array.from({ length: 9 }, (x, i) => '<path d="M-5 ' + (-66 + i * 16.5) + 'l5 5 5 -5" fill="none" stroke="' + d + '" stroke-width="2.2"/>').join('') + '</g>').join('') + '<path d="M0 -25L22 -12.5V12.5L0 25L-22 12.5V-12.5Z" fill="#0b0614" stroke="#fff" stroke-width="2"/><path d="M-6 -3V-8a6 6 0 0 1 12 0V-3" fill="none" stroke="' + d + '" stroke-width="3"/><path d="M-9.5 -3H9.5V11H-9.5Z" fill="' + d + '"/><path d="M-1.4 1H1.4V7H-1.4Z" fill="#fff"/>');
+  return '<img alt="" class="r" src="' + ring + '"><img alt="" src="' + band + '">';
+}
+/* locking: the ring closes on the card; unlocking: it flies open */
+function lockFx(el, on, p, quiet) {
+  let k = el.querySelector('.lk'); const M = VGKit.M;
+  if (on) { if (!k) { k = document.createElement('div'); k.className = 'lk'; k.innerHTML = lockHTML(); el.firstChild.appendChild(k); } if (quiet) return; if (!lowMotion()) k.animate(M.frames(.62, 24, t => ({ transform: 'rotate(' + (-150 * (1 - M.easeOut(t / .5))).toFixed(1) + 'deg) scale(' + (1 + 1.5 * (1 - M.spring(t, .62, 13))).toFixed(3) + ')', opacity: VGKit.clamp(t / .1) })), { duration: 620 / S.speed }); wave(p.x, p.y, '#b18cff', .9 * (p.k || 1), { delay: .2 }); return; }
+  if (!k) return; if (quiet || lowMotion()) return k.remove(); k.animate(M.frames(.5, 20, t => ({ transform: 'rotate(' + (110 * M.easeOut(t / .5)).toFixed(1) + 'deg) scale(' + (1 + 1.1 * M.easeOut(t / .5)).toFixed(3) + ')', opacity: 1 - VGKit.clamp(t / .45) })), { duration: 500 / S.speed, fill: 'forwards' }).onfinish = () => k.remove(); wave(p.x, p.y, '#ffe34d', .9 * (p.k || 1));
+}
+function staticCard(no, up, cls) { return '<div class="card nomove ' + (up === false ? '' : 'up ') + (lying(no) ? 'ls ' : '') + (cls || '') + '"><div class="in"><div class="cb"></div>' + faceHTML(C[no]) + '</div></div>'; }
 
 /* ================= home: the wheel carries the menu ================= */
 const PAGE_BG = { home: 'bg/lobby', bot: 'bg/bot', solo: 'bg/solo', online: 'bg/online' }; const PAGE_T = { bot: 'สู้กับบอท', solo: 'คุมเองสองฝั่ง', online: 'เล่นกับเพื่อน' };
@@ -461,10 +478,10 @@ function buildZones() {
     for (const [z, lb] of [['deck', 'เด็ค'], ['drop', 'ดรอปโซน'], ['ride', 'ไรด์เด็ค'], ['bind', 'ไบนด์โซน']].concat(SMALL.map(z => [z, SMALL_NAME[z]]))) {
       const sm = SMALL.includes(z); if (sm && K && S.slot[p][z] == null) continue;
       const Z = zoneAt(L, p, z); const [x, y] = mirB(p, Z); const s = Z[2]; const m = sm ? 10 : 13;
-      h += box('pile' + (sm ? ' sm' : '') + o, x, y, 100 * s + m, 140 * s + m, at + ' data-z="' + z + '" id="zn-' + p + '-' + z + '" title="' + lb + '"', '');
+      h += box('pile' + (sm ? ' sm' : '') + o, x, y, 100 * s + m, 145.7 * s + m, at + ' data-z="' + z + '" id="zn-' + p + '-' + z + '" title="' + lb + '"', '');
     }
-    { const O = L.order; const B = O.box || [O.x + O.step * 2, O.y, 100 * O.s + O.step * 4 + 12, 140 * O.s + 12]; const [x, y] = mirB(p, B); h += box('pile' + o, x, y, B[2], B[3], at + ' data-z="order" id="zn-' + p + '-order" title="ออเดอร์โซน"', ''); }
-    { const D = L.damage; const B = D.box || [D.x, D.y + D.step * 2.5, 140 * D.s + 14, D.step * 5 + 100 * D.s + 14]; const [x, y] = mirB(p, B); h += box('pile dmg' + o, x, y, B[2], B[3], at + ' data-z="damage" title="ดาเมจโซน"', ''); }
+    { const O = L.order; const B = O.box || [O.x + O.step * 2, O.y, 100 * O.s + O.step * 4 + 12, 145.7 * O.s + 12]; const [x, y] = mirB(p, B); h += box('pile' + o, x, y, B[2], B[3], at + ' data-z="order" id="zn-' + p + '-order" title="ออเดอร์โซน"', ''); }
+    { const D = L.damage; const B = D.box || [D.x, D.y + D.step * 2.5, 145.7 * D.s + 14, D.step * 5 + 100 * D.s + 14]; const [x, y] = mirB(p, B); h += box('pile dmg' + o, x, y, B[2], B[3], at + ' data-z="damage" title="ดาเมจโซน"', ''); }
   }
   $('#zones').innerHTML = h;
   $('#plates').innerHTML = [0, 1].map(p => '<div class="plate co ' + (p === S.viewer ? 'bl me' : 'tr opp') + '" id="pl-' + p + '"></div>').join('');
@@ -481,7 +498,7 @@ function placements(sn) {
     P.soul.forEach((iid, i) => { out[iid] = B(p, [L.circles.V[0], L.circles.V[1]], { s: vs, h: 1, z: 60 + i, soul: true, under: true }); });
     const n = P.hand.length;
     if (land) {   // our hand: bottom centre, sunk by half until it is time to choose from it; the opponent's cards wait beyond the far edge (their number is on the plate)
-      if (mine) { const H = L.hand; const x0 = S.plateR || 668, x1 = 1160 + S.ex; const room = x1 - x0 - 110; const step = n > 1 ? Math.min(92, room / (n - 1)) : 0; const c = (x0 + x1) / 2; const sx = n > 1 && step * (n - 1) < 368 ? c - step * (n - 1) / 2 : x0 + 55; const y = (S.handUp ? H.up : H.y) + S.ey;
+      if (mine) { const H = L.hand; const x0 = S.plateR || 668, x1 = 1160 + S.ex; const room = x1 - x0 - 110; const step = n > 1 ? Math.min(98, room / (n - 1)) : 0; const c = (x0 + x1) / 2; const sx = n > 1 && step * (n - 1) < 368 ? c - step * (n - 1) / 2 : x0 + 55; const y = (S.handUp ? H.up : H.y) + S.ey;
         P.hand.forEach((iid, i) => { out[iid] = { x: sx + step * i, y, s: H.s, r: 0, z: 300 + i }; }); }
       else P.hand.forEach((iid, i) => { out[iid] = { x: 800 + (i - (n - 1) / 2) * 60, y: -130 - S.ey, s: 0.8, r: 180, z: 300 + i }; });
     } else {
@@ -593,7 +610,7 @@ function render() {
   if (LAY[S.lay].bk && smallSlots(sn)) buildZones();
   S.handUp = handWanted(sn); S.plateR = plateRight(sn);
   const L = LAY[S.lay]; const pl = S.pl = placements(sn); const mk = marks(); const cf = $('#cfield'), ch = $('#chand'); const b = sn.battle; const src = S.src;
-  $('#cards').classList.toggle('pick', S.handUp); $('#cards').style.setProperty('--lift', S.handUp ? '-22px' : '-62px');
+  $('#cards').classList.toggle('pick', S.handUp); $('#cards').style.setProperty('--lift', '-26px');
   $('#stage').classList.toggle('fighting', sn.phase === 'battle' || !!b);
   for (const iid in sn.cards) {
     const c = sn.cards[iid]; const p = pl[iid]; if (!p) continue;
@@ -608,11 +625,12 @@ function render() {
     const up2 = i => b && (i === b.attacker || i === b.booster);   // the two units of this attack are shown standing until the attack is over
     const rest = up2(+iid) || (p.soul && up2(sn.players[c.owner].circles.V)) || (p.host && up2(p.host)) ? false : p.soul ? !!(sn.cards[sn.players[c.owner].circles.V] || {}).rest : p.host ? !!(sn.cards[p.host] || {}).rest : c.rest;
     if (!!rest !== !!el._rest) { el._rest = rest; if (onfield && !S.jump && !born) { const back = /^B/.test(c.pos || ''); const M = VGKit.M; el.firstChild.animate(M.frames(0.95, 24, t => { const k = M.rest(t, back); return { transform: 'rotate(' + (rest ? 90 * (1 - k) : 90 * k).toFixed(2) + 'deg)' }; }), { duration: 950 / S.speed }); } }
-    let cls = 'card' + (p.flat ? ' flat' : '') + (up ? ' up' : '') + (rest ? ' rest' : '') + (c.locked ? ' locked' : '') + (c.offw && up ? ' offw' : '') + (onfield && up ? ' onfield' : '') + (c.zone === 'hand' ? ' inhand' : '') + (c.zone === 'gzone' ? ' gz' : '') + (c.zone === 'VC' ? ' vg' : '') + (c.zone === 'trigger' ? ' checking' : '') + (c.owner === S.viewer ? ' mine' : '') + (p.under ? ' under' : '') + (p.edge ? ' edge' : '');
+    let cls = 'card' + (p.flat ? ' flat' : '') + (up ? ' up' : '') + (rest ? ' rest' : '') + (c.locked ? ' locked' : '') + (lying(c.no) ? ' ls' : '') + (c.offw && up ? ' offw' : '') + (onfield && up ? ' onfield' : '') + (c.zone === 'hand' ? ' inhand' : '') + (c.zone === 'gzone' ? ' gz' : '') + (c.zone === 'VC' ? ' vg' : '') + (c.zone === 'trigger' ? ' checking' : '') + (c.owner === S.viewer ? ' mine' : '') + (p.under ? ' under' : '') + (p.edge ? ' edge' : '');
     if (b) cls += b.attacker === +iid ? ' at-f' : b.booster === +iid ? ' at-b' : b.target === +iid ? ' at-t' : '';
     if (mk.cards[iid]) cls += ' ' + mk.cards[iid];
     if (S.asking === +iid) cls += ' asking';
     if (el.className !== cls) el.className = cls;
+    if (!!c.locked !== !!el._lk) { el._lk = !!c.locked; lockFx(el, el._lk, p, S.jump || born); }
   }
   for (const iid in S.els) if (!sn.cards[iid]) { const el = S.els[iid]; el.classList.add('gone'); delete S.els[iid]; setTimeout(() => el.remove(), 320); }
   renderTags(sn, pl); renderPlates(sn); renderSoulBtn(sn);
@@ -651,7 +669,7 @@ function renderTags(sn, pl) {
     if (P.damage.length) { if (me) wide('dmg', 188, 952, 'DAMAGE', P.damage.length); else num('dmg', [L.damage.box[0], L.damage.box[1]], 82, 6, 'DAMAGE', P.damage.length); }
     if (P.order.length) { if (me) wide('ord', 160, 698, 'ORDER', P.order.length); else num('ord', [L.order.box[0], L.order.box[1]], 112, 10, 'ORDER', P.order.length); }
     for (const z of SMALL) { const n = (P[z] || []).length; if (n) num(z, zoneAt(L, p, z), 10, 24, SMALL_NAME[z], n); }
-    if (P.crest.length) { const q = mirB(p, [L.crestBox[0], L.crestBox[1]]); const s = bscr(q[0] + 8, q[1], 5); const e = P.energy; let h = ''; if (e > 3) h = I.orb(10, 0, 17) + T(34, 14, 40, e, { f: 'p', i: 0, c: '#ffe838', w: 8 }); else for (let i = 0; i < e; i++) h += I.orb(i * 27 - 6, 0, 14); set('en' + p, s[0], s[1], K * 1.1 * s[2], svg(h), 'tg'); }
+    if (P.crest.length) { const q = mirB(p, [L.crestBox[0], L.crestBox[1]]); const s = bscr(q[0], q[1] + (p === S.viewer ? 1 : -1) * 34, 5); const e = P.energy; let h = ''; if (e > 3) h = I.orb(24, 0, 15) + T(44, 12, 34, e, { f: 'p', i: 0, c: '#ffe838', w: 8 }); else for (let i = 0; i < e; i++) h += I.orb(i * 24 + 6, 0, 12); set('en' + p, s[0], s[1], K * 1.1 * s[2], svg(h), 'tg'); }
   }
   // markers lying on circles (Dragontree, Infinity Eyes…): a small plate at the corner of the circle
   if (sn.markers && sn.markers.length) {
@@ -856,13 +874,14 @@ function boldText(t) {
 const COSTS = [[/^เคาน์เตอร์บลาสต์ (\d+)$/, 'CB'], [/^โซลบลาสต์ (\d+)$/, 'SB'], [/^เอเนอร์จีบลาสต์ (\d+)$/, 'EB'], [/^ทิ้งการ์ด (\d+) ใบ จากมือ$/, 'DISC'], [/^เรสต์ยูนิทนี้$/, 'REST']];
 function costHTML(t) {
   const parts = t.split(/ \+ | · /).map(x => x.trim()); let known = false;
-  const h = parts.map(x => { for (const [re, k] of COSTS) { const m = re.exec(x); if (m) { known = true; const n = +(m[1] || 1); return VGKit.COST[k].repeat(k === 'REST' ? 1 : Math.min(n, 5)) + '<span>' + esc(x) + '</span>'; } } return '<span>' + esc(x) + '</span>'; });
+  const h = parts.map(x => { for (const [re, k] of COSTS) { const m = re.exec(x); if (m) { known = true; const n = +(m[1] || 1); return VGKit.COST[k].repeat(k === 'REST' ? 1 : n > 5 ? 1 : n) + '<span>' + esc(x) + '</span>'; } } return '<span>' + esc(x) + '</span>'; });
   return { h: h.join('<i class="pl">+</i>'), known };
 }
 /* one line of card text → its kind, place, limit, moment, cost and effect; whatever cannot be told apart for certain stays together in the effect */
 function skillParts(t) {
   const m = /^(AUTO|ACT|CONT)\s*(?:\(([^)]*)\))?\s*([^:]*):\s*([\s\S]*)$/.exec(t); if (!m) return null;
-  const o = { kind: m[1], where: whereTH(m[2]), limit: m[3].trim().replace(/^1\/เทิร์น$/, 'เทิร์นละ 1 ครั้ง').replace(/^1\/ไฟท์$/, 'ไฟท์ละ 1 ครั้ง'), when: '', cost: '', body: m[4].trim() };
+  const once = /^1\/(เทิร์น|ไฟท์)$/;   // "ACT (1/เทิร์น)": the bracket holds the limit, not a place
+  const o = { kind: m[1], where: once.test(m[2] || '') ? '' : whereTH(m[2]), limit: (once.test(m[2] || '') ? m[2] : m[3]).trim().replace(/^1\/เทิร์น$/, 'เทิร์นละ 1 ครั้ง').replace(/^1\/ไฟท์$/, 'ไฟท์ละ 1 ครั้ง'), when: '', cost: '', body: m[4].trim() };
   let c = /^([\s\S]*?)\[([^\[\]]+)\]\s*→\s*([\s\S]+)$/.exec(o.body); let pre = null;
   if (c && !/→/.test(c[1])) { pre = c[1].trim(); if (/^เมื่อ/.test(pre) && !/[,;]/.test(pre) && pre.length < 110 && !/ (จ่าย|จะ)/.test(pre)) o.when = pre; else if (pre) return o; o.cost = c[2]; o.body = c[3]; return o; }
   c = /^(เมื่อ[^→\[\],;]{3,100}?)\s+((?:เคาน์เตอร์บลาสต์|โซลบลาสต์|เอเนอร์จีบลาสต์) \d+(?: \+ (?:เคาน์เตอร์บลาสต์|โซลบลาสต์|เอเนอร์จีบลาสต์) \d+)*)\s*→\s*([\s\S]+)$/.exec(o.body); if (c && !/ (จ่าย|จะ)/.test(c[1])) { o.when = c[1]; o.cost = c[2]; o.body = c[3]; return o; }
@@ -1058,6 +1077,7 @@ function fx(e) {
     case 'energy': { const xy = L.crestBox ? [L.crestBox[0], L.crestBox[1]] : L.crest; const q = scrOf(e.p, xy, 4); pop(q[0], q[1] - 30, 'ENERGY ' + (e.n > 0 ? '+' : '') + e.n, e.n > 0 ? 'ok' : ''); break; }
     case 'cost': { const D = L.damage; const q = e.kind === 'SB' ? scrOf(e.p, L.circles.V, 4) : scrOf(e.p, D.box ? [D.box[0], D.box[1]] : [D.x, D.y + D.step * 2], 4); pop(q[0], q[1], ({ CB: 'COUNTER BLAST ', SB: 'SOUL BLAST ', CC: 'COUNTER CHARGE ', SC: 'SOUL CHARGE ' }[e.kind] || e.kind + ' ') + e.n, e.kind === 'CC' ? 'ok' : ''); break; }
     case 'lock': popAt(e.iid, 'LOCK', 'bad'); break;
+    case 'unlock': popAt(e.iid, 'UNLOCK', 'ok'); break;
     case 'state': cutin(e.name.toUpperCase(), sn.players[e.p].name, side(e.p), 900); break;
     case 'reveal': if (sn.cards[e.iid]) showDetail(sn.cards[e.iid].no); break;
     case 'shuffle': { const q = scrOf(e.p, L.deck, 20); pop(q[0], q[1] - 40, 'SHUFFLE'); break; }
@@ -1504,7 +1524,7 @@ function imgStatus(msg) {
 }
 /* faces already on screen are redrawn so new pictures show at once */
 function refreshFaces() {
-  if (S.snap) for (const iid in S.els) { const c = S.snap.cards[iid]; if (c) S.els[iid].firstChild.innerHTML = '<div class="cb"></div>' + faceHTML(C[c.no]); }
+  if (S.snap) for (const iid in S.els) { const c = S.snap.cards[iid]; if (c) S.els[iid].firstChild.innerHTML = '<div class="cb"></div>' + faceHTML(C[c.no]) + (c.locked ? '<div class="lk">' + lockHTML() + '</div>' : ''); }
   if (S.viewDeck && !$('#picker').hidden && !S.picker) deckViewer(S.viewDeck.id, S.viewDeck.tab);
   if ($('#detail').dataset.no && S.snap) showDetail($('#detail').dataset.no);
   if (window.VGBuilder && window.VGBuilder.refreshThumbs) window.VGBuilder.refreshThumbs();

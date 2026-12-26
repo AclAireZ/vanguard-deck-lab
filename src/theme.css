@@ -63,7 +63,7 @@ kbd { display: inline-block; min-width: 26px; height: 24px; padding: 0 7px; bord
 .card .in { background: none; }
 .card .cb, .card.locked .cb { border: 0; background: #0b1428 var(--cbimg) center / cover no-repeat; }
 .card .cb::after, .cf::after { content: ''; position: absolute; inset: 0; width: auto; height: auto; margin: 0; transform: none; border: 0; border-radius: var(--cr); box-shadow: inset 0 0 0 .55px #ffffff70; pointer-events: none; z-index: 3; }
-.card.locked .cb { filter: grayscale(1) brightness(.55); }
+.card.locked .cb { filter: saturate(.35) brightness(.5); }
 .card.gz .cb { background-image: var(--cbimgG, var(--cbimg)); }
 .cf { border: 0; background: #05060c; }
 .cf.trg { box-shadow: none; }
@@ -73,7 +73,7 @@ kbd { display: inline-block; min-width: 26px; height: 24px; padding: 0 7px; bord
 .cf-ks i { font: 600 7px/1.5 var(--f-body); letter-spacing: 0; }
 .cf-t { font: 600 8.5px/1.4 var(--f-body); letter-spacing: 0; box-shadow: none; }
 .cf-st { font-family: var(--f-body); }
-.card { position: absolute; left: 0; top: 0; width: 100px; height: 140px; margin: -70px 0 0 -50px; cursor: default; pointer-events: auto; }
+.card { position: absolute; left: 0; top: 0; width: 100px; height: 145.7px; margin: -72.85px 0 0 -50px; cursor: default; pointer-events: auto; }
 .card .in { position: absolute; inset: 0; overflow: visible; box-shadow: 3px 4px 0 #000000a8; }
 .card .cb, .cf { position: absolute; inset: 0; overflow: hidden; }
 .card.up .cb, .card:not(.up) .cf { display: none; }
@@ -83,6 +83,11 @@ kbd { display: inline-block; min-width: 26px; height: 24px; padding: 0 7px; bord
 .cf-art { position: absolute; inset: 0; }
 .cf-art svg { position: absolute; left: 17%; top: 11%; width: 66%; height: auto; fill-rule: evenodd; }
 .cf-img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+/* crest cards are printed sideways: in lists they fit the width of the card, on the table and on the read page they are full size. A picture that stands the other way is turned, never cropped */
+.card.ls .in { inset: auto; left: 0; top: 38.55px; width: 100px; height: 68.6px; } .card.ls .cf-art svg { left: 34%; width: 32%; top: 6%; } .card.ls .cf-b { padding-top: 6px; } .card.ls .cf-ks { top: 5px; left: 34px; }
+.card.ls .cf-img.tall { inset: auto; left: 50%; top: 50%; width: 68.6px; height: 100px; transform: translate(-50%, -50%) rotate(-90deg); } .card:not(.ls) .cf-img.wide { inset: auto; left: 50%; top: 50%; width: 145.7px; height: 100px; transform: translate(-50%, -50%) rotate(90deg); }
+/* a locked card: face down, held by a turning ring and two crossed bands */
+.lk { position: absolute; left: 50%; top: 50%; width: 176px; height: 176px; margin: -88px 0 0 -88px; pointer-events: none; z-index: 4; } .lk img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; } body:not(.still-field) .lk .r { animation: turn 24s linear infinite; }
 .cf-g { position: absolute; left: 2px; top: 2px; width: 28px; height: 28px; border-radius: 50%; border: 2.4px solid #2a1626; background: radial-gradient(circle at 36% 28%, #fff, var(--nc) 52%, color-mix(in srgb, var(--nc) 70%, #000)); color: #14101c; font: 400 17px/24px DL, var(--f-body); text-align: center; }
 .cf-ks { position: absolute; left: 4px; top: 33px; display: flex; flex-direction: column; align-items: flex-start; gap: 2.4px; }
 .cf-ks i { padding: 0 3px; border-radius: 3px; background: #14181fcc; border: 1px solid #ffffff44; font-style: normal; } .cf-ks i.pr { border-color: #ffd24a; color: #ffd24a; } .cf-ks i.sn { border-color: #8fd8ff; color: #8fd8ff; }
@@ -129,7 +134,7 @@ body[data-mat="white"] #shade, body[data-mat="pink"] #shade { background: radial
 .card.at-f .in { box-shadow: 0 0 0 2px #ffd0e6, 0 0 22px 6px #ff9ad6; } .card.at-b .in { box-shadow: 0 0 0 2px #fff6c0, 0 0 20px 5px var(--sel); } .card.at-t .in { box-shadow: 0 0 0 2px #ffc4bc, 0 0 22px 6px #ff3b30; }
 .card.onfield.can:hover .in { filter: brightness(1.14); }
 .card.inhand .in { box-shadow: -3px 0 0 #000000a8; transition: translate .2s cubic-bezier(.2, .8, .2, 1), filter .2s; }
-.card.inhand.can .in { box-shadow: 0 0 0 3.5px var(--sel), 0 0 16px 2px #ffe34db0; translate: 0 -14px; } .card.inhand.sel .in, .card.inhand.can.sel .in { box-shadow: 0 0 0 3px #fff, 0 0 0 7px var(--sel), 0 0 24px 6px var(--sel); translate: 0 -40px; }
+.card.inhand.can .in { box-shadow: 0 0 0 3.5px var(--sel), 0 0 16px 2px #ffe34db0; translate: 0 -3px; } .card.inhand.sel .in, .card.inhand.can.sel .in { box-shadow: 0 0 0 3px #fff, 0 0 0 7px var(--sel), 0 0 24px 6px var(--sel); translate: 0 -40px; }
 .card.inhand.mine:hover .in { translate: 0 var(--lift, -62px); }
 .card.inhand.mine:hover { z-index: 999; }
 #cards.pick .card.inhand.mine:not(.can) .in { filter: brightness(.52) saturate(.7); }
@@ -163,7 +168,7 @@ body[data-mat="white"] #shade, body[data-mat="pink"] #shade { background: radial
 #prompt .ps { margin-top: 6px; padding: 8px 12px; background: #060709e0; font: 400 16px/1.45 var(--f-body); color: #e6ecf4; } #prompt .ps:empty { display: none; } #prompt .ps b { color: var(--sel); font-weight: 500; }
 .fighting #prompt .pc.no .pt { margin-bottom: 0; } #atkno { position: absolute; left: 0; top: 212px; transform: rotate(-5.5deg) scale(.82); transform-origin: 0 0; width: 0; height: 0; }
 .fighting #prompt .pc .ps, .fighting #prompt .pc .pb { position: relative; top: 62px; }
-#prompt .pb { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-top: 12px; padding-left: 8px; max-height: 330px; overflow-y: auto; overflow-x: visible; pointer-events: auto; padding-bottom: 10px; }
+#prompt .pb { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-top: 12px; padding-left: 8px; max-height: 330px; overflow-x: hidden; overflow-y: auto; padding-right: 14px; pointer-events: auto; padding-bottom: 10px; }
 #prompt .btn, #hud .btn { position: relative; isolation: isolate; min-height: 44px; padding: 7px 22px; border: 0; background: none; color: #fff; font: 500 17px/1.35 var(--f-body); text-align: left; max-width: 330px; }
 #prompt .btn::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-10deg); background: var(--hx), #0a0c11f2; box-shadow: inset 0 0 0 1.5px #aeb7c4b0, inset 5px 0 0 var(--sel); }
 #prompt .btn:not([disabled]):hover::before { background: #2c3340; box-shadow: inset 0 0 0 2px #fff, inset 6px 0 0 var(--sel); } #prompt .btn[disabled] { opacity: .5; cursor: not-allowed; }
@@ -208,7 +213,7 @@ body[data-mat="white"] #shade, body[data-mat="pink"] #shade { background: radial
 #cardwin { position: fixed; inset: 0; z-index: 2600; padding: 0; display: block; background: #02040a; }
 .cw { background-color: #02040a; }
 .cw::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 30%, #03060dd8 52%); }
-.cw-face { position: absolute; left: 146px; top: 154px; width: 360px; height: 504px; } .cw-face .wheel { left: calc(180px - var(--ws)); top: calc(252px - var(--ws)); } .cw-face .card { left: 180px; top: 252px; transform: scale(3.6); } .cw-face .card .in { box-shadow: 2.2px 3.3px 0 #000000b8; }
+.cw-face { position: absolute; left: 146px; top: 154px; width: 360px; height: 524.5px; } .cw-face .wheel { left: calc(180px - var(--ws)); top: calc(252px - var(--ws)); } .cw-face .card { left: 180px; top: 252px; transform: scale(3.6); } .cw-face .card.ls { transform: scale(5); } .cw-face .card .in { box-shadow: 2.2px 3.3px 0 #000000b8; }
 .cw-now { position: absolute; left: 0; top: 728px; width: 0; height: 0; }
 .cw-where { position: absolute; left: 36px; top: 842px; width: 600px; text-align: center; font: 500 17px/1.4 var(--f-body); color: #dfe8f4; text-shadow: 0 0 5px #000, 0 0 8px #000; }
 .cw-head { position: absolute; left: 664px; right: 36px; top: 14px; height: 168px; } .cw-head h2 { margin: 0; position: absolute; left: 0; top: 0; width: 620px; height: 134px; font-size: 0; }
