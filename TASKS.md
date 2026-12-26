@@ -40,6 +40,7 @@ Order (one commit each; section 8 of the brief):
 
 - [x] 7a. Last old-look windows redrawn (picker, deck viewer, do it by hand), old style sheet removed
 - [x] 7b. Full check of section 9 of the brief: all tests pass, 4 window sizes and 8 field colours looked at, 101-128 fps at 1920x1080. `mobupd` needs a build with `VG_VERSION=1.0.5`
+- [x] Account server (free Supabase plan) had been paused for lack of use, restored 2026-12-26 with all data. `tools/keepalive.mjs` + `.github/workflows/keepalive.yml` ask it something every 2 days (works once it is on `main`; GitHub switches the timer off after 60 days without a commit)
 - [ ] 7c. Waiting for the owner: merge / push / release ONLY when the owner says so
 
 ## Done

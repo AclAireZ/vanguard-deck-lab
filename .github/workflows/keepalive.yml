@@ -1,0 +1,18 @@
+name: Keep the account server awake
+# The free Supabase plan pauses a project that nobody uses for about a week. A failed run = the server is down (GitHub sends the owner a mail).
+# GitHub switches scheduled runs off after 60 days without a commit in the repo: press "Enable workflow" on the Actions page then.
+on:
+  schedule:
+    - cron: '17 3 */2 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/keepalive.mjs
