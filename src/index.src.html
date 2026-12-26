@@ -32,77 +32,54 @@
       
       <section class="lb-sec" id="onlineSec" hidden>
         <h2>ห้องออนไลน์</h2>
-        <div class="panel" id="roomPanel">
-          <div class="row"><button type="button" class="go" id="createBtn">สร้างห้อง</button><span class="note">หรือเข้าห้องของเพื่อน</span></div>
-          <div class="row"><input class="code-in" id="codeIn" maxlength="5" placeholder="รหัส" autocomplete="off" aria-label="รหัสห้อง"><button type="button" class="ghost" id="joinBtn">เข้าห้อง</button></div>
-          <div class="row"><button type="button" class="ghost strong" id="rejoinBtn" hidden>กลับเข้าห้องล่าสุด</button></div>
+        <div class="bx6" id="roomPanel">
+          <div class="row"><button type="button" class="pl6 yel" id="createBtn">สร้างห้อง</button><span class="note">หรือเข้าห้องของเพื่อน</span></div>
+          <div class="row"><input class="in6" id="codeIn" maxlength="5" placeholder="รหัส" autocomplete="off" aria-label="รหัสห้อง"><button type="button" class="pl6" id="joinBtn">เข้าห้อง</button></div>
+          <div class="row"><button type="button" class="pl6" id="rejoinBtn" hidden>กลับเข้าห้องล่าสุด</button></div>
           <div id="roomBox" hidden><p class="note">รหัสห้องของคุณ — ส่งให้เพื่อน</p><div class="roomcode" id="roomCode"></div></div>
           <div class="status" id="onStatus" role="status"></div>
           <p class="note">เพื่อนต้องมีบัญชี Claude และคุณต้อง<b>แชร์หน้านี้ให้เพื่อนด้วยอีเมล</b> (สิทธิ์ Viewer ก็เล่นได้ — ถ้าเป็น Viewer เกมจะวิ่งผ่านห้องสด ทั้งสองคนต้องเปิดหน้าไว้ระหว่างเล่น) · หลุดหรือรีโหลด กด <b>กลับเข้าห้องล่าสุด</b> เกมจะต่อจากเดิม</p>
         </div>
       </section>
       <section class="lb-sec" id="p2pSec">
-        <div class="panel" id="p2pPanel" hidden>
-          <div class="ql" id="qlBox">
-            <header class="qlx-top">
-              <div class="qlx-title"><b>ห้องออนไลน์</b></div>
-              <div class="qlx-me"><i class="qlx-av" id="qlAv">?</i><label class="qlname"><span>ชื่อในเกม</span><input id="qlName" maxlength="16" autocomplete="off" placeholder="ชื่อของคุณ"></label></div>
-            </header>
-            <div class="qlx-grid">
-              <section class="qlx-browser" aria-labelledby="qlBrowseH">
-                <div class="qll-h"><h3 id="qlBrowseH"><i class="qlx-live" aria-hidden="true"></i>ห้องที่เปิดรออยู่</h3><span id="qlCount" class="qlx-count"></span></div>
-                <div class="qlx-cols" aria-hidden="true"><span>เจ้าของห้อง</span><span>เด็ค</span><span>รอมา</span><span></span></div>
-                <div id="qlList" class="qllist" aria-live="polite"></div>
-              </section>
-              <aside class="qlx-side">
-                <div class="qlx-card qlx-create" id="qlCreate">
-                  <h4>สร้างห้อง</h4>
-                  <p class="note">เปิดห้องด้วยเด็คที่เลือกไว้ด้านบน แล้วรอผู้ท้าชิง</p>
-                  <button type="button" class="go qlx-big" id="qlHost"><span>สร้างห้อง</span></button>
-                  <label class="chk"><input type="checkbox" id="qlPub" checked> แสดงในรายการห้อง</label>
-                </div>
-                <div class="qlx-card qlx-wait" id="qlWait" hidden>
-                  <h4>ห้องของคุณ</h4>
-                  <div class="qlx-radar" aria-hidden="true"><i></i><i></i><i></i></div>
-                  <div class="qlcode" id="qlCode"></div>
-                  <p class="note" id="qlWaitNote">รอผู้ท้าชิง… ส่งรหัสให้เพื่อน หรือให้เพื่อนกดเข้าจากรายการห้อง</p>
-                  <div class="row"><button type="button" class="ghost strong" id="qlCopy">คัดลอกรหัส</button><button type="button" class="ghost" id="qlCancel">ปิดห้อง</button></div>
-                </div>
-                <div class="qlx-card qlx-code">
-                  <h4>เข้าด้วยรหัส</h4>
-                  <div class="row"><input class="code-in" id="qlIn" maxlength="6" placeholder="XXXXXX" autocomplete="off" aria-label="รหัสห้องของเพื่อน"><button type="button" class="ghost strong" id="qlJoin">เข้าห้อง</button></div>
-                  <button type="button" class="ghost strong" id="qlBack" hidden>กลับเข้าห้องล่าสุด</button>
-                </div>
-              </aside>
-            </div>
-            <p class="note qlx-foot">ทั้งสองฝั่งเห็นรูปการ์ด · เน็ตหลุดระหว่างเล่น เกมต่อกลับเองและเล่นต่อจากเดิม</p>
+        <div id="p2pPanel" hidden>
+          <div class="on-l" id="qlBox">
+            <h3 id="qlBrowseH">ห้องที่รออยู่<span id="qlCount"></span></h3>
+            <div id="qlList" class="on-list" role="region" aria-labelledby="qlBrowseH" aria-live="polite"></div>
+            <h3 id="qlCodeH">มีรหัสห้องอยู่แล้ว</h3>
+            <div class="on-code"><div class="cb6" id="qlBoxes"><input id="qlIn" maxlength="6" autocomplete="off" spellcheck="false" aria-labelledby="qlCodeH"></div><button type="button" class="pl6" id="qlJoin">เข้าห้อง<kbd>Enter</kbd></button></div>
+            <label class="on-name"><span class="vh">ชื่อในเกม</span><input id="qlName" maxlength="16" autocomplete="off" placeholder="ชื่อของคุณ"></label>
+            <label class="ck6"><input type="checkbox" id="qlPub" checked>แสดงในรายการห้อง</label>
           </div>
-          <details class="qlman"><summary>เชื่อมไม่ได้? ใช้วิธีแลกรหัสยาวผ่านแชต</summary>
-          <p class="note"><b>เล่นกับเพื่อนแบบเชื่อมตรง</b> — ทั้งสองคนเปิดไฟล์เกมนี้ในเครื่องของตัวเอง เลือกเด็คด้านบน แล้วแลกรหัสกัน 2 ครั้งผ่านแชต (LINE, Messenger ฯลฯ) ระหว่างเล่นส่งหากันแค่การเดิน รูปการ์ดของแต่ละคนโหลดในเครื่องตัวเอง</p>
-          <div class="chips" id="p2pRole"><button type="button" data-role="host" aria-pressed="true">ฉันสร้างห้อง</button><button type="button" data-role="guest" aria-pressed="false">ฉันเข้าห้องของเพื่อน</button></div>
+          <div class="on-seat" id="qlSeat" data-st="idle"><div class="on-w" id="qlSeatW"></div><div id="qlSeatC"></div><div class="pl6" id="qlSeatT">รอเพื่อนเข้าห้อง</div></div>
+          <div id="qlCreate"><button type="button" class="pl6 go6 second" id="qlBack" hidden>กลับเข้าห้องล่าสุด</button><button type="button" class="pl6 yel go6" id="qlHost"><span>สร้างห้อง</span><kbd>N</kbd></button></div>
+          <div class="bx6 on" id="qlWait" hidden><p id="qlWaitNote"></p><div class="foil" id="qlCode"></div><div class="on-acts"><button type="button" class="pl6" id="qlCopy">คัดลอกรหัส<kbd>C</kbd></button><button type="button" class="pl6" id="qlCancel">ปิดห้อง</button></div></div>
+          <details class="qlman"><summary class="tx6">เชื่อมไม่ได้? แลกรหัสยาวผ่านแชต</summary><div class="bx6 on-man">
+          <p class="note"><b>เล่นกับเพื่อนแบบเชื่อมตรง</b> — ทั้งสองคนเปิดเกมในเครื่องของตัวเอง เลือกเด็คให้เรียบร้อย แล้วแลกรหัสกัน 2 ครั้งผ่านแชต (LINE, Messenger ฯลฯ) ระหว่างเล่นส่งหากันแค่การเดิน รูปการ์ดของแต่ละคนโหลดในเครื่องตัวเอง</p>
+          <div class="on-role" id="p2pRole"><button type="button" class="pl6" data-role="host" aria-pressed="true">ฉันสร้างห้อง</button><button type="button" class="pl6" data-role="guest" aria-pressed="false">ฉันเข้าห้องของเพื่อน</button></div>
           <div id="p2pHost" class="p2pcol">
-            <div class="row"><b class="stepn">1</b><button type="button" class="go" id="p2pMake">สร้างรหัสห้อง</button></div>
+            <div class="row"><b class="stepn">1</b><button type="button" class="pl6 yel" id="p2pMake">สร้างรหัสห้อง</button></div>
             <div id="p2pHost2" class="p2pcol" hidden>
               <label class="note" for="p2pOffer">รหัสห้อง — คัดลอกส่งให้เพื่อน</label>
               <textarea id="p2pOffer" class="codebox" rows="3" readonly spellcheck="false"></textarea>
-              <div class="row"><button type="button" class="ghost strong" id="p2pCopyO">คัดลอกรหัสห้อง</button></div>
+              <div class="row"><button type="button" class="pl6" id="p2pCopyO">คัดลอกรหัสห้อง</button></div>
               <label class="note" for="p2pAnsIn"><b class="stepn">2</b> วางรหัสตอบกลับที่เพื่อนส่งมา</label>
               <textarea id="p2pAnsIn" class="codebox" rows="3" spellcheck="false" placeholder="VG…"></textarea>
-              <div class="row"><button type="button" class="go" id="p2pConnect">เชื่อมต่อและเริ่มไฟท์</button></div>
+              <div class="row"><button type="button" class="pl6 yel" id="p2pConnect">เชื่อมต่อและเริ่มไฟท์</button></div>
             </div>
           </div>
           <div id="p2pGuest" class="p2pcol" hidden>
             <label class="note" for="p2pOfferIn"><b class="stepn">1</b> วางรหัสห้องที่เพื่อนส่งมา</label>
             <textarea id="p2pOfferIn" class="codebox" rows="3" spellcheck="false" placeholder="VG…"></textarea>
-            <div class="row"><button type="button" class="go" id="p2pReply">สร้างรหัสตอบกลับ</button></div>
+            <div class="row"><button type="button" class="pl6 yel" id="p2pReply">สร้างรหัสตอบกลับ</button></div>
             <div id="p2pGuest2" class="p2pcol" hidden>
               <label class="note" for="p2pAns"><b class="stepn">2</b> รหัสตอบกลับ — คัดลอกส่งกลับไปให้เพื่อน แล้วรอ</label>
               <textarea id="p2pAns" class="codebox" rows="3" readonly spellcheck="false"></textarea>
-              <div class="row"><button type="button" class="ghost strong" id="p2pCopyA">คัดลอกรหัสตอบกลับ</button></div>
+              <div class="row"><button type="button" class="pl6" id="p2pCopyA">คัดลอกรหัสตอบกลับ</button></div>
             </div>
           </div>
-          <p class="note">รหัสใช้ได้ครั้งเดียว ถ้าหลุดหรือปิดหน้าต้องแลกรหัสใหม่ · บางเครือข่าย (เช่นเน็ตมือถือบางค่าย) ไม่ยอมให้เชื่อมตรง ถ้าเชื่อมไม่ติดให้ลองเปลี่ยนเป็น Wi-Fi</p>
-          </details>
+          <p class="note">รหัสใช้ได้ครั้งเดียว ถ้าหลุดหรือปิดหน้าต้องแลกรหัสใหม่ บางเครือข่าย (เช่นเน็ตมือถือบางค่าย) ไม่ยอมให้เชื่อมตรง ถ้าเชื่อมไม่ติดให้ลองเปลี่ยนเป็น Wi-Fi</p>
+          </div></details>
         </div>
       </section>
       <div class="lb-bar" id="lbBar">

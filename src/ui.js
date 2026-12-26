@@ -259,7 +259,7 @@ const Home = {
     if (w === 'opt' || w === 'help') return Lobby.drawer(w);
     if (w === 'decks') { Sfx.open(); return window.VGBuilder.Decks.open({}); }
     clearTimeout(this.t); if (w === 'home' && S.mode === 'online') S.mode = this.lastLocal();
-    const drawn = w !== 'home' && S.mode === w && this.drawn === w; this.drawn = ''; if (PAGE_T[w]) S.mode = w; this.show(w); if (drawn) this.render(null); else renderLobby(); if (w === 'home') { Sfx.close(); const b = this.items()[this.sel]; if (b) b.focus({ preventScroll: true }); } else (this.page === 'online' ? $('#suBack') : $('#goBtn')).focus({ preventScroll: true });
+    const drawn = w !== 'home' && S.mode === w && this.drawn === w; this.drawn = ''; if (PAGE_T[w]) S.mode = w; this.show(w); if (drawn) this.render(null); else renderLobby(); if (w === 'home') { Sfx.close(); const b = this.items()[this.sel]; if (b) b.focus({ preventScroll: true }); } else (this.page === 'online' ? (LOCAL ? $('#qlHost') : $('#createBtn')) : $('#goBtn')).focus({ preventScroll: true });
   },
   /* change the deck of a side: the deck list opens and comes back here */
   choose(i) { Sfx.open(); window.VGBuilder.Decks.open({ side: i, title: S.mode === 'bot' ? (i ? 'เด็คของบอท' : 'เด็คของคุณ') : S.mode === 'solo' ? 'เด็คฝั่ง ' + (i + 1) : 'เด็คของคุณ' }); },
@@ -268,11 +268,11 @@ const Home = {
   show(w) { this.page = w; const l = $('#lobby'); l.dataset.page = w; $('#homePg').style.backgroundImage = 'url("' + VGKit.art(PAGE_BG[w] || PAGE_BG.home) + '")'; $('#suHead').innerHTML = PAGE_T[w] ? headSVG(PAGE_T[w], w === 'online' ? '#7a35dc' : '#1f6fe0') : ''; fitNames(); },
   key(e) {   // keys of the home and set-up pages
     if (!$('#drawer').hidden || !$('#acct').hidden || !$('#cardwin').hidden || !$('#picker').hidden) return; const t = document.activeElement; const typing = t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
-    if (e.key === 'Escape' && this.page !== 'home') { e.preventDefault(); if (typing) t.blur(); return this.open('home'); }
+    if (e.key === 'Escape' && this.page !== 'home') { e.preventDefault(); if (typing) t.blur(); const m = document.querySelector('.qlman'); if (this.page === 'online' && m && m.open) { m.open = false; return; } if (typing) return; return this.open('home'); }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.page === 'home') { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); return this.go(this.sel + (e.key === 'ArrowDown' ? 1 : -1), true); } if (e.key === 'Enter' && (!t || t === document.body)) { e.preventDefault(); return this.pick(this.sel); } if (e.code === 'KeyP' && !$('#acctBtn').hidden) return $('#acctBtn').click(); }
     if (this.page !== 'home') {
-      if (e.code === 'KeyQ') return this.choose(0); if (e.code === 'KeyE' && this.page !== 'online') return this.choose(1); if (e.code === 'KeyX' && this.page === 'solo') return this.swap();
+      if (e.code === 'KeyQ') return this.choose(0); if (this.page === 'online' && LOCAL) { const b = e.code === 'KeyN' && $('#qlWait').hidden ? $('#qlHost') : e.code === 'KeyC' && !$('#qlWait').hidden ? $('#qlCopy') : null; if (b) { e.preventDefault(); return b.click(); } } if (e.code === 'KeyE' && this.page !== 'online') return this.choose(1); if (e.code === 'KeyX' && this.page === 'solo') return this.swap();
       if (e.key === 'Enter' && this.page !== 'online') { if (t && t !== document.body && t.tagName === 'BUTTON' && t !== $('#goBtn')) return; e.preventDefault(); if (!$('#goBtn').disabled) $('#goBtn').click(); return; }
       return;
     }
@@ -286,10 +286,11 @@ const Home = {
   },
 };
 /* the highest-grade ride card of a deck: the face shown on the home page and in the profile plate */
-function topVanguard(id) { const d = VG.DECKS[id]; if (!d) return null; const r = d.ride.filter(no => C[no] && C[no].type !== 'crest'); const l = r.length ? r : d.main.map(e => e.no); return l.slice().sort((a, b) => (Math.min(3, (C[b] || {}).grade || 0)) - (Math.min(3, (C[a] || {}).grade || 0)))[0] || null; }
+function topVanguard(id) { const d = VG.DECKS[id]; return d ? topOf(d) : null; }
+function topOf(d) { const r = d.ride.filter(no => C[no] && C[no].type !== 'crest'); const l = r.length ? r : d.main.map(e => e.no); return l.slice().sort((a, b) => (Math.min(3, (C[b] || {}).grade || 0)) - (Math.min(3, (C[a] || {}).grade || 0)))[0] || null; }
 /* a long name gets smaller letters instead of being cut */
 function fitText(el, max, min) { if (!el || !el.clientWidth) return; el.style.fontSize = max + 'px'; if (el.scrollWidth > el.clientWidth) el.style.fontSize = Math.max(min, Math.floor(max * el.clientWidth / el.scrollWidth) - 1) + 'px'; }
-function fitNames() { const solo = S.mode === 'solo'; for (const b of document.querySelectorAll('#slots .dk-pl b')) fitText(b, solo ? 41 : 33, 20); }
+function fitNames() { if (S.mode === 'online') { const n = $('#qlName'); if (n && n.offsetWidth) $('#slots').style.setProperty('--nw', n.offsetWidth + 'px'); for (const b of document.querySelectorAll('#slots .dk-pl b')) b.style.fontSize = ''; return; } const solo = S.mode === 'solo'; for (const b of document.querySelectorAll('#slots .dk-pl b')) fitText(b, solo ? 41 : 33, 20); }
 /* page title, top left */
 function headSVG(t, col) { return VGKit.sv('<g transform="rotate(-3 0 90)"><path d="M-40 22H570L534 108H-40Z" fill="#040507"/><path d="M-40 98H556L550 112H-40Z" fill="' + col + '"/><path d="M-40 119H430" stroke="#fff" stroke-width="3"/><circle cx="434" cy="119" r="5" fill="#fff"/><path d="M-40 14H340" stroke="' + col + '" stroke-width="3"/><circle cx="344" cy="14" r="5" fill="' + col + '"/>' + VGKit.TT(46, 80, 56, t, { f: 'm', b: 600, w: 10, c: 'url(#sil)' }) + '</g>'); }
 /* ================= set-up pages ================= */
@@ -333,7 +334,7 @@ function renderLobby() {
   fitNames(); if (S.lbSwap) { const w = S.lbSwap; S.lbSwap = 0; document.querySelectorAll('#slots .dk').forEach((el, i) => { if (w === true || w === i + 1) el.classList.add('sw'); }); }
   $('#stageMode').textContent = { solo: 'คุมเองสองฝั่ง', bot: 'สู้กับบอท', online: 'เล่นกับเพื่อน' }[S.mode] || '';
   { const l = store.get('vg.lastRoom'); const ok = online && l && l.code && Date.now() - (l.t || 0) < 12 * 3600e3; $('#rejoinBtn').hidden = !ok; if (ok) $('#rejoinBtn').textContent = 'กลับเข้าห้องล่าสุด ' + l.code.toUpperCase(); }
-  if (LOCAL) { if (online) Rooms.start(); else Rooms.stop(); const l = store.get('vg.qlLast'); const ok = online && l && /^[A-Z2-9]{6}$/.test(l.code || '') && Date.now() - (l.t || 0) < 12 * 3600e3; $('#qlBack').hidden = !ok; if (ok) $('#qlBack').textContent = 'กลับเข้าห้องล่าสุด ' + l.code; }
+  if (LOCAL) { if (online) Rooms.start(); else Rooms.stop(); const l = store.get('vg.qlLast'); const ok = online && l && /^[A-Z2-9]{6}$/.test(l.code || '') && Date.now() - (l.t || 0) < 12 * 3600e3; $('#qlBack').hidden = !ok; if (ok) $('#qlBack').textContent = 'กลับเข้าห้องล่าสุด ' + l.code; const nm = $('#qlName'), acc = !!(typeof Acct !== 'undefined' && Acct.me && Acct.me.name); if (acc) nm.value = Acct.me.name; nm.readOnly = acc; nm.title = acc ? 'เปลี่ยนชื่อได้ที่หน้าโปรไฟล์' : ''; }
   { const st = document.querySelector('.lb-stage'); if (st) st.classList.toggle('is-online', online); }
   $('#lvlSec').hidden = S.mode !== 'bot'; document.querySelectorAll('#lvlChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lvl === S.level))); $('#viewSec').hidden = S.mode !== 'solo'; document.querySelectorAll('#viewChips button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vw === 'auto') === (setView() === 'auto')))); { const f = S.mode === 'bot' ? ['สุ่ม', 'เรา', 'บอท'] : ['สุ่ม', 'ฝั่ง 1', 'ฝั่ง 2']; document.querySelectorAll('#firstChips button').forEach((b, i) => { if (b.textContent !== f[i]) b.textContent = f[i]; }); }
   $('#firstSec').hidden = online; $('#onlineSec').hidden = !online; $('#p2pSec').hidden = !online; $('#goRow').hidden = online; if (typeof Acct !== 'undefined') acctPlate(); $('#lbBar').hidden = online; $('#nameBtn').textContent = 'ชื่อการ์ด: ' + (VG.showJp ? '日本語' : 'EN');
@@ -1634,7 +1635,7 @@ function refreshFaces() {
   if (S.viewDeck && !$('#picker').hidden && !S.picker) deckViewer(S.viewDeck.id, S.viewDeck.tab);
   if ($('#detail').dataset.no && S.snap) showDetail($('#detail').dataset.no);
   if (window.VGBuilder && window.VGBuilder.refreshThumbs) window.VGBuilder.refreshThumbs();
-  if (!$('#lobby').hidden) for (const el of document.querySelectorAll('#slots [data-th]')) if (!el.querySelector('.has-img') && imgFor(C[el.dataset.th])) el.innerHTML = staticCard(el.dataset.th, true);
+  if (!$('#lobby').hidden) for (const el of document.querySelectorAll('.lb-stage [data-th]')) if (!el.querySelector('.has-img') && imgFor(C[el.dataset.th])) el.innerHTML = staticCard(el.dataset.th, true);
 }
 async function loadImages() { try { const all = await idb.all(); for (const k in all) { IMG[k] = URL.createObjectURL(all[k]); IMGN++; } } catch (e) { /* no local image store */ } imgStatus(); if (IMGN) refreshFaces(); findBack(); findMat(); }
 /* pictures are scaled down to card size before they are stored, so a whole folder stays small */
@@ -1682,7 +1683,7 @@ const Net = {
     } catch (e) { this.ready = false; }
     return this.ready;
   },
-  fail(t) { setStatus(t, true); if (!$('#table').hidden) logLine(t, 't'); },
+  fail(t) { setStatus(t, true); if (LOCAL && S.mode === 'online') seat2('lost', 'การเชื่อมต่อหลุด'); if (!$('#table').hidden) logLine(t, 't'); },
   useRoom() { if (this.via !== 'db' || !this.roomApi) return false; this.gdb = RoomStore.make(this.roomApi); this.via = 'room'; return true; },   // the shared database refused this viewer's write: play through the live room instead
   clear() { for (const u of this.unsubs) { try { u(); } catch (e) { /* already closed */ } } this.unsubs = []; this.started = false; this.lists = [[], []]; this.used = [0, 0]; this.mine = []; this.room = null; },
   leave() { this.clear(); this.code = null; $('#roomBox').hidden = true; setStatus(''); if (LOCAL) p2pReset(); },
@@ -1733,6 +1734,7 @@ const Net = {
     if (!hd || !gd || !VG.inspectDeck(hd).playable || !VG.inspectDeck(gd).playable) return this.fail('เด็คในห้องนี้ใช้กับหน้าเวอร์ชันนี้ไม่ได้');
     let names = [String(r.hostName || '').slice(0, 16) || 'เจ้าของห้อง', String(r.guestName || '').slice(0, 16) || 'ผู้เข้าร่วม'];
     try { const ps = await this.user.profiles([r.host, r.guest]); names = [(ps[r.host] && ps[r.host].name) || names[0], (ps[r.guest] && ps[r.guest].name) || names[1]]; } catch (e) { /* names stay generic */ }
+    if (LOCAL && !$('#lobby').hidden && Home.page === 'online') { const me = r.host === this.uid ? 0 : 1; const d = me ? hd : gd; seat2('in', names[1 - me], topOf(d)); setStatus('เจอกันแล้ว ไฟท์กำลังเริ่ม'); await new Promise(f => setTimeout(f, lowMotion() ? 300 : 1300)); if (!this.started) return; }   // the friend's vanguard takes its place first
     S.mode = 'online'; S.seat = r.host === this.uid ? 0 : 1; S.meta = null;
     S.cfg = { seed: r.seed, first: r.first, players: [{ name: names[0], deck: hd }, { name: names[1], deck: gd }] };
     const g = new VG.Game(S.cfg); g.snapOn = true; g.start();
@@ -1949,7 +1951,7 @@ const Rooms = {
         const code = t.split('/').pop(); if (!/^[A-Z2-9]{6}$/.test(code)) return;
         let o = null; try { o = buf.length ? JSON.parse(String(buf)) : null; } catch (e) { o = null; }
         if (!o || typeof o !== 'object' || Math.abs(Date.now() - (+o.t || 0)) > 15 * 60e3) delete this.rooms[code];
-        else this.rooms[code] = { n: String(o.n || '').slice(0, 16), d: String(o.d || '').slice(0, 40), na: String(o.na || '').slice(0, 30), t: Math.min(+o.t || Date.now(), Date.now()), seen: Date.now() };
+        else this.rooms[code] = { n: String(o.n || '').slice(0, 16), d: String(o.d || '').slice(0, 40), na: String(o.na || '').slice(0, 30), c: String(o.c || '').slice(0, 24), t: Math.min(+o.t || Date.now(), Date.now()), seen: Date.now() };
         this.draw();
       });
       this.timer = setInterval(() => this.draw(), 20000);
@@ -1959,12 +1961,15 @@ const Rooms = {
   stop() { this.want = false; clearInterval(this.timer); this.timer = 0; if (this.c) { try { this.c.end(true); } catch (e) { /* gone */ } } this.c = null; this.rooms = {}; },
   draw() {
     const el = $('#qlList'); if (!el) return;
-    const now = Date.now(); const list = Object.keys(this.rooms).filter(k => k !== QL.code && now - this.rooms[k].seen < 4 * 60e3).sort((a, b) => this.rooms[b].seen - this.rooms[a].seen);
-    $('#qlCount').textContent = this.c ? 'LIVE · ' + list.length + ' ห้อง' : '';
-    if (!this.c) { el.innerHTML = '<div class="qlx-empty' + (this.busy ? ' busy' : '') + '"><b>' + (this.busy ? 'กำลังเชื่อมต่อล็อบบี้…' : 'เชื่อมต่อล็อบบี้ไม่ได้ตอนนี้') + '</b><span>' + (this.busy ? 'รอสักครู่' : 'ยังเข้าห้องด้วยรหัสได้ตามปกติ') + '</span></div>'; return; }
-    const ago = r => { const m = Math.max(0, Math.round((Date.now() - r.t) / 60000)); return m < 1 ? 'เพิ่งเปิด' : m + ' นาที'; };
-    el.innerHTML = list.length ? list.map(k => { const r = this.rooms[k]; const nk = NAT[r.na] || 'none'; return '<div class="qlr n-' + nk + '"><div class="qlr-h"><i class="qlx-av">' + esc((r.n || '?').slice(0, 1).toUpperCase()) + '</i><div class="qlr-t"><b>' + esc(r.n || 'ไม่ระบุชื่อ') + '</b><code>' + k + '</code></div></div><div class="qlr-d"><b>' + esc(r.d || '—') + '</b><span>' + esc(r.na || '') + '</span></div><span class="qlr-ago">' + ago(r) + '</span><button type="button" class="go qlr-join" data-qlj="' + k + '">JOIN</button></div>'; }).join('')
-      : '<div class="qlx-empty"><b>ยังไม่มีห้องเปิดรอ</b><span>กด CREATE ROOM เพื่อเปิดห้องแรก แล้วให้เพื่อนกดเข้าจากรายการนี้</span></div>';
+    const now = Date.now(); const list = Object.keys(this.rooms).filter(k => k !== QL.code && now - this.rooms[k].seen < 4 * 60e3).sort((a, b) => this.rooms[b].t - this.rooms[a].t);
+    $('#qlCount').textContent = this.c && list.length ? ' ' + list.length + ' ห้อง' : '';
+    const say = (a, b) => '<div class="on-none"><b>' + a + '</b><p>' + b + '</p></div>';
+    if (!this.c) { this.html = ''; el.innerHTML = this.busy ? say('กำลังดูรายการห้อง', 'รอสักครู่') : say('ดูรายการห้องไม่ได้ตอนนี้', 'ยังเข้าห้องด้วยรหัสได้ตามปกติ'); return; }
+    const ago = r => { const m = Math.max(0, Math.round((Date.now() - r.t) / 60000)); return m < 1 ? 'เพิ่งเปิด' : 'รอมา ' + m + ' นาที'; };
+    if (!list.includes(this.sel)) this.sel = list[0];
+    const h = list.length ? list.map(k => { const r = this.rooms[k], on = k === this.sel, no = r.c && VG.card(r.c) ? r.c : ''; return '<div class="qlr pl6' + (on ? ' on' : '') + '" data-room="' + k + '"><span class="dkl-f" aria-hidden="true"' + (no ? ' data-th="' + esc(no) + '"' : '') + '>' + (no ? staticCard(no, true) : '<i>' + esc((r.n || '?').slice(0, 1).toUpperCase()) + '</i>') + '</span><div class="qlr-t"><b>' + esc(r.n || 'ไม่ระบุชื่อ') + '</b><small><span title="' + esc(r.d || '') + '">' + esc(r.na || r.d || 'ไม่ระบุเด็ค') + '</span><span>' + ago(r) + '</span></small></div><button type="button" class="pl6' + (on ? ' yel' : '') + '" data-qlj="' + k + '" aria-label="ท้าสู้ ' + esc(r.n || k) + '">ท้าสู้</button></div>'; }).join('')
+      : say('ยังไม่มีห้องเปิดรอ', 'กด สร้างห้อง เพื่อเปิดห้องแรก แล้วให้เพื่อนกดท้าสู้จากรายการนี้');
+    if (h !== this.html) { this.html = h; el.innerHTML = h; }
   },
 };
 const QL = {
@@ -1990,7 +1995,7 @@ const QL = {
     if (!this.mq || this.role !== 'host' || !this.code) return;
     const show = !!($('#qlPub') && $('#qlPub').checked) && !this.rejoin && !this.everLinked; const d = VG.DECKS[S.decks[0]];
     try { Presence.pub(); } catch (e) { /* no status */ }
-    try { this.mq.publish(this.lobbyT(this.code), show ? JSON.stringify({ n: myName(), d: d ? d.name : '', na: d ? d.nation || '' : '', t: Date.now(), v: 1 }) : '', { qos: 1, retain: true }); } catch (e) { /* offline */ }
+    try { this.mq.publish(this.lobbyT(this.code), show ? JSON.stringify({ n: myName(), d: d ? d.name : '', na: d ? VG.deckNation(d) || '' : '', c: topVanguard(S.decks[0]) || '', t: Date.now(), v: 1 }) : '', { qos: 1, retain: true }); } catch (e) { /* offline */ }
   },
   drop() {
     clearTimeout(this.retryT); clearTimeout(this.lostT); clearInterval(this.advT); this.tryN++; this.linked = false;
@@ -2003,13 +2008,13 @@ const QL = {
     this.code = code; this.role = 'host'; this.rejoin = !!opts.code; this.everLinked = false; this.rejoinGuest = false;
     setStatus(this.rejoin ? 'กำลังเปิดห้อง ' + code + ' อีกครั้ง…' : 'กำลังสร้างห้อง…');
     let shown = false; let paths = 0, failed = 0;
-    const ready = () => { if (shown || this.tryN !== my) return; shown = true; this.up = code; $('#qlCode').textContent = code; qlWaitUI(true, this.rejoin); setStatus(this.rejoin ? 'รอเพื่อนกลับเข้าห้อง ' + code + '…' : 'ส่งรหัส ' + code + ' ให้เพื่อน หรือให้เพื่อนกดเข้าจากรายการห้อง แล้วรอ…'); store.set('vg.qlLast', { code, role: 'host', t: Date.now() }); Rooms.draw(); };
+    const ready = () => { if (shown || this.tryN !== my) return; shown = true; this.up = code; $('#qlCode').textContent = code; qlWaitUI(true, this.rejoin); setStatus(''); store.set('vg.qlLast', { code, role: 'host', t: Date.now() }); Rooms.draw(); };
     const bad = () => { if (++failed >= paths && !shown && this.tryN === my) setStatus('ต่ออินเทอร์เน็ตไม่ได้ — ตรวจเน็ตแล้วกดสร้างห้องอีกครั้ง', true); };
     if (window.Peer) {
       paths++;
       const peer = this.peer = new window.Peer('vgdl-' + code.toLowerCase(), this.cfg());
       peer.on('open', () => { if (this.peer === peer) ready(); });
-      peer.on('connection', conn => { if (this.peer !== peer) return; if (P2P.open) { conn.on('open', () => conn.close()); return; } setStatus('เพื่อนกำลังเข้าห้อง…'); this.attach(this.adapt(conn), 'host'); });
+      peer.on('connection', conn => { if (this.peer !== peer) return; if (P2P.open) { conn.on('open', () => conn.close()); return; } setStatus('เพื่อนกำลังเข้าห้อง'); seat2('join', 'เพื่อนกำลังเข้าห้อง'); this.attach(this.adapt(conn), 'host'); });
       peer.on('disconnected', () => { if (this.peer === peer) setTimeout(() => { try { if (this.peer === peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (e) { /* retried on the next drop */ } }, 2000); });
       peer.on('error', e => { if (this.peer !== peer) return; if (e && e.type === 'unavailable-id' && !this.rejoin && !shown && !this.everLinked) return this.host(); if (!shown) bad(); });
     }
@@ -2026,7 +2031,7 @@ const QL = {
           const cur = P2P.viaQL && P2P.ch && P2P.ch.g === m.g && P2P.ch.readyState === 'open';
           if (cur) { c.publish(hT, JSON.stringify({ k: 'ok', g: m.g }), { qos: 1 }); return; }
           if (P2P.open) { c.publish(hT, JSON.stringify({ k: 'full', g: m.g }), { qos: 1 }); return; }
-          setStatus('เพื่อนกำลังเข้าห้อง…');
+          setStatus('เพื่อนกำลังเข้าห้อง'); seat2('join', 'เพื่อนกำลังเข้าห้อง');
           const ch = MQ.relay(c, code, 'h', m.g); this.attach(ch, 'host'); c.publish(hT, JSON.stringify({ k: 'ok', g: m.g }), { qos: 1 }); ch._open();
         });
         this.advert(); this.advT = setInterval(() => this.advert(), 60000); ready();
@@ -2041,7 +2046,7 @@ const QL = {
     this.drop(); const my = this.tryN; this.code = code; this.role = 'guest'; this.rejoin = false; this.rejoinGuest = !!opts.rejoin;
     if (opts.rejoin && !opts.resume) this.knockT = Date.now();
     if (!opts.resume || !this.gid) this.gid = 'g' + Math.random().toString(36).slice(2, 12);
-    if (!opts.resume) setStatus('กำลังเข้าห้อง ' + code + '…');
+    if (!opts.resume) { setStatus('กำลังเข้าห้อง ' + code); seat2('join', 'กำลังเข้าห้อง ' + code); }
     const finish = ch => { if (this.tryN !== my || this.linked) { try { ch.close(); } catch (e) { /* gone */ } return; } this.attach(ch, 'guest'); };
     let relayOn = false, noRoom = 0, full = false;
     const relay = () => {
@@ -2061,7 +2066,7 @@ const QL = {
       peer.on('error', e => { if (this.peer !== peer) return; if (e && e.type === 'peer-unavailable') noRoom++; relay(); });
       setTimeout(relay, 5000);
     } else relay();
-    if (!opts.resume) setTimeout(() => { if (this.tryN === my && !this.linked) setStatus(full ? 'ห้องนี้มีผู้เล่นครบแล้ว' : noRoom ? 'ไม่พบห้อง ' + code + ' — ตรวจรหัส หรือให้เพื่อนกดสร้างห้องใหม่' : 'เข้าห้องไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง', true); }, 18000);
+    if (!opts.resume) setTimeout(() => { if (this.tryN === my && !this.linked) setStatus(full ? 'ห้องนี้มีผู้เล่นครบแล้ว' : noRoom ? 'ไม่พบห้อง ' + code + ' — ตรวจรหัส หรือให้เพื่อนกดสร้างห้องใหม่' : 'เข้าห้องไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง', true), seat2('lost', full ? 'ห้องเต็มแล้ว' : 'เข้าห้องไม่สำเร็จ'); }, 18000);
   },
   /* back to the room right after closing the game: the host has not noticed yet that the old link is gone and turns us away → knock again for a minute */
   knock() {
@@ -2087,17 +2092,17 @@ const QL = {
 };
 function p2pWire() {
   $('#qlHost').addEventListener('click', () => QL.host());
-  $('#qlName').value = myName(); $('#qlName').addEventListener('input', e => { store.set('vg.name', e.target.value.trim().slice(0, 16)); });
+  $('#qlName').value = myName(); $('#qlName').addEventListener('input', e => { store.set('vg.name', e.target.value.trim().slice(0, 16)); fitNames(); });
   $('#qlPub').addEventListener('change', () => QL.advert());
   $('#qlCancel').addEventListener('click', () => { p2pReset(); setStatus('ปิดห้องแล้ว'); Rooms.draw(); });
-  const av = () => { $('#qlAv').textContent = (myName() || '?').slice(0, 1).toUpperCase(); }; av(); $('#qlName').addEventListener('input', av);
-  $('#qlList').addEventListener('click', e => { const b = e.target.closest('[data-qlj]'); if (b) QL.join(b.dataset.qlj); });
+  $('#qlBoxes').insertAdjacentHTML('beforeend', Array.from({ length: 6 }, () => '<span class="bx6" aria-hidden="true">' + VGKit.frame() + '<b></b></span>').join('')); for (const t of ['input', 'focus', 'blur']) $('#qlIn').addEventListener(t, codeBoxes); seat2('idle', 'รอเพื่อนเข้าห้อง'); $('#qlWait').insertAdjacentHTML('afterbegin', VGKit.frame()); document.querySelector('.on-man').insertAdjacentHTML('afterbegin', VGKit.frame());
+  $('#qlList').addEventListener('click', e => { const b = e.target.closest('[data-qlj]'); if (b) return QL.join(b.dataset.qlj); const w = e.target.closest('[data-room]'); if (w && Rooms.sel !== w.dataset.room) { Rooms.sel = w.dataset.room; Sfx.hover(); Rooms.draw(); } });
   $('#qlBack').addEventListener('click', () => { const l = store.get('vg.qlLast'); if (!l || !l.code) return; if (l.role === 'host') QL.host({ code: l.code }); else QL.join(l.code, { rejoin: true }); });
   $('#qlJoin').addEventListener('click', () => QL.join($('#qlIn').value));
   $('#qlIn').addEventListener('keydown', e => { if (e.key === 'Enter') QL.join($('#qlIn').value); });
-  $('#qlCopy').addEventListener('click', e => { const b = e.currentTarget; const t = QL.code || ''; const done = () => { b.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { b.textContent = 'คัดลอกรหัส'; }, 1400); }; try { navigator.clipboard.writeText(t).then(done, done); } catch (x) { done(); } });
+  $('#qlCopy').addEventListener('click', e => { const b = e.currentTarget.firstChild; const t = QL.code || ''; const done = () => { b.textContent = 'คัดลอกแล้ว'; setTimeout(() => { b.textContent = 'คัดลอกรหัส'; }, 1400); }; try { navigator.clipboard.writeText(t).then(done, done); } catch (x) { done(); } });
   const role = r => { for (const b of $('#p2pRole').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.role === r)); $('#p2pHost').hidden = r !== 'host'; $('#p2pGuest').hidden = r !== 'guest'; };
-  const copy = (ta, btn) => { const t = $(ta); t.focus(); t.select(); const done = () => { const o = btn.textContent; btn.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { btn.textContent = o; }, 1400); }; try { navigator.clipboard.writeText(t.value).then(done, () => { try { document.execCommand('copy'); done(); } catch (e) { /* the text stays selected for a manual copy */ } }); } catch (e) { try { document.execCommand('copy'); done(); } catch (x) { /* stays selected */ } } };
+  const copy = (ta, btn) => { const t = $(ta); t.focus(); t.select(); const done = () => { const o = btn.textContent; btn.textContent = 'คัดลอกแล้ว'; setTimeout(() => { btn.textContent = o; }, 1400); }; try { navigator.clipboard.writeText(t.value).then(done, () => { try { document.execCommand('copy'); done(); } catch (e) { /* the text stays selected for a manual copy */ } }); } catch (e) { try { document.execCommand('copy'); done(); } catch (x) { /* stays selected */ } } };
   const bad = 'รหัสไม่ถูกต้อง — คัดลอกมาให้ครบทั้งก้อน (ขึ้นต้นด้วย VG) และวางให้ถูกช่อง';
   $('#p2pRole').addEventListener('click', e => { const b = e.target.closest('button'); if (b) role(b.dataset.role); });
   $('#p2pMake').addEventListener('click', async () => { if (!window.RTCPeerConnection) return setStatus('เบราว์เซอร์นี้เชื่อมตรงไม่ได้ ใช้ Chrome หรือ Edge', true); setStatus('กำลังสร้างรหัสห้อง…'); $('#p2pMake').disabled = true; try { $('#p2pOffer').value = await P2P.offer(); $('#p2pHost2').hidden = false; setStatus('ส่งรหัสห้องให้เพื่อน แล้วรอรหัสตอบกลับ'); } catch (e) { setStatus('สร้างรหัสไม่สำเร็จ ลองอีกครั้ง', true); } $('#p2pMake').disabled = false; });
@@ -2107,7 +2112,14 @@ function p2pWire() {
   $('#p2pCopyA').addEventListener('click', e => copy('#p2pAns', e.currentTarget));
   role('host');
 }
-function qlWaitUI(on, rejoin) { if (!$('#qlWait')) return; $('#qlWait').hidden = !on; $('#qlCreate').hidden = !!on; if (on) $('#qlWaitNote').textContent = rejoin ? 'รอเพื่อนกลับเข้าห้อง…' : 'รอผู้ท้าชิง… ส่งรหัสให้เพื่อน หรือให้เพื่อนกดเข้าจากรายการห้อง'; }
+function qlWaitUI(on, rejoin) { if (!$('#qlWait')) return; $('#qlWait').hidden = !on; $('#qlCreate').hidden = !!on; if (on) { $('#qlWaitNote').textContent = rejoin ? 'ห้องเดิม รอเพื่อนกลับเข้ามา' : 'รหัสห้องของคุณ ส่งให้เพื่อน'; seat2('wait', rejoin ? 'รอเพื่อนกลับเข้าห้อง' : 'รอเพื่อนเข้าห้อง'); } else seat2('idle', 'รอเพื่อนเข้าห้อง'); }
+/* the friend's place on the right: idle (dim wheel), wait (the wheel pulses), join (a ring runs round it), in (their vanguard stands there), lost (broken frame) */
+function seat2(st, text, no) {
+  const e = $('#qlSeat'); if (!e) return; e.dataset.st = st; $('#qlSeatT').textContent = text; $('#qlSeatC').innerHTML = no ? '<div class="fc" data-th="' + esc(no) + '">' + staticCard(no, true) + '</div>' : ''; $('#qlSeatW').innerHTML = VGKit.wheel(no ? 'coral' : 'silver', no ? 230 : 150);
+  if (no && !lowMotion()) $('#qlSeatC').firstChild.animate(VGKit.M.frames(.7, 26, t => ({ transform: 'translateX(' + ((1 - VGKit.M.spring(t, .72, 10)) * 420).toFixed(1) + 'px)', opacity: VGKit.clamp(t / .12) })), { duration: 700 });
+}
+/* the six code boxes: one real field lies over them, the letters are drawn in the boxes */
+function codeBoxes() { const el = $('#qlIn'); const v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (v !== el.value) el.value = v; const f = document.activeElement === el; document.querySelectorAll('#qlBoxes .bx6').forEach((b, i) => { b.classList.toggle('on', i < v.length); b.classList.toggle('now', f && i === Math.min(5, v.length) && v.length < 6); b.lastChild.textContent = v[i] || ''; }); }
 function p2pReset() { P2P.close(); P2P.viaQL = false; QL.drop(); qlWaitUI(false); for (const id of ['#p2pOffer', '#p2pAnsIn', '#p2pOfferIn', '#p2pAns']) $(id).value = ''; $('#p2pHost2').hidden = true; $('#p2pGuest2').hidden = true; }
 
 /* ===== player accounts (game only): sign up / log in with e-mail + password on the owner's Supabase project =====
