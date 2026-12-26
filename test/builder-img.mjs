@@ -20,10 +20,9 @@ for (const [w, h, tag] of [[1280, 900, 'land'], [400, 820, 'port']]) {
   const first = await pg.evaluate(() => ({ rows: document.querySelectorAll('#bdList .crow').length, thumbs: document.querySelectorAll('#bdList .crow .cth .card').length, deck: document.querySelectorAll('#bdMain .cth .card, #bdRide .cth .card').length }));
   await pg.waitForFunction(() => document.querySelectorAll('#bdList .cth .has-img').length >= 10, null, { timeout: 20000 }); await pg.waitForTimeout(600);
   const withImg = await pg.evaluate(() => ({ list: document.querySelectorAll('#bdList .cth .has-img').length, deck: document.querySelectorAll('#bdMain .cth .has-img, #bdRide .cth .has-img').length }));
-  await pg.click('#bdList .crow .cthb'); await pg.waitForSelector('#cardwin .cw-face .card');   // the face opens the card window
+  await pg.click('#bdList .crow .cthb', { button: 'right' }); await pg.waitForSelector('#cardwin .cw-face .card');   // the face opens the card window
   const big = await pg.evaluate(() => { const r = document.querySelector('#cardwin .cw-face').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
   await pg.keyboard.press('Escape');
-  if (tag === 'port') { await pg.click('#bdTabs [data-tab="deck"]'); await pg.waitForTimeout(200); await pg.screenshot({ path: 'shots/builder-img-port-deck.png' }); await pg.click('#bdTabs [data-tab="cards"]'); }
   await pg.screenshot({ path: 'shots/builder-img-' + tag + '.png' });
   const overflow = await pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
   out[tag] = { first, withImg, big, overflow, asked, errs };

@@ -1607,6 +1607,8 @@ function wire() {
   $('#imgClear').addEventListener('click', clearImages);
   Lobby.wire();
 }
+/* from the deck builder: straight into a fight against the bot */
+function fightBot(decks) { S.mode = 'bot'; Sfx.go(); Lobby.curtain(); newLocal({ mode: 'bot', decks, names: ['คุณ', 'บอท'], first: null, seed: newSeed() }); }
 function newSeed() { return (Math.floor(Math.random() * 2147483646) + 1) >>> 0; }
 
 /* ================= own card images (kept in this browser only; nothing is uploaded) ================= */
@@ -2648,6 +2650,6 @@ const MobUpd = {
     document.body.appendChild(el); el.querySelector('#ugGo').addEventListener('click', e => { e.preventDefault(); location.href = url; });
   },
 };
-window.VGUI = { dn, headSVG, topVanguard, fitText, deckViewer, rideParts, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
+window.VGUI = { dn, headSVG, topVanguard, fitText, fightBot, deckViewer, rideParts, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
 boot();
 })();

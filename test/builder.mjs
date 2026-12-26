@@ -19,7 +19,7 @@ const plan = await pg.evaluate(() => {
 });
 const row = no => '#bdList .crow[data-no="' + no + '"]';
 async function find(no) { await pg.fill('#bdQ', no); await pg.waitForFunction(no => { const r = document.querySelector('#bdList .crow'); return r && r.dataset.no === no; }, no, { timeout: 4000 }); }
-for (const no of plan.ride) { await find(no); await pg.click(row(no) + ' [data-add="ride"]'); }
+for (const no of plan.ride) { await find(no); await pg.hover(row(no)); await pg.click('#bdPick [data-add="ride"]'); }
 for (const [no, n] of plan.main) { await find(no); for (let i = 0; i < n; i++) await pg.click(row(no) + ' [data-add="main"]'); }
 const sum = await pg.evaluate(() => { const d = { ride: window.VGBuilder.B.ride.slice(), main: [...window.VGBuilder.B.main].map(([no, n]) => ({ no, n })) }; const r = window.VG.inspectDeck(d); return { errors: r.errors, main: r.counts.main, trig: r.counts.trig, beta: d.main.filter(e => window.VG.card(e.no).beta).length }; });
 console.log('built', JSON.stringify(sum));

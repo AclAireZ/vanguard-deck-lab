@@ -164,38 +164,25 @@
   <div id="lbIntro" aria-hidden="true"></div>
 </main>
 
-<main id="builder" hidden>
-    <header class="bd-head">
-    <button type="button" class="ghost" id="bdBack">← กลับ</button>
-    <div class="bd-title"><b>จัดเด็ค</b></div>
-    <input id="bdName" class="bd-name" maxlength="40" placeholder="ชื่อเด็ค" aria-label="ชื่อเด็ค" autocomplete="off">
-    <span class="row nowrap"><button type="button" class="go sm" id="bdSave">บันทึก</button><button type="button" class="ghost" id="bdDelete">ลบเด็ค</button></span>
-  </header>
-  <div class="status" id="bdStatus" role="status"></div>
-  <div class="bd-tabs" id="bdTabs"><button type="button" data-tab="cards" aria-pressed="true">การ์ด</button><button type="button" data-tab="deck" aria-pressed="false">เด็คของฉัน</button></div>
-  <div class="bd-grid" id="bdGrid" data-tab="cards">
-    <section class="bd-cards" aria-label="ค้นหาการ์ด">
-      <div class="bd-filters">
-        <input id="bdQ" type="search" placeholder="ค้นหาชื่อหรือเลขการ์ด เช่น Artisaria หรือ DZ-BT07/016" aria-label="ค้นหาการ์ด" autocomplete="off">
-        <select id="bdNation" aria-label="เนชั่น"></select>
-        <div class="chips" id="bdGrade" role="group" aria-label="เกรด"></div>
-        <div class="chips" id="bdType" role="group" aria-label="ประเภท"></div>
-        <div class="chips" id="bdIcon" role="group" aria-label="ไอคอน"></div>
-      </div>
-      <div class="bd-h"><b>การ์ดทั้งหมด</b><span class="bd-count" id="bdCount"></span><label class="chk"><input type="checkbox" id="bdAuto"> เฉพาะสกิลออโต้แล้ว</label></div>
-      <div class="bd-list" id="bdList"></div>
-    </section>
-    <section class="bd-deck" aria-label="เด็คที่กำลังจัด">
-      
-      <div class="bd-sum" id="bdSum"></div>
-      <div class="bd-checks" id="bdChecks"></div>
-      <h3>ไรด์เด็ค</h3>
-      <div id="bdRide"></div>
-      <h3>เมนเด็ค</h3>
-      <div id="bdMain"></div>
-    </section>
-  </div>
-</main>
+<main id="builder" hidden><div class="pg" id="bdPg"><div class="bd-shade"></div>
+  <div id="bdWheel"></div><div class="pl6 on bd-t" role="heading" aria-level="2">จัดเด็ค</div>
+  <input id="bdName" maxlength="40" placeholder="ชื่อเด็ค" aria-label="ชื่อเด็ค" autocomplete="off" spellcheck="false">
+  <div class="bd-top"><button type="button" class="tx6" id="bdDelete">ลบเด็ค</button><button type="button" class="tx6" id="bdTry">ลองจั่วมือแรก<kbd>T</kbd></button><button type="button" class="tx6" id="bdBack">กลับ<kbd>Esc</kbd></button></div>
+  <section class="bd-l" aria-label="การ์ดที่ชี้"><div id="bdBig" title="อ่านการ์ดเต็มหน้า"></div><div id="bdPick"></div><div class="bx6" id="bdSkB"><div id="bdSk" tabindex="0"></div><span class="bd-read">อ่านเต็มหน้า<kbd>V</kbd></span></div></section>
+  <section class="bd-m" aria-label="เด็คที่กำลังจัด"><div class="bx6" id="bdRideB"><div id="bdRide"></div></div><div class="bx6" id="bdMainB"><div id="bdMain"></div></div></section>
+  <section class="bd-r" aria-label="คลังการ์ด">
+    <div class="bd-find"><select id="bdNation" class="vh" tabindex="-1" aria-hidden="true"></select><input id="bdQ" type="search" class="in6" placeholder="ค้นหาชื่อหรือเลขการ์ด" aria-label="ค้นหาการ์ด" autocomplete="off"><span id="bdCount" role="status"></span><button type="button" class="pl6" id="bdFilter" aria-expanded="false" aria-controls="bdSheet">ตัวกรอง</button></div>
+    <div class="bd-q" id="bdGrade" role="group" aria-label="เกรดและชนิด"></div>
+    <div class="bx6" id="bdListB"><div id="bdList"></div></div>
+    <div class="bx6 on" id="bdSheet" role="dialog" aria-label="ตัวกรอง" hidden>
+      <h3>เนชั่น</h3><div class="bd-c" id="bdNat"></div><h3>ชนิดอื่น</h3><div class="bd-c" id="bdType"></div><h3>ไอคอน</h3><div class="bd-c" id="bdIcon"></div>
+      <label class="ck6"><input type="checkbox" id="bdAuto">เฉพาะการ์ดที่สกิลทำงานเอง</label><div class="bd-x"><button type="button" class="pl6" id="bdReset">ล้างตัวกรอง</button><button type="button" class="pl6 yel" id="bdSheetX">ดูการ์ด</button></div></div>
+  </section>
+  <div class="bd-bar"><div id="bdSum"></div><div class="bd-tr"><span id="bdTrL"></span><div id="bdTr"></div></div><div class="bd-chk"><button type="button" id="bdChecks"></button><div class="bx6" id="bdRules"></div></div>
+    <button type="button" class="pl6" id="bdSave">บันทึก<kbd>Ctrl S</kbd></button><button type="button" class="pl6 yel" id="bdGo">บันทึกแล้วลองเลย<kbd>Enter</kbd></button></div>
+  <div id="bdStatus" role="status"></div>
+  <div id="bdHand" hidden><div class="bx6 on" id="bdHandB" role="dialog" aria-label="มือแรก"><h3 class="foil">มือแรก</h3><p>จั่ว 5 ใบจากเด็คที่กำลังจัด กดการ์ดเพื่ออ่าน</p><div id="bdHandC"></div><div class="bd-x"><button type="button" class="pl6" id="bdHandX">ปิด<kbd>Esc</kbd></button><button type="button" class="pl6 yel" id="bdHandNew">สุ่มใหม่<kbd>T</kbd></button></div></div></div>
+</div></main>
 
 <main id="mydecks" hidden><div class="pg" id="dkPg"><div class="dk-shade"></div>
   <h2 class="vh" id="dkTitle">เด็คของฉัน</h2><div class="hd6" id="dkHead" aria-hidden="true"></div>

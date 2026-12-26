@@ -9,12 +9,11 @@ for (const [w, h, tag] of [[1440, 860, 'land'], [400, 820, 'port']]) {
   const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
   await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
   await pg.click('#newDeckBtn'); await pg.click('#dkNew'); await pg.waitForTimeout(500);
-  await pg.click('#bdList .crow .cthb'); await pg.waitForTimeout(450); await pg.screenshot({ path: 'shots/' + name + '-' + tag + '-bcard.png' });
+  await pg.click('#bdList .crow .cthb', { button: 'right' }); await pg.waitForTimeout(450); await pg.screenshot({ path: 'shots/' + name + '-' + tag + '-bcard.png' });
   await pg.click('#cardwin [data-cwact="add"]'); await pg.click('#cardwin [data-cwact="add"]'); await pg.waitForTimeout(100);
   out[tag + 'Added'] = await pg.evaluate(() => document.querySelector('#cardwin .cw-deck b').textContent);
   await pg.keyboard.press('Escape'); await pg.waitForTimeout(150);
-  for (let k = 0; k < 6; k++) await pg.locator('#bdList .crow [data-add="main"]:not([disabled])').nth(k + 2).click();
-  if (tag === 'port') await pg.click('#bdTabs [data-tab="deck"]');
+  for (let k = 0; k < 6; k++) await pg.locator('#bdList .crow:not(.full) [data-add="main"]').nth(k + 2).click();
   await pg.waitForTimeout(200); await pg.screenshot({ path: 'shots/' + name + '-' + tag + '-builder.png', fullPage: tag === 'port' });
   await pg.click('#bdBack'); await pg.waitForTimeout(200); if (!await pg.isVisible('#dkBack')) await pg.click('#bdBack'); await pg.click('#dkBack'); await pg.waitForTimeout(300);   // an unsaved deck asks for a second click; then back from My Decks
   await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
