@@ -150,6 +150,8 @@ body[data-mat="white"] #shade, body[data-mat="pink"] #shade { background: radial
 #atk.off { opacity: 0; transition: opacity .2s; }
 #fxc { position: absolute; pointer-events: none; }
 .tg { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.en img { position: absolute; max-width: none; } .eo { width: 44px; height: 44px; } .es { height: 76px; }
+body:not(.still-field) .es { animation: spark 1.7s ease-in-out infinite alternate; } body:not(.still-field) .es1 { animation-delay: -1.7s; } @keyframes spark { from { opacity: .15; transform: translateY(5px); } to { opacity: 1; transform: translateY(-5px); } }
 .tg .fl { position: absolute; left: 0; top: 26px; transform: translateX(-50%); display: flex; gap: 4px; } .tg .fl b { font: 500 15px/20px var(--f-body); padding: 0 7px; background: #060709e6; color: #fff; white-space: nowrap; } .tg .fl b.w { box-shadow: inset 3px 0 0 var(--hit); } .tg .fl b.g { box-shadow: inset 3px 0 0 var(--guard); }
 #soulb button { position: absolute; width: 48px; height: 48px; margin: -24px 0 0 -24px; border: 0; padding: 0; background: none; border-radius: 50%; pointer-events: auto; } #soulb button .sv { left: 24px; top: 24px; } #soulb button:hover { filter: brightness(1.25); }
 #swaps button { position: absolute; width: 44px; height: 38px; margin: -19px 0 0 -22px; display: grid; place-items: center; border: 0; padding: 0; pointer-events: auto; background: #060709e6; box-shadow: inset 0 0 0 2px #aeb7c4; border-radius: 9px; } #swaps button:hover { color: #0a0c10; background: var(--sel); box-shadow: none; }

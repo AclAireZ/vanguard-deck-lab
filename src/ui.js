@@ -648,6 +648,22 @@ function render() {
 }
 function fmtP(n) { return n >= 100000000 ? '100M+' : String(n); }
 /* power, critical, grade and counters are drawn upright over the tilted board, in the game's own numerals */
+/* energy: burning orbs along the edge of the crest box, five to a row, the next row further in; g = 1 our side, -1 the opponent's */
+const orbAt = (i, g) => [g * (i % 5 - 2) * 31, g * Math.floor(i / 5) * 30];
+const orbImg = (i, g) => { const [x, y] = orbAt(i, g); return '<img alt="" class="eo" style="left:' + (x - 22) + 'px;top:' + (y - 22) + 'px" src="' + VGKit.simg('eorb', '-24 -24 48 48', () => '<defs><radialGradient id="h"><stop offset=".5" stop-color="#ff8a2c" stop-opacity=".75"/><stop offset="1" stop-color="#ff7a18" stop-opacity="0"/></radialGradient><radialGradient id="b"><stop offset="0" stop-color="#ffdca0"/><stop offset=".4" stop-color="#d9732c"/><stop offset=".78" stop-color="#b9561f"/><stop offset="1" stop-color="#ffb35c"/></radialGradient><radialGradient id="c"><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="#ffe2b0" stop-opacity="0"/></radialGradient><clipPath id="k"><circle r="14"/></clipPath>'
+  + '<filter id="t" x="0" y="0" width="1" height="1"><feTurbulence type="turbulence" baseFrequency=".13" numOctaves="3" seed="21"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 .84  0 0 0 0 .55  -7 0 0 0 1.05"/></filter><filter id="d" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".17" numOctaves="3" seed="5"/><feColorMatrix values="0 0 0 0 .32  0 0 0 0 .13  0 0 0 0 .05  0 5 0 0 -2.2"/></filter><filter id="s" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="1.1"/></filter></defs>'
+  + '<circle r="23.500" fill="url(#h)"/><circle r="14" fill="url(#b)"/><g clip-path="url(#k)"><rect x="-14" y="-14" width="28" height="28" filter="url(#d)"/><rect x="-14" y="-14" width="28" height="28" filter="url(#t)"/></g><circle r="14" fill="none" stroke="#ffc46a" stroke-width="3" filter="url(#s)"/><circle r="14" fill="none" stroke="#fff3d2" stroke-width="1.200"/><circle r="5.500" fill="url(#c)"/><circle cy="-5.500" r="1.800" fill="url(#c)"/><circle cy="5.500" r="1.800" fill="url(#c)"/>') + '">'; };
+function energyHTML(n, g) {
+  if (!n) return ''; const m = Math.min(n, 5), w = m * 31 + 44; const x0 = g > 0 ? -2 * 31 - 37 : 2 * 31 + 37 - w;
+  const sparks = k => '<img alt="" class="es es' + k + '" style="left:' + x0 + 'px;top:-38px;width:' + w + 'px" src="' + VGKit.simg('esp' + k + m, '0 0 ' + w + ' 76', () => { let a = 11 + k * 7919, h = ''; const q = () => (a = a * 16807 % 2147483647) / 2147483647; for (let i = 0; i < m * 7; i++) { const x = (6 + q() * (w - 12)).toFixed(1), y = (4 + q() * 68).toFixed(1), z = .5 + q() * .8; h += '<circle cx="' + x + '" cy="' + y + '" r="' + (z * 2.4).toFixed(1) + '" fill="#ff9a3c" fill-opacity=".35"/><circle cx="' + x + '" cy="' + y + '" r="' + z.toFixed(1) + '" fill="#fff0c8"/>'; } return h; }) + '">';
+  let h = ''; for (let i = 0; i < n; i++) h += orbImg(i, g); return '<div role="img" aria-label="พลังงาน ' + n + '">' + sparks(0) + h + sparks(1) + '</div>';
+}
+/* gained orbs flare up one after another, spent ones burst */
+function energyFx(e, n, g) {
+  if (!e) return; const old = e._en; e._en = n; if (old == null || old === n || S.jump || lowMotion()) return; const D = 460 / S.speed;
+  if (n > old) e.querySelectorAll('.eo').forEach((o, i) => { if (i >= old) o.animate([{ transform: 'scale(2.6)', opacity: 0 }, { transform: 'scale(.8)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: D, delay: (i - old) * 80 / S.speed, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+  else for (let i = n; i < old; i++) { const t = document.createElement('div'); t.innerHTML = orbImg(i, g); const o = t.firstChild; e.appendChild(o); o.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: D, fill: 'forwards', easing: 'ease-out' }).onfinish = () => o.remove(); }
+}
 function renderTags(sn, pl) {
   const L = LAY[S.lay]; const box = $('#tags'); const live = {}; const T = VGKit.TT, I = VGKit.I; const K = (L.bk || 0.82) * 0.86;
   const set = (key, x, y, k, html, cls) => {
@@ -677,7 +693,7 @@ function renderTags(sn, pl) {
     if (P.damage.length) { if (me) wide('dmg', 188, 952, 'DAMAGE', P.damage.length); else num('dmg', [L.damage.box[0], L.damage.box[1]], 82, 6, 'DAMAGE', P.damage.length); }
     if (P.order.length) { if (me) wide('ord', 160, 698, 'ORDER', P.order.length); else num('ord', [L.order.box[0], L.order.box[1]], 112, 10, 'ORDER', P.order.length); }
     for (const z of SMALL) { const n = (P[z] || []).length; if (n) num(z, zoneAt(L, p, z), 10, 24, SMALL_NAME[z], n); }
-    if (P.crest.length) { const q = mirB(p, [L.crestBox[0], L.crestBox[1]]); const s = bscr(q[0], q[1] + (p === S.viewer ? 1 : -1) * 34, 5); const e = P.energy; let h = ''; if (e > 3) h = I.orb(24, 0, 15) + T(44, 12, 34, e, { f: 'p', i: 0, c: '#ffe838', w: 8 }); else for (let i = 0; i < e; i++) h += I.orb(i * 24 + 6, 0, 12); set('en' + p, s[0], s[1], K * 1.1 * s[2], svg(h), 'tg'); }
+    if (P.crest.length) { const g = me ? 1 : -1, n = P.energy; const q = mirB(p, [L.crestBox[0], L.crestBox[1]]); const s = bscr(q[0], q[1] - g * 40, 5); const key = 'en' + p; set(key, s[0], s[1], K * 1.1 * s[2], energyHTML(n, g), 'tg en'); energyFx(S.tags[key], n, g); }
   }
   // markers lying on circles (Dragontree, Infinity Eyes…): a small plate at the corner of the circle
   if (sn.markers && sn.markers.length) {
