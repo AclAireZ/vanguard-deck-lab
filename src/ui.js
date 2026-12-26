@@ -2140,7 +2140,7 @@ const Acct = {
     const h = Object.assign({ apikey: c.key, 'Content-Type': 'application/json' }, opt.headers || {});
     h.Authorization = 'Bearer ' + (opt.auth !== false && this.s ? this.s.access_token : c.key);
     let r; try { r = await fetch(c.url.replace(/\/+$/, '') + path, { method: opt.method || 'GET', headers: h, body: opt.body !== undefined ? JSON.stringify(opt.body) : undefined }); }
-    catch (e) { const x = new Error('ต่อเซิร์ฟเวอร์บัญชีไม่ได้ — ตรวจอินเทอร์เน็ต'); x.net = true; throw x; }
+    catch (e) { const x = new Error(navigator.onLine === false ? 'ไม่ได้ต่ออินเทอร์เน็ต ต่อแล้วลองใหม่อีกครั้ง' : 'ต่อเซิร์ฟเวอร์บัญชีไม่ได้ เซิร์ฟเวอร์อาจหยุดพักอยู่ หรืออินเทอร์เน็ตมีปัญหา'); x.net = true; throw x; }
     const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { j = null; }
     if (!r.ok) { const e = new Error(this.th(j, r.status)); e.status = r.status; throw e; }
     return j;
