@@ -204,7 +204,7 @@ body:not(.still-field) .es { animation: spark 1.7s ease-in-out infinite alternat
 #prompt .pc { position: absolute; left: 48px; top: 172px; width: 330px; } #prompt .pt { transform: rotate(-5.5deg); transform-origin: 0 100%; font: 500 22px/1.3 var(--f-body); -webkit-text-stroke: 5px #000; paint-order: stroke fill; margin: 0; }
 #prompt .ps { margin-top: 6px; padding: 8px 12px; background: #060709e0; font: 400 16px/1.45 var(--f-body); color: #e6ecf4; } #prompt .ps:empty { display: none; } #prompt .ps b { color: var(--sel); font-weight: 500; }
 .fighting #prompt .pc.no .pt { margin-bottom: 0; } #atkno { position: absolute; left: 0; top: 212px; transform: rotate(-5.5deg) scale(.82); transform-origin: 0 0; width: 0; height: 0; }
-.fighting #prompt .pc .ps, .fighting #prompt .pc .pb { position: relative; top: 62px; }
+.fighting #prompt:not(.ask) .pc .ps, .fighting #prompt:not(.ask) .pc .pb { position: relative; top: 62px; }
 #prompt .pb { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-top: 12px; padding-left: 8px; max-height: 330px; overflow-x: hidden; overflow-y: auto; padding-right: 14px; pointer-events: auto; padding-bottom: 10px; }
 #prompt .btn, #hud .btn { position: relative; isolation: isolate; min-height: 44px; padding: 7px 22px; border: 0; background: none; color: #fff; font: 500 17px/1.35 var(--f-body); text-align: left; max-width: 330px; }
 #prompt .btn::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-10deg); background: var(--hx), #0a0c11f2; box-shadow: inset 0 0 0 1.5px #aeb7c4b0, inset 5px 0 0 var(--sel); }

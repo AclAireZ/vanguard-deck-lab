@@ -705,8 +705,9 @@ function render() {
     const ms = glide(el, poseOf(L, p), S.jump || born || (p.pile && !moved) ? 0 : moved ? (c.zone === 'trigger' && L.bk ? 3 : 2) : 1, toField && el._z !== 'VC' && L.bk);
     if (toField && ms && c.zone !== 'GC') landing(p, c.owner, ms, c.zone);
     el._z = c.zone; el._pos = c.pos; el.style.zIndex = p.z + (c.locked ? 60 : 0);
-    const up2 = i => b && (i === b.attacker || i === b.booster);   // the two units of this attack are shown standing until the attack is over
-    const rest = up2(+iid) || (p.soul && up2(sn.players[c.owner].circles.V)) || (p.host && up2(p.host)) ? false : p.soul ? !!(sn.cards[sn.players[c.owner].circles.V] || {}).rest : p.host ? !!(sn.cards[p.host] || {}).rest : c.rest && !c.locked;
+    // a unit lies down the moment its attack is ordered: already while "boost?" is being asked, before the engine has turned it
+    const q = S.game && S.game.pending; const lies = i => { const u = sn.cards[i]; if (!u || u.locked) return false; return !!u.rest || !!(q && q.kind === 'boost' && q.attacker === +i && !S.game.stat(S.game.cards[i]).atk3); };
+    const rest = lies(p.soul ? sn.players[c.owner].circles.V : p.host ? p.host : iid);
     if (!!rest !== !!el._rest) { el._rest = rest; if (onfield && !S.jump && !born) { const back = /^B/.test(c.pos || ''); const M = VGKit.M; el.firstChild.animate(M.frames(0.95, 24, t => { const k = M.rest(t, back); return { transform: 'rotate(' + (rest ? 90 * (1 - k) : 90 * k).toFixed(2) + 'deg)' }; }), { duration: 950 / S.speed }); } }
     let cls = 'card' + (p.flat ? ' flat' : '') + (up ? ' up' : '') + (rest ? ' rest' : '') + (c.locked ? ' locked' : '') + (lying(c.no) ? ' ls' : '') + (c.offw && up ? ' offw' : '') + (onfield && up ? ' onfield' : '') + (c.zone === 'hand' ? ' inhand' : '') + (c.zone === 'gzone' ? ' gz' : '') + (c.zone === 'VC' ? ' vg' : '') + (c.zone === 'trigger' ? ' checking' : '') + (c.owner === S.viewer ? ' mine' : '') + (p.under ? ' under' : '') + (p.edge ? ' edge' : '');
     if (b) cls += b.attacker === +iid ? ' at-f' : b.booster === +iid ? ' at-b' : b.target === +iid ? ' at-t' : '';
