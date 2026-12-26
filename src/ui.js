@@ -207,7 +207,7 @@ function staticCard(no, up, cls) { return '<div class="card nomove ' + (up === f
 function deckMeta(id) {
   const d = VG.DECKS[id]; const r = VG.inspectDeck(d); const k = r.counts;
   return '<i>' + esc(r.nation || 'ยังไม่มีการ์ด') + '</i><i>เมน ' + k.main + ' · ทริกเกอร์ ' + k.trig + (k.order ? ' · ออเดอร์ ' + k.order : '') + '</i><i>' + esc(d.source || '') + '</i>'
-    + (r.manual.length ? '<i class="warn">สกิลยังไม่ออโต้ ' + r.manual.length + ' ชนิด</i>' : '<i class="ok">สกิลออโต้ครบ</i>') + (betaCount(d) ? '<i class="beta">ออโต้ β ' + betaCount(d) + ' ชนิด</i>' : '') + (betaCount(d, 1) ? '<i class="warn">กึ่งออโต้/บางส่วน ' + betaCount(d, 1) + ' ชนิด</i>' : '') + (r.errors.length ? '<i class="warn">ไม่ผ่านกฎ ' + r.errors.length + ' ข้อ</i>' : '');
+    + (r.manual.length ? '<i class="warn">สกิลยังไม่ออโต้ ' + r.manual.length + ' ชนิด</i>' : '<i class="ok">สกิลออโต้ครบ</i>') + (betaCount(d) ? '<i class="beta">ออโต้ β ' + betaCount(d) + ' ชนิด</i>' : '') + (betaCount(d, 1) ? '<i class="warn">กึ่งออโต้/บางส่วน ' + betaCount(d, 1) + ' ชนิด</i>' : '') + (r.errors.length ? '<i class="warn">ไม่ผ่านกฎ ' + r.errors.length + ' ข้อ</i>' : '') + (r.world ? '<i class="warn" title="' + esc(r.world) + '">' + (VG.deckFlag(d) ? 'ต่าง World ' + r.offWorld.length + ' ชนิด' : 'ไม่มี Flag') + '</i>' : '');
 }
 function betaCount(d, part) { const s = new Set(); for (const no of d.ride.concat(d.main.map(e => e.no))) { const c = C[no]; if (c && c.beta && !!c.partial === !!part) s.add(c.name); } return s.size; }
 function deckFan(id) {
@@ -335,7 +335,7 @@ function statLine(c) {
   if (c.type === 'order') a.push((c.orderKind === 'set' ? 'เซ็ตออเดอร์' : 'ออเดอร์') + ' เกรด ' + c.grade);
   else if (c.type === 'crest') a.push('ไรด์เด็คเครสต์');
   else { a.push('เกรด ' + c.grade, 'พลัง ' + c.power); if (c.shield != null) a.push('ชิลด์ ' + c.shield); }
-  if (c.race) a.push(c.race);
+  if (c.race) a.push(c.race); if (c.worlds) a.push(c.worlds.map(VG.worldName).join(' / '));
   if (c.trigger) a.push(VG.TRIG_TH[c.trigger]);
   return esc(a.join(' · '));
 }
@@ -541,7 +541,7 @@ function render() {
     const rest = p.soul ? !!(sn.cards[sn.players[c.owner].circles.V] || {}).rest : p.host ? !!(sn.cards[p.host] || {}).rest : c.rest;
     let cls = 'card' + (p.flat ? ' flat' : '');
     for (const k of ['nomove', 'flash', 'shake', 'lunge', 'struck']) if (el.classList.contains(k)) cls += ' ' + k;
-    cls += (up ? ' up' : '') + (rest ? ' rest' : '') + (c.locked ? ' locked' : '') + (onfield && up ? ' onfield' : '') + (c.zone === 'hand' ? ' inhand' : '') + (c.zone === 'gzone' ? ' gz' : '') + (c.zone === 'VC' ? ' vg' : '') + (c.zone === 'trigger' ? ' checking' : '') + (c.owner === S.viewer ? ' mine' : '');
+    cls += (up ? ' up' : '') + (rest ? ' rest' : '') + (c.locked ? ' locked' : '') + (c.offw && up ? ' offw' : '') + (onfield && up ? ' onfield' : '') + (c.zone === 'hand' ? ' inhand' : '') + (c.zone === 'gzone' ? ' gz' : '') + (c.zone === 'VC' ? ' vg' : '') + (c.zone === 'trigger' ? ' checking' : '') + (c.owner === S.viewer ? ' mine' : '');
     if (mk.cards[iid]) cls += ' ' + mk.cards[iid];
     if (el.className !== cls) el.className = cls;
   }
@@ -730,6 +730,7 @@ function detailParts(no, iid) {
   let dress = '';
   if (c && c.dress && c.dress.length) dress = '<p class="betan">' + (c.xod ? 'สถานะ X-overDress' : 'สถานะ overDress') + ' · originalDress ' + c.dress.length + ' ใบ: ' + c.dress.map(i => esc(dn(C[S.snap.cards[i].no]))).join(', ') + '</p>';
   if (c && c.st && c.st.length) dress += '<p class="betan">อยู่ในสถานะ ' + c.st.map(x => esc(x.charAt(0).toUpperCase() + x.slice(1))).join(', ') + ' (จนกว่าจะออกจากสนาม)</p>';
+  if (c && c.offw) dress += '<p class="betan">ต่าง World กับ Flag: ไรด์ คอล ใช้สกิล หรือเปิดทริกเกอร์ไม่ได้</p>';
   if (c && c.cbLess) dress += '<p class="betan">คอสต์เคาน์เตอร์บลาสต์ครั้งถัดไปของสกิล AUTO ที่เลือกไว้ลดลง 1 (เทิร์นนี้)</p>';
   if (c && c.zone === 'dress' && S.snap.cards[c.host]) dress = '<p class="betan">เป็น originalDress ของ ' + esc(dn(C[S.snap.cards[c.host].no])) + ' (ไม่นับเป็นยูนิท ไปไหนไปด้วยกันเมื่อยูนิทนั้นออกจากสนาม)</p>';
   if (c && c.zone === 'gauge') dress = '<p class="betan">เป็นเกจ' + (c.gk && !['bf', 'g'].includes(c.gk) ? ' ' + esc(c.gk.charAt(0).toUpperCase() + c.gk.slice(1)) : '') + (c.host != null && S.snap.cards[c.host] ? ' ของ ' + esc(dn(C[S.snap.cards[c.host].no])) : '') + (c.faceup ? '' : ' (คว่ำหน้า)') + '</p>';
@@ -739,7 +740,7 @@ function detailParts(no, iid) {
   else if (d.type === 'order') chips.push(d.orderKind === 'set' ? 'เซ็ตออเดอร์' : d.orderKind === 'blitz' ? 'บลิตซ์ออเดอร์' : 'ออเดอร์', 'G' + d.grade);
   if (d.trigger) chips.push(VG.TRIG_TH[d.trigger]);
   if (d.drive === 2) chips.push('ทวินไดรฟ์'); if (d.drive === 3) chips.push('ทริปเปิลไดรฟ์'); if (d.persona) chips.push('เพอร์โซน่าไรด์'); if (d.boost) chips.push('บูสต์'); if (d.intercept) chips.push('อินเตอร์เซปต์'); if (d.sentinel) chips.push('เซนทิเนล');
-  const sub = [d.nation, d.nation2, d.race, d.no.startsWith('TOKEN') ? 'โทเคน' : dno(d)].filter(Boolean).join(' · ');
+  const sub = [d.nation, d.nation2, d.race, d.worlds && d.worlds.map(VG.worldName).join(' / '), d.no.startsWith('TOKEN') ? 'โทเคน' : dno(d)].filter(Boolean).join(' · ');
   return { d, c, now, dress, chips, sub, text: dress + (d.auto && !(d.text || []).length ? '<p class="empty">ไม่มีสกิล</p>' : cardNote(d)) };
 }
 /* the small preview at the side of the table (pointer over a card); the full text is in the card window */

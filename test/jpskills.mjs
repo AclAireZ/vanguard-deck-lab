@@ -81,7 +81,10 @@ test('Uranus: a unit that is not an Astral Deity is retired from the Astral Plan
 test('Fuamnach: may be retired as two units for the cost of Ogma', () => {
   const G = mk(); const u = sp(G, 0, no('DZ-BT12/037'), 'RC', 'BL'); assert.equal(VG.card(no('DZ-BT12/037')).dbl.k, 'retire'); assert.equal(G.dblCan(G.vg(0), 'retire', [u], 2), false);
 });
-test('Danger World is known for the cards of the Japanese list', () => { assert.deepEqual(VG.card(no('DZ-TB03/021')).worlds, ['danger world']); assert.equal(VG.card(no('DZ-TB03/013')).worlds, null); });
+test('every Buddyfight card has its World(s) from the Japanese list', () => {
+  assert.deepEqual(VG.card(no('DZ-TB03/021')).worlds, ['danger world']); assert.deepEqual(VG.card(no('DZ-TB03/013')).worlds, ['darkness dragon world']); assert.deepEqual(VG.card(no('DZ-TB03/040')).worlds.slice().sort(), ['danger world', 'dungeon world']);
+  assert.deepEqual(VG.DB.rows.filter(r => r.nation === 'Buddyfight' && !r.worlds).map(r => r.name), ['Gauge Zone']);
+});
 test("races and names in the conditions of all skills exist on some card (known gaps listed)", () => {
   const races = new Set(DBJ.races.flatMap(x => x.toLowerCase().split("/").map(y => y.trim()))), names = DBJ.rows.map(r => r[1]); const bad = new Set(); for (const a of DBJ.asts) if (a) { if (a.race2) races.add(a.race2.toLowerCase()); }
   const used = new Set(DBJ.rows.map(r => r[14])); const walk = x => { if (!x || typeof x !== "object") return; for (const k in x) { const v = x[k]; if ((k === "rc" || k === "nrc" || k === "rc2") && typeof v === "string" && !races.has(v)) bad.add(k + ":" + v); else walk(v); } };
@@ -201,11 +204,50 @@ test('a Japanese card is one row: the old English and Japanese numbers are the s
   const G = mk(); const u = sp(G, 0, 'D-TB03/054EN', 'deck'), w = sp(G, 0, no('D-TB03/033'), 'deck'); const F = { nm: 'Poppy Spirit, Morphea' }; assert.ok(VG.fx.mf(G, G.vg(0), G.cards[u], F)); assert.ok(VG.fx.mf(G, G.vg(0), G.cards[w], F)); 
 });
 test('a flag puts the extra unit of the ride deck in the order zone as the buddy monster; the ride deck needs it', () => {
-  const BF = r => r[2] === 'U' && !r[9] && DBJ.nations[r[3]] === 'Buddyfight'; const g = n => DBJ.rows.find(r => BF(r) && r[5] === n && !/s/.test(r[8]))[0]; const g3 = DBJ.rows.filter(r => BF(r) && r[5] === 3).map(r => r[0]); const flag = no('DZ-TB01/088'); 
+  const BF = r => r[2] === 'U' && !r[9] && DBJ.nations[r[3]] === 'Buddyfight' && VG.worldOk(VG.card(no('DZ-TB01/088')), VG.card(r[0])) && DBJ.races[r[4]] !== 'Flag'; const g = n => DBJ.rows.find(r => BF(r) && r[5] === n && !/s/.test(r[8]))[0]; const g3 = DBJ.rows.filter(r => BF(r) && r[5] === 3).map(r => r[0]); const flag = no('DZ-TB01/088'); 
   const fill = DBJ.rows.filter(r => BF(r) && r[5] === 2 && !/s/.test(r[8])).slice(1, 10).map(r => ({ no: r[0], n: 4 })); const deck = ride => ({ id: 'x', name: 'x', ride, main: fill });
   const ok = deck([flag, g(1), g(2), g3[0], g3[1]]), few = deck([flag, g(1), g(2), g3[0]]); const E = d => VG.checkDeck(d).filter(e => /ไรด์เด็ค|Flag/.test(e)); assert.deepEqual(E(ok), []); assert.equal(E(few).length, 1); assert.equal(E(deck([flag, g(1), g(2), g3[0], no('DZ-TB01/105')])).length > 0, true);
   const G = new VG.Game({ seed: 3, first: 0, players: [{ name: 'A', deck: ok }, { name: 'B', deck: ok }] }).start(); const asked = []; for (let n = 0; n < 30 && G.pending && G.pending.kind !== 'ride' && G.pending.kind !== 'main'; n++) { if (/บัดดี้/.test(G.pending.title || '')) { asked.push(G.pending.options.length); G.answer([0]); } else G.answer(G.pending.min ? [0] : []); }
   assert.deepEqual(asked, [2, 2]); for (const p of [0, 1]) { assert.equal(G.def(G.vg(p)).race, 'Flag'); assert.ok(G.players[p].order.some(i => G.def(G.cards[i]).name === G.players[p].fight.bud)); assert.equal(G.players[p].ride.filter(i => G.def(G.cards[i]).type === 'unit').length, 3); }
+});
+/* ---- the World rule of the flags (cf-vanguard.com/howto/fighters_rule/card) ---- */
+const bfRows = (f, flag, ok) => VG.DB.rows.filter(r => r.nation === 'Buddyfight' && r.race !== 'Flag' && r.t !== 'C' && r.t !== 'X' && VG.worldOk(flag, r) === ok && f(r));
+function bfDeck(fno) {   // a deck of one flag: units and triggers it can use
+  const flag = VG.card(fno); const U = g => bfRows(r => r.t === 'U' && !r.trig && r.grade === g && !r.flags.includes('s'), flag, true); const g3 = U(3); const main = U(1).slice(0, 5).concat(U(2).slice(0, 5)).map(r => ({ no: r.no, n: 4 }));
+  return { id: 'w', name: 'w', ride: [fno, U(1)[0].no, U(2)[0].no, g3[0].no, (g3[1] || U(2)[1]).no], main };
+}
+function bfGame(d, turn = 5) { const G = new VG.Game({ seed: 3, first: 0, players: [{ name: 'A', deck: d }, { name: 'B', deck: d }] }).start(); run(G, x => (x.kind === 'ride' ? pick(x, o => o.a === 'rideDeck') : x.kind === 'main' ? (G.active === 0 && G.turnNo >= turn ? undefined : pick(x, o => o.a === 'next')) : x.kind === 'attack' ? pick(x, o => o.a === 'end') : null)); return G; }
+const DW = () => VG.card(no('DZ-TB01/088'));
+test('World rule: a flag allows its World, Generic and the races it names, nothing else', () => {
+  const ok = (f, c) => VG.worldOk(VG.card(no(f)), VG.card(no(c)));
+  assert.ok(ok('DZ-TB01/088', 'DZ-TB01/046')); assert.ok(!ok('DZ-TB01/088', 'DZ-TB01/041'));   // Generic; Ancient World
+  assert.ok(ok('DZ-TB01/128', 'DZ-TB01/041')); assert.ok(ok('DZ-TB01/131', 'DZ-TB01/073')); assert.ok(!ok('DZ-TB01/131', 'DZ-TB01/041'));   // Dragon Ein by <Dragon>; Parade by <Hundred Demons>
+  assert.ok(ok('DZ-TB03/095', 'DZ-TB03/040') && ok('DZ-TB03/087', 'DZ-TB03/040') && !ok('DZ-TB03/107', 'DZ-TB03/040'));   // a card of two Worlds
+  assert.ok(VG.worldOk(null, VG.card(D.main[0].no))); assert.ok(!VG.worldOk(null, VG.card(no('DZ-TB01/046'))));
+  for (const r of VG.DB.rows.filter(r => r.race === 'Flag')) assert.ok(/ไรด์ คอล/.test(VG.card(r.no).text.join(' ')), r.name);
+});
+test('World rule: every card of the nation can be used with at least one flag', () => { const F = VG.DB.rows.filter(r => r.race === 'Flag'); assert.equal(F.length, 9); assert.deepEqual(VG.DB.rows.filter(r => VG.worldBound(r) && !F.some(f => VG.worldOk(f, r))).map(r => r.name), []); });
+test('World rule on the table: no call, ride, order, guard or skill for a card of another World', () => {
+  const G = bfGame(bfDeck(DW().no), 3); assert.equal(G.pending.kind, 'main'); assert.equal(G.grade(G.vg(0)), 2);
+  const u = f => { const r = bfRows(r => r.t === 'U' && !r.trig && r.grade === 1 && !(VG.card(r.no).callCost) && !r.flags.includes('s'), DW(), f)[0].no; return sp(G, 0, r, 'hand'); }; const good = u(true), bad = u(false);
+  const g3 = f => sp(G, 0, bfRows(r => r.t === 'U' && r.grade === 3, DW(), f)[0].no, 'hand'); const r1 = g3(true), r0 = g3(false);
+  const ords = bfRows(r => r.t === 'O' && !r.trig && r.grade <= 2, DW(), false).map(r => sp(G, 0, r.no, 'hand')); assert.ok(ords.length > 5);
+  const O = G.mainOptions(0); assert.ok(O.some(o => o.iid === good && o.a === 'call')); assert.ok(!O.some(o => o.iid === bad || ords.includes(o.iid)));
+  assert.equal(G.def(G.cards[r1]).type, 'unit'); assert.equal(G.superRide(0, r0), false); assert.equal(G.superRide(0, r1), true);
+  const before = G.pendingAutos.length; G.move(bad, 'RC', { pos: 'FL', reason: 'call' }); assert.equal(G.abs(G.cards[bad]).length, 0); assert.ok(!G.pendingAutos.slice(before).some(a => a.iid === bad)); assert.equal(S(G, bad).power, 0);   // put there by hand: nothing to read
+  const sn = G.snapshot().cards; assert.equal(sn[r0].offw, 1); assert.equal(sn[good].offw, undefined); assert.ok(!/〔/.test(G.name(G.cards[r0])));
+});
+test('World rule: a trigger of another World does nothing when it is checked, one of the World works', () => {
+  for (const f of [true, false]) { const G = bfGame(bfDeck(DW().no)); const t = bfRows(r => r.trig === 'crit', DW(), f)[0].no; act(G, o => o.a === 'next'); const c = G.newCard(t, 0, 'removed'); G.move(c.iid, 'deck', { silent: true }); G.players[0].deck = [c.iid].concat(G.players[0].deck.filter(i => i !== c.iid));
+    let given = 0; const ap = G.applyTrigger; G.applyTrigger = function (...a) { if (a[1].iid === c.iid) given++; return ap.apply(this, a); }; G.answer(pick(G.pending, o => o.a === 'attack' || o.attacker != null)); settle(G); assert.equal(given, f ? 1 : 0); assert.equal(zone(G, c.iid), 'hand'); }
+});
+test('World rule: without a flag no Buddyfight card can be used; other nations are not touched; the deck check says so', () => {
+  const d = bfDeck(DW().no); const g0 = VG.DB.rows.find(r => r.nation === 'Buddyfight' && r.t === 'U' && r.grade === 0 && r.race !== 'Flag' && !r.trig).no; const nf = Object.assign({}, d, { ride: [g0].concat(d.ride.slice(1)) });
+  const G = new VG.Game({ seed: 3, first: 0, players: [{ name: 'A', deck: nf }, { name: 'B', deck: D }] }).start(); run(G, x => (x.kind === 'main' || x.kind === 'ride' ? undefined : null)); assert.equal(G.pending.kind, 'main'); assert.deepEqual(G.mainOptions(0).map(o => o.a), ['next']); assert.equal(G.def(G.vg(0)).name, VG.card(g0).name); for (const c of Object.values(G.cards)) if (c.owner === 1) assert.ok(!G.def(c).blank);
+  assert.ok(/ยังไม่มี Flag/.test(VG.inspectDeck(nf).world)); assert.equal(VG.inspectDeck(d).world, ''); const off = bfRows(r => r.t === 'U', DW(), false)[0]; const x = VG.inspectDeck(Object.assign({}, d, { main: d.main.concat({ no: off.no, n: 1 }) })); assert.deepEqual(x.offWorld, [off.name]); assert.ok(x.world.includes(off.name)); assert.equal(VG.inspectDeck(D).world, '');
+});
+test('World rule: 9 flags, one deck each, bots play whole games', () => {
+  for (const f of VG.DB.rows.filter(r => r.race === 'Flag')) { const d = bfDeck(f.no); assert.equal(VG.inspectDeck(d).world, '', f.name); for (const seed of [1, 2]) { const G = new VG.Game({ seed, first: 0, players: [{ name: 'A', deck: d }, { name: 'B', deck: d }] }).start(); let n = 0; while (G.pending && n++ < 4000) G.answer(VG.bot(G)); assert.ok(G.over, f.name); assert.ok([0, 1].some(p => G.grade(G.vg(p)) >= 3), f.name + ' never rode to grade 3'); } }
 });
 test('ride deck of Griphosid: three Calamity cards and an over trigger; sentinels count also when they are orders', () => {
   const cal = [1, 2, 3].map(g => DBJ.rows.find(r => DBJ.races[r[4]] === 'Calamity' && r[5] === g)[0]); const over = DBJ.rows.find(r => r[9] === 'over')[0]; const d = { ride: [over, named('Griphosid'), ...cal], main: [] }; const E = x => VG.checkDeck(x).filter(e => /ไรด์เด็ค/.test(e)); assert.deepEqual(E(d), []); assert.equal(VG.inspectDeck(d).counts.over, 1); assert.ok(E({ ride: [named('Griphosid'), ...cal.slice(1)], main: [] }).length);

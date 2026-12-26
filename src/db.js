@@ -24,7 +24,7 @@ VG.loadDB = function (data) {
     r.beta = !VG.BYNAME[r.name] && !hw && !r.kind && !!r.ast;   // skills read by the compiler (not hand-checked)
     r.part = r.beta && !!r.ast.miss;                     // only some of the card's abilities are automatic
     r.semi = r.part && r.ast.asst === r.ast.miss;        // every ability that is not automatic is at least half-automatic (timing, conditions and cost by the game; effect by hand)
-    r.key = (r.name + ' ' + r.no + ' ' + r.nos.join(' ')).toLowerCase() + (r.icon ? ' icon:' + r.icon + ' ' + ({ aichi: 'aichi ichi アイチ', kai: 'kai カイ 櫂', ren: 'ren レン', chrono: 'chrono クロノ', shinemon: 'shinemon シンエモン' }[r.icon] || r.icon) : '');
+    r.key = (r.name + (r.worlds ? ' ' + r.worlds.map(VG.worldName).join(' ') : '') + ' ' + r.no + ' ' + r.nos.join(' ')).toLowerCase() + (r.icon ? ' icon:' + r.icon + ' ' + ({ aichi: 'aichi ichi アイチ', kai: 'kai カイ 櫂', ren: 'ren レン', chrono: 'chrono クロノ', shinemon: 'shinemon シンエモン' }[r.icon] || r.icon) : '');
   }
   DB.count = DB.rows.length;
 };
@@ -70,7 +70,7 @@ VG.loadJP = function (jp) {
   for (const x of jp.extra || []) {
     if (DB.byNo[x[0]]) continue;
     const r = { no: x[0], name: x[1], t: x[2], nation: x[3] ? (JP_NATION[x[3]] || x[3]) : null, race: null, grade: x[4], power: x[5], shield: x[6], flags: x[7] || '', trig: x[8] || null, kind: '', lim: x[8] === 'over' ? 1 : 4, nos: x[10] || [], as: null, ast: null, jno: x[0], jname: x[1], jimg: x[9], jonly: true, auto: false, beta: false, part: false };
-    r.key = (r.name + ' ' + r.no + ' ' + r.nos.join(' ')).toLowerCase();
+    r.key = (r.name + (r.worlds ? ' ' + r.worlds.map(VG.worldName).join(' ') : '') + ' ' + r.no + ' ' + r.nos.join(' ')).toLowerCase();
     if (r.nation && !DB.nations.includes(r.nation)) DB.nations.push(r.nation);
     DB.rows.push(r); DB.byNo[r.no] = r; for (const n of r.nos) if (!DB.byNo[n]) DB.byNo[n] = r; if (!DB.byName[r.name]) DB.byName[r.name] = r;
   }
@@ -135,9 +135,23 @@ function make(r, no) {
   const fam = VG.FAM[r.kind]; if (fam) { d.text.push(...fam.text); d.abilities.push(...fam.abilities); if (fam.overEffect) d.overEffect = fam.overEffect; }
   const hw = VG.HAND && VG.HAND[r.name];
   if (hw) { d.text = hw.text.slice(); d.abilities = hw.abilities.slice(); d.auto = true; d.scripted = true; if (hw.extra) Object.assign(d, hw.extra); if (d.abilities.some(a => a.type === 'act' && [].concat(a.zone || []).some(z => ['mbox', 'drop', 'soul', 'hand', 'bind'].includes(z)))) d.actOff = true; return d; }
+  if (r.race === 'Flag') { const w = (r.worlds || [])[0]; d.flagText = 'CONT [VC/ออเดอร์โซน]: การ์ดที่เป็น Buddyfight อย่างเดียว ไรด์ คอล และเพลย์ความสามารถได้เฉพาะใบที่เป็น ' + VG.worldName(w) + ' หรือ Generic' + (w === 'dragon ein' ? ' หรือมีเผ่าที่มีคำว่า Dragon' : w === 'hundred demons' ? ' หรือมีเผ่าที่มีคำว่า Hundred Demons' : ''); }
   if (!r.kind && r.ast) { VG.fx.apply(d, r.ast); d.auto = true; d.beta = true; if (r.ast.miss) { d.partial = true; d.miss = r.ast.miss; d.semi = r.ast.asst === r.ast.miss; } }
+  if (d.flagText) d.text.push(d.flagText);
   return d;
 }
+/* Buddyfight (official deck rules, cf-vanguard.com/howto/fighters_rule/card): a card of only that nation can be read, ridden, called and have its abilities played only when it has a World or race named by the flag that is the first vanguard. */
+const WORLD_RACE = { 'dragon ein': /dragon/i, 'hundred demons': /hundred demons/i };   // flags that also name races: <…ドラゴン…> / <…竜…>, <…百鬼…>
+VG.worldBound = c => !!c && c.nation === 'Buddyfight' && !c.nation2 && c.race !== 'Flag' && c.type !== 'crest' && c.t !== 'C';
+VG.worldOk = function (flag, c) {
+  if (!VG.worldBound(c)) return true; if (!flag) return false; const F = flag.worlds || [], W = c.worlds || [];
+  return W.includes('generic') || W.some(w => F.includes(w)) || F.some(w => WORLD_RACE[w] && WORLD_RACE[w].test(c.race || ''));
+};
+VG.worldName = w => (w === 'hundred demons' ? 'Parade of Hundred Demons' : w.replace(/\b\w/g, x => x.toUpperCase()));
+VG.deckFlag = deck => deck.ride.map(no => VG.card(no)).find(c => c && c.race === 'Flag') || null;
+/* what stands in for a card that cannot be read: neither unit nor order, no grade, no trigger, no abilities */
+const blanks = {};
+VG.blankCard = d => blanks[d.no] || (blanks[d.no] = Object.freeze({ no: d.no, name: '〔' + d.name + '〕', type: 'unreadable', nation: null, race: null, worlds: null, grade: null, power: null, shield: null, crit: 0, drive: 0, trigger: null, text: [], abilities: [], clans: [], auto: true, blank: true }));
 VG.card = function (no) {
   if (C[no]) return C[no];
   if (typeof no === 'string' && no.startsWith('TOKEN/x:')) { const t = makeTok(no); if (t) C[no] = t; return t; }
@@ -216,7 +230,9 @@ VG.inspectDeck = function (deck) {
   if (crest > 1) errs.push('ไรด์เด็คมีเครสต์ได้ 1 ใบ');
   for (const n in names) { const lim = (VG.DB.byName[n] && VG.DB.byName[n].lim) || 4; if (names[n] > lim) errs.push(n + ' เกิน ' + lim + ' ใบ (รวมไรด์เด็ค)'); }
   if (offNation.length) errs.push('มีการ์ดต่างเนชั่นจาก ' + nation + ': ' + offNation.slice(0, 4).join(', ') + (offNation.length > 4 ? ' และอีก ' + (offNation.length - 4) + ' ใบ' : ''));
-  return { errors: errs, counts: k, manual, nation, playable: rg[0] >= 1 && k.main >= 20 };
+  const flag = VG.deckFlag(deck); const offWorld = []; for (const no of deck.main.map(e => e.no).concat(deck.ride)) { const c = VG.card(no); if (c && !VG.worldOk(flag, c) && !offWorld.includes(c.name)) offWorld.push(c.name); }
+  const world = !offWorld.length ? '' : flag ? 'ใช้กับ Flag ' + flag.name + ' ไม่ได้ ' + offWorld.length + ' ชนิด (ไรด์ คอล ใช้สกิล หรือเปิดทริกเกอร์ไม่ได้): ' + offWorld.slice(0, 4).join(', ') + (offWorld.length > 4 ? ' …' : '') : 'ยังไม่มี Flag เป็นเกรด 0 ในไรด์เด็ค การ์ด Buddyfight ทุกใบจะใช้ไม่ได้';   // allowed in the deck, but dead cards
+  return { errors: errs, counts: k, manual, offWorld, world, nation, playable: rg[0] >= 1 && k.main >= 20 };
 };
 VG.checkDeck = deck => VG.inspectDeck(deck).errors;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

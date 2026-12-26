@@ -112,8 +112,8 @@ export const FIX = {
 };
 /* rows that carried another card's name */
 export const NAMES = { 'DZ-SS12/008': 'Phantom Aria Demonic Lady, Flauros' };
-/* Worlds named on the cards; only those a skill asks for */
-export const WORLDS = { 'danger world': [1, 2, 3, 21, 22, 47, 48, 49, 50, 51].concat([...Array(13)].map((_, i) => 81 + i)).map(n => 'DZ-TB03/' + String(n).padStart(3, '0')).concat(['DZ-TB01/056EN', 'DZ-TB01/096EN', 'DZ-TB01/097EN', 'DZ-TB01/098EN']) };
+/* Worlds printed on the Buddyfight cards (icons at the bottom of the Japanese card; every card of the nation but the Gauge Zone crest). The flag of the first vanguard decides which can be used: VG.worldOk in src/db.js */
+export const WORLDS = L('tools/worlds.json');
 /* races printed on the Japanese card and missing from the English list */
 export const RACES = {
   'Space Dragon/Fantôme': 'DZ-BT17/096',

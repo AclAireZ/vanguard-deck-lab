@@ -43,7 +43,8 @@ function chips() {
 }
 function matches() {
   const words = B.q.toLowerCase().split(/\s+/).filter(Boolean);
-  return VG.DB.rows.filter(r => {
+  const flag = VG.deckFlag(deckObj());
+  const L = VG.DB.rows.filter(r => {
     if (r.t === 'X' && !isG(r)) return false;
     if (/\/T\d+(EN)?$/.test(r.no)) return false;   // token cards (token set orders such as SEES) are made by skills, not put in decks
     if (VG.DB.jp && !r.jno && !isG(r)) return false;   // the pool is the Japanese card list
@@ -58,10 +59,12 @@ function matches() {
     for (const w of words) if (!r.key.includes(w)) return false;
     return true;
   });
+  if (!flag) return L;
+  const ok = [], off = []; for (const r of L) (VG.worldOk(flag, r) ? ok : off).push(r); return ok.concat(off);   // the cards this flag can use come first
 }
 function meta(r) {
   const a = [];
-  if (r.nation) a.push(r.nation + (r.nation2 ? ' / ' + r.nation2 : '')); if (r.race) a.push(r.race);
+  if (r.nation) a.push(r.nation + (r.nation2 ? ' / ' + r.nation2 : '')); if (r.race) a.push(r.race); if (r.worlds) a.push(r.worlds.map(VG.worldName).join(' / '));
   if (r.t === 'U') a.push(r.power + (r.shield != null ? ' / ชิลด์ ' + r.shield : ''));
   if (r.t === 'O') a.push('ออเดอร์'); if (r.t === 'S') a.push('เซ็ตออเดอร์'); if (r.t === 'B') a.push('บลิตซ์ออเดอร์'); if (r.t === 'C') a.push('ไรด์เด็คเครสต์');
   if (r.trig) a.push(TRIG[r.trig] + ' trigger');
@@ -76,15 +79,15 @@ const thumb = (no, cls) => '<span class="cth' + (cls ? ' ' + cls : '') + '" data
 function refreshThumbs() { if ($('#builder').hidden) return; for (const el of document.querySelectorAll('#builder [data-th]')) { if (el.querySelector('.has-img')) continue; if (U.imgFor(VG.card(el.dataset.th))) el.innerHTML = U.staticCard(el.dataset.th, true); } }
 const stTag = r => (r.auto ? (r.semi ? ['s', 'กึ่งออโต้'] : r.part ? ['p', 'บางส่วน'] : r.beta ? ['b', 'β'] : null) : ['m', 'ทำเอง']);
 /* one card of the library: a tile with its face; the face opens the card window, the buttons below add / remove */
-function rowHTML(r) {
+function rowHTML(r, off) {
   const g = isG(r); const have = g ? (B.gz.get(r.no) || 0) : (B.main.get(r.no) || 0); const inRide = B.ride.includes(r.no);
   const canRide = fitsRide(r);
   const canMain = r.t !== 'C';
   const full = copies(r.as || r.name) >= r.lim; const st = stTag(r);
-  return '<div class="crow' + (have || inRide ? ' in' : '') + '" data-no="' + esc(r.no) + '">'
+  return '<div class="crow' + (have || inRide ? ' in' : '') + (off ? ' offw' : '') + '" data-no="' + esc(r.no) + '">'
     + '<button type="button" class="cthb" data-det="1" aria-label="อ่านการ์ด ' + esc(r.name) + '">' + thumb(r.no, 'lg')
     + '<b class="cg' + (r.trig ? ' t-' + r.trig : '') + '">' + (r.grade == null ? '—' : 'G' + r.grade) + '</b>'
-    + (st ? '<i class="st st-' + st[0] + '">' + st[1] + '</i>' : '')
+    + (off ? '<i class="st st-w" title="ใช้กับ Flag ของเด็คนี้ไม่ได้">ต่าง World</i>' : st ? '<i class="st st-' + st[0] + '">' + st[1] + '</i>' : '')
     + (have || inRide ? '<span class="have">' + (have ? '×' + have : '') + (inRide ? (have ? ' ' : '') + 'R' : '') + '</span>' : '') + '</button>'
     + '<span class="tn" title="' + esc(r.name + (r.jname && r.jname !== r.name ? ' · ' + r.jname : '') + ' · ' + meta(r)) + '">' + esc(U.dn(r)) + '</span>'
     + '<span class="ca">'
@@ -92,9 +95,9 @@ function rowHTML(r) {
     + (canMain ? '<button type="button" class="mini" data-sub="1"' + (have ? '' : ' disabled') + ' aria-label="ลด 1 ใบ">−</button><button type="button" class="mini pri" data-add="' + (g ? 'g' : 'main') + '"' + (full || (g && gTotal() >= 16) ? ' disabled' : '') + ' aria-label="' + (g ? 'เพิ่ม 1 ใบใน G โซน' : 'เพิ่ม 1 ใบ') + '">+</button>' : '') + '</span></div>';
 }
 function renderList() {
-  const m = matches();
+  const m = matches(); const flag = VG.deckFlag(deckObj());
   $('#bdCount').textContent = 'พบ ' + m.length.toLocaleString('en-US') + ' ใบ' + (m.length > B.limit ? ' · แสดง ' + B.limit + ' ใบแรก' : '');
-  $('#bdList').innerHTML = (m.length ? m.slice(0, B.limit).map(rowHTML).join('') : '<p class="note">ไม่พบการ์ดตามเงื่อนไข ลองเปลี่ยนเนชั่นหรือคำค้นหา</p>')
+  $('#bdList').innerHTML = (m.length ? m.slice(0, B.limit).map(r => rowHTML(r, !!flag && !VG.worldOk(flag, r))).join('') : '<p class="note">ไม่พบการ์ดตามเงื่อนไข ลองเปลี่ยนเนชั่นหรือคำค้นหา</p>')
     + (m.length > B.limit ? '<button type="button" class="ghost bd-more" id="bdMore">แสดงเพิ่มอีก 60 ใบ</button>' : '');
 }
 /* the card window as the deck editor uses it: the same reading window, with the add / remove buttons under the text */
@@ -118,6 +121,7 @@ function renderDeck() {
     + '<div class="gz-line">' + (r.nation ? '<b>' + esc(r.nation) + '</b>' : '') + '<i>คริ ' + k.crit + ' · ดรอว์ ' + k.draw + ' · ฟรอนต์ ' + k.front + ' · ฮีล ' + k.heal + ' · โอเวอร์ ' + k.over + (k.order ? ' · ออเดอร์ ' + k.order : '') + '</i></div>';
   $('#bdChecks').innerHTML = (r.errors.length ? r.errors.map(e => '<div class="e">• ' + esc(e) + '</div>').join('') : '<div class="g">ผ่านกฎสร้างเด็ค D Standard</div>')
     + (r.manual.length ? '<div class="m">สกิลยังไม่ออโต้ ' + r.manual.length + ' ชนิด: ' + esc(r.manual.slice(0, 6).join(', ')) + (r.manual.length > 6 ? ' …' : '') + '</div>' : (k.kinds ? '<div class="g">สกิลของการ์ดทุกใบในเด็คนี้ทำงานอัตโนมัติ</div>' : ''));
+  if (r.world) $('#bdChecks').insertAdjacentHTML('afterbegin', '<div class="e" id="bdWorld">• ' + esc(r.world) + '</div>');
   // ride deck: five slots
   let h = ''; const rx = VG.rideExtra(d), xno = rx && rx.at >= 0 ? B.ride[rx.at] : null;
   for (let g = 0; g <= 3; g++) {

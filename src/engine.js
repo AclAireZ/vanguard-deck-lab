@@ -160,12 +160,15 @@ class Game {
   rand() { let t = (this.rs += 0x6D2B79F5) >>> 0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   def(c) {
     const cc = typeof c === 'number' ? this.cards[c] : c; const d = VG.card(cc.no);
+    if (this.offWorld(cc, d)) return VG.blankCard(d);
     if (!this.kiwOn || cc.owner == null || d.type !== 'unit') return d;
     const P = this.players[cc.owner]; if (!P) return d; const kc = P.crest.find(i => VG.card(this.cards[i].no).kiwame); if (kc == null) return d;
     const v = P.circles && P.circles.V != null ? this.cards[P.circles.V] : null; if (!v || VG.card(v.no).name !== d.name) return d;
     const kd = VG.card(this.cards[kc].no); const key = d.no + '|' + kd.no; const cache = this.kiwCache = this.kiwCache || {};
     return cache[key] || (cache[key] = Object.assign({}, d, { grade: 3, power: 13000, shield: 0, crit: 1, drive: 2, persona: true, boost: false, intercept: false, abilities: kd.kiwame.slice(), text: ['(เครสต์ ' + kd.name + ': เกรด 3 / พลัง 13000 / คริติคอล 1 / Twin Drive / Persona Ride)'].concat(kd.kiwameText || []), kiwamed: true }));
   }
+  /* Buddyfight: a card outside the World of its owner's flag cannot be read at all (no ride, call, order, trigger or ability). Set once the first vanguards stand (setup); without a flag only the first vanguard itself can be read */
+  offWorld(c, d) { if (!this.bfOn || c.owner == null || d.nation !== 'Buddyfight') return false; const P = this.players[c.owner]; return !!P && P.bfv != null && c.iid !== P.bfv && !VG.worldOk(P.bfl ? VG.card(P.bfl) : null, d); }
   icptMuted(c) { if (this.inIcpt) return false; this.inIcpt = true; try { return this.active !== c.owner && this.units(1 - c.owner).some(u => u.zone === 'RC' && this.stat(u).icptMute); } finally { this.inIcpt = false; } }   // the opponent has an "intercepts lose their [CONT]/[AUTO]" unit
   trainLock(c) { return c.zone === 'VC' && this.players[c.owner] && this.players[c.owner].order.some(i => VG.card(this.cards[i].no).trainEq); }   // Training Equipment: "your vanguard loses all of its [AUTO] and [ACT] abilities"
   ev(t, data) { if (t === 'reveal' && this.cur && !this.cur.cost && data && data.iid != null && this.cards[data.iid]) { this.tlog({ k: 'rev', iid: data.iid, no: this.cards[data.iid].no, p: data.p, by: this.cur.iid }); this.emit('revealedBy', { iid: data.iid, p: data.p, by: this.cur.iid, byP: this.cur.p }); }   // "when a card is revealed by an ability"
@@ -177,6 +180,7 @@ class Game {
     for (const k in this.cards) {
       const c = this.cards[k]; if (c.zone === 'gone' || c.zone === 'new') continue;
       const o = { no: c.no, owner: c.owner, zone: c.zone, pos: c.pos, rest: c.rest, faceup: c.faceup, locked: c.locked, token: c.token };
+      if (this.bfOn && this.offWorld(c, VG.card(c.no))) o.offw = 1;
       if (c.st) o.st = Object.keys(c.st); if (c.cbLess && c.cbLess.t === this.turnNo) o.cbLess = 1;
       if (c.zone === 'dress') o.host = c.host; if (c.zone === 'gauge') { o.gk = c.gk; if (c.gh != null) o.host = c.gh; } if (c.dress && c.dress.length) { o.dress = c.dress.slice(); if (c.xod) o.xod = true; }
       if (isField(c.zone) && !c.locked) { const s = gap ? (this.snapSt && this.snapSt[k]) || (d => ({ power: d.power || 0, crit: d.crit == null ? 1 : d.crit, shield: d.shield || 0 }))(this.def(c)) : this.stat(c); st[k] = s; o.power = s.power; o.crit = s.crit; o.shield = s.shield; o.cantAttack = s.cantAttack; o.cantBeHit = s.cantBeHit; }
@@ -201,7 +205,7 @@ class Game {
   log(text, p) { this.events.push({ t: 'log', text, p }); }
   /* things that happened this turn (asked by "if … this turn" conditions); records with fight:1 are also kept for the whole fight */
   tlog(rec) { if (rec.bn === undefined) rec.bn = this.battle ? this.battleNo : 0; if (rec.ph === undefined) rec.ph = this.phase; if (rec.by != null && rec.byVG === undefined) { const sc = this.cards[rec.by]; rec.byVG = !!sc && sc.zone === 'VC'; rec.byNo = sc ? sc.no : null; if (rec.byP === undefined) rec.byP = sc ? sc.owner : null; } if (this.tl) this.tl.push(rec); if (rec.fight) (this.fl = this.fl || []).push(rec); }
-  name(c) { const d = this.def(c); return VG.showJp && d.jname ? d.jname : d.name; }   // the name shown to the players: English first (the owner's choice); a card with no English name carries its Japanese one here
+  name(c) { let d = this.def(c); if (d.blank) d = VG.card(d.no); return VG.showJp && d.jname ? d.jname : d.name; }   // the name shown to the players: English first (the owner's choice); a card with no English name carries its Japanese one here
   ename(c) { return this.def(c).name; }                             // the name skills compare (always the English one)   /* shown in the log and in questions; skills compare def.name */
   isUnit(c) { const d = this.def(c); return d.type === 'unit' || d.type === 'token'; }
   vg(p) { return this.cards[this.players[p].circles.V]; }
@@ -1014,6 +1018,7 @@ class Game {
       const g0s = P.ride.filter(i => this.def(this.cards[i]).type === 'unit' && this.grade(this.cards[i]) === 0); const g0 = g0s.find(i => this.def(this.cards[i]).race === 'Flag') || g0s.find(i => !this.def(this.cards[i]).trigger) || g0s[0];   // not the over trigger or the buddy monster that some ride decks also hold
       if (!g0) throw new Error('ride deck needs a grade 0');
       this.move(g0, 'VC', { pos: 'V', silent: true });
+      if (Object.values(this.cards).some(c => c.owner === p && VG.worldBound(VG.card(c.no)))) { P.bfv = g0; P.bfl = VG.card(this.cards[g0].no).race === 'Flag' ? this.cards[g0].no : null; this.bfOn = true; if (!P.bfl) this.log('ไม่มี Flag เป็นเฟิร์สแวนการ์ด: การ์ด Buddyfight ใช้ไม่ได้ทั้งหมด', p); }
       this.shuffle(p);
       this.draw(p, 5);
     }
@@ -1585,7 +1590,7 @@ class Game {
     const iid = P.deck[0]; const c = this.cards[iid], d = this.def(c);
     this.move(iid, 'trigger', { reason: kind + 'Check' });
     this.ev('check', { p, iid, kind, trigger: d.trigger || null, no: c.no });
-    this.log((kind === 'drive' ? 'ไดรฟ์เช็ค: ' : 'ดาเมจเช็ค: ') + d.name + (d.trigger ? ' — ' + TRIG_TH[d.trigger] + '!' : ''), p);
+    this.log((kind === 'drive' ? 'ไดรฟ์เช็ค: ' : 'ดาเมจเช็ค: ') + (d.blank ? this.name(c) + ' (ต่าง World ใช้ไม่ได้)' : d.name) + (d.trigger ? ' — ' + TRIG_TH[d.trigger] + '!' : ''), p);
     if (d.trigger) this.tf['trig' + p] = 1;
     this.tlog({ k: 'chk', iid, no: c.no, p, kind, trigger: d.trigger || null, az: this.battle && this.cards[this.battle.attacker] ? this.cards[this.battle.attacker].zone : null });
     if (d.trigger && this.rcs(p).some(u => this.stat(u).trigNuP)) this.log('ทริกเกอร์ยูนิทในเด็คถือเป็นนอร์มอลยูนิท ทริกเกอร์ไม่ทำงาน', p);
