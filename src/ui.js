@@ -411,11 +411,11 @@ function deckViewer(id, tab) {
   const have = uniq.filter(no => imgFor(C[no])).length;
   let body;
   if (tab === 'img') {
-    body = '<p class="note">เกมนี้ไม่ได้ฝังรูปการ์ดจริงไว้ (ลิขสิทธิ์ของ Bushiroad) แต่ใช้รูปที่คุณมีในเครื่องได้: เปิดหน้าการ์ดทางการจากลิงก์ด้านล่าง บันทึกรูปลงเครื่อง แล้วกดเลือกไฟล์หรือเลือกทั้งโฟลเดอร์ ระบบจับคู่จาก<b>ชื่อไฟล์</b> (เลขการ์ดตามที่เว็บทางการตั้งให้ หรือชื่อการ์ด) รูปเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</p>'
+    body = '<p class="note">เกมไม่ได้ฝังรูปการ์ดจริงไว้ แต่ใช้รูปที่คุณมีในเครื่องได้ เปิดหน้าการ์ดทางการจากลิงก์ด้านล่าง บันทึกรูปลงเครื่อง แล้วเลือกไฟล์หรือทั้งโฟลเดอร์ เกมจับคู่จาก<b>ชื่อไฟล์</b> รูปเก็บในเครื่องนี้เท่านั้น</p>'
       + '<div class="row"><label class="btn pri" for="imgIn">เลือกไฟล์รูป…</label><label class="btn" for="imgDir">เลือกทั้งโฟลเดอร์…</label><span class="note">มีรูปแล้ว <b>' + have + '</b> / ' + uniq.length + ' ชนิดในเด็คนี้</span></div>'
-      + '<div class="ilist">' + uniq.map(no => { const c = C[no]; const ok = !!imgFor(c); return '<div class="irow' + (ok ? ' ok' : '') + '"><div class="ith">' + staticCard(no, true) + '</div><div><div class="nm">' + esc(dn(c)) + '</div><div class="mt">' + (ok ? '✓ มีรูปแล้ว' : 'ยังไม่มีรูป · ตั้งชื่อไฟล์ว่า <b>' + esc(fileHint(c)) + '</b> (.png .jpg .webp)') + '</div><div class="mt">' + officialLink(c, 'เปิดหน้าการ์ดทางการเพื่อบันทึกรูป') + '</div></div></div>'; }).join('') + '</div>';
+      + '<div class="ilist">' + uniq.map(no => { const c = C[no]; const ok = !!imgFor(c); return '<div class="irow' + (ok ? ' ok' : '') + '"><div class="ith">' + staticCard(no, true) + '</div><div><div class="nm">' + esc(dn(c)) + '</div><div class="mt">' + (ok ? 'มีรูปแล้ว' : 'ยังไม่มีรูป ตั้งชื่อไฟล์ว่า <b>' + esc(fileHint(c)) + '</b> (.png .jpg .webp)') + '</div><div class="mt">' + officialLink(c, 'เปิดหน้าการ์ดทางการเพื่อบันทึกรูป') + '</div></div></div>'; }).join('') + '</div>';
   } else {
-    const row = (no, n) => { const c = C[no]; return '<div class="drow"><span class="q">' + n + '×</span><div><div class="nm">' + esc(dn(c)) + tagOf(c) + '</div><div class="mt">' + (dj(c) ? esc(dj(c)) + ' · ' : '') + statLine(c) + ' · ' + esc(dno(c)) + '</div>' + cardNote(c) + '</div></div>'; };
+    const row = (no, n) => { const c = C[no]; return '<div class="drow"><span class="q">' + n + '×</span><div><div class="nm">' + esc(dn(c)) + tagOf(c) + '</div><div class="mt">' + (dj(c) ? [esc(dj(c))] : []).concat(statLine(c).split(' · '), esc(dno(c))).map(x => '<span>' + x + '</span>').join('') + '</div>' + cardNote(c) + '</div></div>'; };
     const groups = [['ไรด์เด็ค', d.ride.map(no => [no, 1])]];
     const main = d.main.map(e => [e.no, e.n]);
     for (const g of [4, 3, 2, 1, 0]) groups.push(['เกรด ' + g, main.filter(([no]) => C[no].type === 'unit' && !C[no].trigger && C[no].grade === g)]);
@@ -424,7 +424,7 @@ function deckViewer(id, tab) {
     body = '<div class="dlist">' + groups.filter(g => g[1].length).map(g => '<h3>' + g[0] + '</h3>' + g[1].map(([no, n]) => row(no, n)).join('')).join('') + '</div>';
   }
   const m = $('#picker');
-  m.innerHTML = '<div class="mbox"><h2>' + esc(d.name) + '</h2><p class="msub">' + esc(d.source || '') + ' · ' + (errs.length ? esc(errs.join(' / ')) : 'ผ่านกฎสร้างเด็ค D Standard (50 ใบ ทริกเกอร์ 16)') + '</p>'
+  m.innerHTML = '<div class="mbox"><h2>' + esc(d.name) + '</h2><p class="msub">' + (errs.length ? '<b>' + esc(errs.join(' / ')) + '</b>' : 'ผ่านกฎสร้างเด็ค D Standard') + '</p>'
     + '<div class="mtabs"><button type="button" data-dv="cards" aria-pressed="' + (tab !== 'img') + '">การ์ดและสกิล</button><button type="button" data-dv="img" aria-pressed="' + (tab === 'img') + '">รูปการ์ด ' + have + '/' + uniq.length + '</button></div>'
     + '<div class="mscroll">' + body + '</div><div class="mfoot"><button type="button" class="btn pri" data-close="1">ปิด</button></div></div>';
   m.hidden = false; m.classList.remove('peek');
@@ -527,7 +527,7 @@ function placements(sn) {
     P.soul.forEach((iid, i) => { out[iid] = B(p, [L.circles.V[0], L.circles.V[1]], { s: vs, h: 1, z: 60 + i, soul: true, under: true }); });
     const n = P.hand.length;
     if (land) {   // our hand: bottom centre, sunk by half until it is time to choose from it; the opponent's cards wait beyond the far edge (their number is on the plate)
-      if (mine) { const H = L.hand; const x0 = S.plateR || 668, x1 = 1160 + S.ex; const room = x1 - x0 - 110; const step = n > 1 ? Math.min(98, room / (n - 1)) : 0; const c = (x0 + x1) / 2; const sx = n > 1 && step * (n - 1) < 368 ? c - step * (n - 1) / 2 : x0 + 55; const y = (S.handUp ? H.up : H.y) + S.ey;
+      if (mine) { const H = L.hand; const x0 = S.plateR || 668, x1 = 1134 + S.ex; const room = x1 - x0 - 110; const step = n > 1 ? Math.min(98, room / (n - 1)) : 0; const c = (x0 + x1) / 2; const sx = n > 1 && step * (n - 1) < 368 ? c - step * (n - 1) / 2 : x0 + 55; const y = (S.handUp ? H.up : H.y) + S.ey;
         P.hand.forEach((iid, i) => { out[iid] = { x: sx + step * i, y, s: H.s, r: 0, z: 300 + i }; }); }
       else P.hand.forEach((iid, i) => { out[iid] = { x: 800 + (i - (n - 1) / 2) * 60, y: -130 - S.ey, s: 0.8, r: 180, z: 300 + i }; });
     } else {
@@ -739,7 +739,7 @@ function renderPlates(sn) {
     for (const [lb, v, w] of cells) {
       row += '<g transform="translate(' + x + ' 0)"><path d="M0 0h' + w + 'v40h' + -w + 'Z" fill="' + bx + '" fill-opacity=".9"/><path d="M0 0h' + w + 'v17h' + -w + 'Z" fill="#fff" fill-opacity=".07"/>'
         + (lb === 'deck' ? '<g transform="translate(26 20) scale(1.15)">' + I.deck() + '</g>' : lb === 'hand' ? '<g transform="translate(28 20) scale(1.1)">' + I.hand() + '</g>' : T(10, 28, 23, lb, { i: 0, w: 4 })) + (lb === 'DAMAGE' ? T(118, 32, 35, v, { w: 4, c: hot ? '#ffb0a4' : '#fff' }) : T(w - 18, 32, 35, v, { w: 4, a: 'end', c: lb === 'deck' && v <= 5 ? '#ffb0a4' : '#fff' })) + '</g>';
-      const z = { DAMAGE: 'damage', SOUL: 'soul', GAUGE: 'gauge', G: 'gzone' }[lb]; if (z) hits += '<button type="button" class="hit" data-p="' + p + '" data-z="' + z + '" title="ดูการ์ดในช่องนี้" aria-label="' + ({ damage: 'ดูดาเมจโซน', soul: 'ดูโซล', gauge: 'ดูเกจ', gzone: 'ดู G โซน' }[z]) + '" style="left:' + (ox + x * k).toFixed(0) + 'px;top:' + oy + 'px;width:' + (w * k).toFixed(0) + 'px;height:' + 40 * k + 'px"></button>';
+      const z = { DAMAGE: 'damage', SOUL: 'soul', GAUGE: 'gauge', G: 'gzone' }[lb]; if (z) hits += '<button type="button" class="hit" data-p="' + p + '" data-z="' + z + '" title="ดูการ์ดในช่องนี้" aria-label="' + ({ damage: 'ดูดาเมจโซน', soul: 'ดูโซล', gauge: 'ดูเกจ', gzone: 'ดู G โซน' }[z]) + '" style="left:' + (ox + x * k).toFixed(0) + 'px;top:' + oy + 'px;width:' + (w * k).toFixed(0) + 'px;height:' + 44 * k + 'px"></button>';
       x += w + 8;
     }
     const vg = sn.cards[P.circles.V]; const end = ox + total * k; const nm = esc(plateName(P, p));
@@ -1404,8 +1404,8 @@ function openManual() {
     act = '<div class="manname">' + esc(dn(df)) + tagOf(df) + ' <span class="lab">' + esc(tagOfCard(c)) + '</span></div>' + rows.filter(r => r[1]).map(r => '<div class="manrow"><span class="lab">' + r[0] + ':</span>' + r[1] + '</div>').join('');
   }
   const empty = st.tab === 'deck' && st.look == null ? 'เลือกด้านบนว่าจะดูกี่ใบ' : 'ไม่มีการ์ด';
-  m.innerHTML = '<div class="mbox man"><h2>ทำเอง — ทำตามข้อความบนการ์ดด้วยมือ</h2>'
-    + '<p class="msub">สำหรับสกิลที่ยัง<b>ไม่ออโต้</b>หรือออโต้บางส่วน: จั่ว ย้ายการ์ด ปรับพลังได้เอง ทุกครั้งจะบันทึกลงล็อกให้ทั้งสองฝั่งเห็น' + (S.mode === 'solo' ? ' · ตอนนี้ทำในนามของ <b>' + esc(P.name) + '</b>' : '') + '</p>'
+  m.innerHTML = '<div class="mbox man"><h2>ทำเอง ตามข้อความบนการ์ด</h2>'
+    + '<p class="msub">สำหรับสกิลที่ยัง<b>ไม่ออโต้</b>หรือออโต้บางส่วน: จั่ว ย้ายการ์ด ปรับพลังได้เอง ทุกครั้งจะบันทึกลงล็อกให้ทั้งสองฝั่งเห็น' + (S.mode === 'solo' ? ' ตอนนี้ทำในนามของ <b>' + esc(P.name) + '</b>' : '') + '</p>'
     + '<div class="manrow">' + quick + '</div>'
     + '<div class="mtabs wrap">' + MAN_TABS.map(([k, l]) => '<button type="button" data-mt="' + k + '" aria-pressed="' + (st.tab === k) + '">' + l + ' ' + count(k) + '</button>').join('') + '</div>' + deckBar
     + '<div class="mgrid">' + (list.length ? list.map(iid => { const c = g.cards[iid]; return '<button type="button" class="mcard' + (st.sel === iid ? ' on' : '') + '" data-ms="' + iid + '" data-no="' + esc(c.no) + '">' + staticCard(c.no, true) + '<span class="tagline">' + esc(tagOfCard(c)) + '</span></button>'; }).join('') : '<p class="msub">' + empty + '</p>') + '</div>'

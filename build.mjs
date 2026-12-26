@@ -13,7 +13,7 @@ const fonts = [face('DL', 'dlnum', 700), face('PH', 'archivo-latin-800-italic', 
 const art = {}; for (const d of ['bg', 'field']) for (const f of fs.readdirSync(new URL('./src/art/' + d + '/', import.meta.url))) if (f.endsWith('.webp')) art[d + '/' + f.slice(0, -5)] = b64('art/' + d + '/' + f);
 // music and sounds (credits: src/audio/CREDITS.md, shown in the settings)
 const audio = {}; for (const f of fs.readdirSync(new URL('./src/audio/', import.meta.url))) if (f.endsWith('.ogg')) audio[f.slice(0, -4)] = b64('audio/' + f);
-const css = fonts + '\n' + r('style.css') + '\n' + r('theme.css');
+const css = fonts + '\n' + r('theme.css');
 const js = 'window.VG_ART = ' + JSON.stringify(art) + ';\nwindow.VG_AUDIO = ' + JSON.stringify(audio) + ';\nwindow.VG_DB_DATA = ' + db + ';\nwindow.VG_JP_DATA = ' + jp + ';\n' + parts.map(r).join('\n');
 if (/<\/script/i.test(js)) throw new Error('script close tag inside JS');
 const html = r('index.src.html').replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => js);
