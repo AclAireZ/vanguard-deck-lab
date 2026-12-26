@@ -16,7 +16,7 @@ if (kids.length) await new Promise(r => setTimeout(r, 1800));
 const b = await chromium.launch(); let errs = []; const out = [];
 async function open(name, opts) {
   const ctx = opts && opts.ctx || await b.newContext({ viewport: { width: 1280, height: 800 } });
-  await ctx.route('http://127.0.0.1:9999/**', r => r.fulfill({ contentType: 'text/html', body: html }));
+  await ctx.route('http://127.0.0.1:9999/**', r => /\/cards\//.test(r.request().url()) ? r.fulfill({ status: 404, body: '' }) : r.fulfill({ contentType: 'text/html', body: html }));   // no "cards" folder beside the game, as for most players: a missing file is a 404, not the whole 14 MB page
   await ctx.route(/cf-vanguard\.com|googleapis|cdnjs/, r => r.abort());
   const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push(name + ': ' + e));
   const deadPeer = !!(opts && opts.deadPeer);

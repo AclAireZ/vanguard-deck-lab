@@ -12,7 +12,7 @@ const b = await chromium.launch(); const errs = []; const log = []; let fails = 
 const check = (ok, what) => { log.push((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) fails++; };
 async function open(name, ctx) {
   ctx = ctx || await b.newContext({ viewport: { width: 1280, height: 860 } });
-  await ctx.route('http://127.0.0.1:9999/**', async r => { const u = r.request().url(); if (!u.includes('/sb/')) return r.fulfill({ contentType: 'text/html', body: html }); if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); const res = await r.fetch({ url: u.replace('http://127.0.0.1:9999/sb', 'http://127.0.0.1:9125') }); return r.fulfill({ response: res }); });   // the stand-in server sits behind the page's own address (Chromium blocks pages from calling local ports directly)
+  await ctx.route('http://127.0.0.1:9999/**', async r => { const u = r.request().url(); if (/\/cards\//.test(u)) return r.fulfill({ status: 404, body: '' }); if (!u.includes('/sb/')) return r.fulfill({ contentType: 'text/html', body: html }); if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }); const res = await r.fetch({ url: u.replace('http://127.0.0.1:9999/sb', 'http://127.0.0.1:9125') }); return r.fulfill({ response: res }); });   // the stand-in server sits behind the page's own address (Chromium blocks pages from calling local ports directly)
   await ctx.route(/cf-vanguard\.com|googleapis|cdnjs/, r => r.abort());
   const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push(name + ': ' + e));
   await pg.addInitScript(() => {
