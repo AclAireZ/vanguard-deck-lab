@@ -204,12 +204,15 @@ function faceHTML(d) {
 /* is the picture lying or standing? (crest cards are printed sideways) */
 document.addEventListener('load', e => { const i = e.target; if (i.classList && i.classList.contains('cf-img') && i.naturalWidth) { i.classList.toggle('wide', i.naturalWidth > i.naturalHeight); i.classList.toggle('tall', i.naturalWidth <= i.naturalHeight); } }, true);
 const lying = no => !!C[no] && C[no].type === 'crest';
-/* a red hoop round the card, two tilted orbits and a steel lock in the middle; drawn standing up towards the player whichever way the card lies (--lr, --ly) */
+/* a locked card: a black hoop with a red glow floats above it, one thin orbit tumbles round a steel lock (in front of it and behind it);
+   it stands up towards the player whichever way the card lies (--lr, --ly) */
 function lockHTML() {
-  const im = (k, f, c) => '<img alt="" class="' + (c || '') + '" src="' + VGKit.simg(k, '-88 -88 176 176', f) + '">';
-  const hoop = (R, w, hi) => '<circle r="' + R + '" fill="none" stroke="#1c0407" stroke-width="' + (w + 4.5) + '"/><circle r="' + R + '" fill="none" stroke="#d4142c" stroke-width="' + w + '"/>' + hi.map(([x, y]) => '<path d="' + VGKit.seg(R + w * .3, R - w * .3, x, y) + '" fill="#ff8d92"/>').join('');
-  const lock = () => '<defs><radialGradient id="a" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#d9dbe0"/><stop offset=".55" stop-color="#777b84"/><stop offset="1" stop-color="#2c2e35"/></radialGradient></defs><circle r="16.5" fill="#1c0407"/><circle r="14.5" fill="url(#a)"/><circle r="10.5" fill="none" stroke="#24262c" stroke-opacity=".55" stroke-width="1.4"/><path d="M-2.6 -7.5H2.6V7.5H-2.6Z" transform="rotate(14)" fill="#17181d"/><path d="M3.4 -7V7" transform="rotate(14)" stroke="#f1f2f5" stroke-width="1.1"/>';
-  return '<div class="lq">' + im('lk1', () => hoop(66, 6, [[300, 345], [120, 150]])) + '<div class="o1">' + im('lk2', () => hoop(63, 4.5, [[0, 70]]), 'r') + '</div>' + im('lk4', lock) + '<div class="o2">' + im('lk3', () => hoop(63, 5, [[0, 50], [180, 215]]), 'r') + '</div></div>';
+  const im = (k, c, f) => '<img alt="" class="' + c + '" src="' + VGKit.simg(k, '-88 -88 176 176', f) + '">';
+  const blur = (id, n) => '<filter id="' + id + '" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="' + n + '"/></filter>';
+  const hoop = (R, w) => '<defs>' + blur('f', 3.6) + blur('g', 1.1) + '</defs><g fill="none"><circle r="' + R + '" stroke="#ff1238" stroke-width="' + (w + 7) + '" filter="url(#f)"/><circle r="' + R + '" stroke="#ff2a4c" stroke-width="' + (w + 3) + '" filter="url(#g)"/><circle r="' + R + '" stroke="#050304" stroke-width="' + w + '"/></g>';
+  return '<div class="lq">' + im('lkg', 'lg', () => '<defs><radialGradient id="a"><stop offset=".3" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle r="30" fill="url(#a)"/>')
+    + im('lkh', 'lh', () => hoop(59, 5)) + im('lko', 'lo', () => hoop(60, 3.4))
+    + im('lkd', 'ld', () => '<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7d7d7d"/><stop offset="1" stop-color="#4b4b4b"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d2d2d2"/><stop offset="1" stop-color="#9a9a9a"/></linearGradient></defs><circle r="14.2" fill="url(#a)" stroke="#070607" stroke-width="2.4"/><path d="M-3.2 -7.6L3.2 -10.4V7.6L-3.2 10.4Z" fill="url(#b)"/>') + '</div>';
 }
 /* how much taller something lying on the board has to be at this spot to look round on the screen */
 const roundAt = (L, p) => { const q = (x, y) => prj(L, b3(L, p.bx + x, p.by + y, p.h || 0)); return ((q(60, 0)[0] - q(-60, 0)[0]) / (q(0, 60)[1] - q(0, -60)[1])).toFixed(3); };
@@ -625,16 +628,16 @@ function render() {
     const moved = el._z !== c.zone || (c.zone === 'RC' && el._pos !== c.pos); const toField = onfield && moved && !born;
     const ms = glide(el, poseOf(L, p), S.jump || born || (p.pile && !moved) ? 0 : moved ? 2 : 1, toField && el._z !== 'VC' && L.bk);
     if (toField && ms && c.zone !== 'GC') landing(p, c.owner, ms, c.zone);
-    el._z = c.zone; el._pos = c.pos; el.style.zIndex = p.z;
+    el._z = c.zone; el._pos = c.pos; el.style.zIndex = p.z + (c.locked ? 60 : 0);
     const up2 = i => b && (i === b.attacker || i === b.booster);   // the two units of this attack are shown standing until the attack is over
-    const rest = up2(+iid) || (p.soul && up2(sn.players[c.owner].circles.V)) || (p.host && up2(p.host)) ? false : p.soul ? !!(sn.cards[sn.players[c.owner].circles.V] || {}).rest : p.host ? !!(sn.cards[p.host] || {}).rest : c.rest;
+    const rest = up2(+iid) || (p.soul && up2(sn.players[c.owner].circles.V)) || (p.host && up2(p.host)) ? false : p.soul ? !!(sn.cards[sn.players[c.owner].circles.V] || {}).rest : p.host ? !!(sn.cards[p.host] || {}).rest : c.rest && !c.locked;
     if (!!rest !== !!el._rest) { el._rest = rest; if (onfield && !S.jump && !born) { const back = /^B/.test(c.pos || ''); const M = VGKit.M; el.firstChild.animate(M.frames(0.95, 24, t => { const k = M.rest(t, back); return { transform: 'rotate(' + (rest ? 90 * (1 - k) : 90 * k).toFixed(2) + 'deg)' }; }), { duration: 950 / S.speed }); } }
     let cls = 'card' + (p.flat ? ' flat' : '') + (up ? ' up' : '') + (rest ? ' rest' : '') + (c.locked ? ' locked' : '') + (lying(c.no) ? ' ls' : '') + (c.offw && up ? ' offw' : '') + (onfield && up ? ' onfield' : '') + (c.zone === 'hand' ? ' inhand' : '') + (c.zone === 'gzone' ? ' gz' : '') + (c.zone === 'VC' ? ' vg' : '') + (c.zone === 'trigger' ? ' checking' : '') + (c.owner === S.viewer ? ' mine' : '') + (p.under ? ' under' : '') + (p.edge ? ' edge' : '');
     if (b) cls += b.attacker === +iid ? ' at-f' : b.booster === +iid ? ' at-b' : b.target === +iid ? ' at-t' : '';
     if (mk.cards[iid]) cls += ' ' + mk.cards[iid];
     if (S.asking === +iid) cls += ' asking';
     if (el.className !== cls) el.className = cls;
-    if (c.locked) { el.style.setProperty('--lr', -((p.r || 0) + (rest ? 90 : 0)) + 'deg'); el.style.setProperty('--ly', p.flat ? roundAt(L, p) : 1); }
+    if (c.locked) { el.style.setProperty('--ld', -(iid % 7) * 1.3 + 's'); el.style.setProperty('--lr', -((p.r || 0) + (rest ? 90 : 0)) + 'deg'); el.style.setProperty('--ly', p.flat ? roundAt(L, p) : 1); }
     if (!!c.locked !== !!el._lk) { el._lk = !!c.locked; lockFx(el, el._lk, p, S.jump || born); }
   }
   for (const iid in S.els) if (!sn.cards[iid]) { const el = S.els[iid]; el.classList.add('gone'); delete S.els[iid]; setTimeout(() => el.remove(), 320); }

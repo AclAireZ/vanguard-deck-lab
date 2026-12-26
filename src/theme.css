@@ -63,7 +63,7 @@ kbd { display: inline-block; min-width: 26px; height: 24px; padding: 0 7px; bord
 .card .in { background: none; }
 .card .cb, .card.locked .cb { border: 0; background: #0b1428 var(--cbimg) center / cover no-repeat; }
 .card .cb::after, .cf::after { content: ''; position: absolute; inset: 0; width: auto; height: auto; margin: 0; transform: none; border: 0; border-radius: var(--cr); box-shadow: inset 0 0 0 .55px #ffffff70; pointer-events: none; z-index: 3; }
-.card.locked .cb { filter: saturate(.75) brightness(.72); }
+.card.locked .cb { filter: none; }
 .card.gz .cb { background-image: var(--cbimgG, var(--cbimg)); }
 .cf { border: 0; background: #05060c; }
 .cf.trg { box-shadow: none; }
@@ -86,8 +86,11 @@ kbd { display: inline-block; min-width: 26px; height: 24px; padding: 0 7px; bord
 /* crest cards are printed sideways: in lists they fit the width of the card, on the table and on the read page they are full size. A picture that stands the other way is turned, never cropped */
 .card.ls .in { inset: auto; left: 0; top: 38.55px; width: 100px; height: 68.6px; } .card.ls .cf-art svg { left: 34%; width: 32%; top: 6%; } .card.ls .cf-b { padding-top: 6px; } .card.ls .cf-ks { top: 5px; left: 34px; }
 .card.ls .cf-img.tall { inset: auto; left: 50%; top: 50%; width: 68.6px; height: 100px; transform: translate(-50%, -50%) rotate(-90deg); } .card:not(.ls) .cf-img.wide { inset: auto; left: 50%; top: 50%; width: 145.7px; height: 100px; transform: translate(-50%, -50%) rotate(90deg); }
-/* a locked card: face down, held by a red hoop, two orbits and a steel lock */
-.lk { position: absolute; left: 50%; top: 50%; width: 176px; height: 176px; margin: -88px 0 0 -88px; pointer-events: none; z-index: 4; } .lk img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; } .lk div { position: absolute; inset: 0; } .lk .lq { transform: rotate(var(--lr, 0deg)) scaleY(var(--ly, 1)) translateY(-14px); } .lk .o1 { transform: rotate(-52deg) scaleY(.5); } .lk .o2 { transform: rotate(-34deg) scaleY(.2); } body:not(.still-field) .lk .r { animation: turn 7s linear infinite; }
+/* a locked card: face down, a glowing hoop floats over it, an orbit tumbles round the lock */
+.lk { position: absolute; left: 50%; top: 50%; width: 176px; height: 176px; margin: -88px 0 0 -88px; pointer-events: none; z-index: 4; } .lk img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; } .lk .lq { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotate(var(--lr, 0deg)) scaleY(var(--ly, 1)) translateY(-34px) scale(1.08); }
+.lk .lh { transform: rotateY(-20deg) rotateX(8deg); } .lk .lo { transform: rotateZ(-52deg) rotateX(68deg); } .lk .lg { transform: translateZ(-90px); }
+body:not(.still-field) .lk .lh { animation: lksway 5s ease-in-out var(--ld, 0s) infinite alternate; } body:not(.still-field) .lk .lo { animation: lkorb 7s linear var(--ld, 0s) infinite; }
+@keyframes lksway { to { transform: rotateY(20deg) rotateX(-8deg); } } @keyframes lkorb { from { transform: rotateZ(-52deg) rotateX(66deg); } 25% { transform: rotateZ(-142deg) rotateX(80deg); } 50% { transform: rotateZ(-232deg) rotateX(66deg); } 75% { transform: rotateZ(-322deg) rotateX(80deg); } to { transform: rotateZ(-412deg) rotateX(66deg); } }
 .cf-g { position: absolute; left: 2px; top: 2px; width: 28px; height: 28px; border-radius: 50%; border: 2.4px solid #2a1626; background: radial-gradient(circle at 36% 28%, #fff, var(--nc) 52%, color-mix(in srgb, var(--nc) 70%, #000)); color: #14101c; font: 400 17px/24px DL, var(--f-body); text-align: center; }
 .cf-ks { position: absolute; left: 4px; top: 33px; display: flex; flex-direction: column; align-items: flex-start; gap: 2.4px; }
 .cf-ks i { padding: 0 3px; border-radius: 3px; background: #14181fcc; border: 1px solid #ffffff44; font-style: normal; } .cf-ks i.pr { border-color: #ffd24a; color: #ffd24a; } .cf-ks i.sn { border-color: #8fd8ff; color: #8fd8ff; }
