@@ -1488,7 +1488,7 @@ function readKey() { const i = readWhich(); if (i && S.snap.cards[i]) openCard(S
 function pauseOpen(on) { const p = $('#pause'); if (!on) { if (!p.hidden) { p.hidden = true; Sfx.close(); } return; } p.hidden = false; pageFit(); matButtons(); Sfx.open(); const l = $('#log'); l.scrollTop = l.scrollHeight; $('#pzGo').focus({ preventScroll: true }); }
 /* everything on the table works with the mouse alone; these keys do the same things. Letters go by their place on the keyboard, so a Thai layout works too */
 function tableKey(e) {
-  if ($('#table').hidden || e.ctrlKey || e.metaKey || e.altKey || !$('#acct').hidden) return; const f = document.activeElement; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
+  if ($('#table').hidden || e.ctrlKey || e.metaKey || e.altKey || !$('#acct').hidden) return; const f = document.activeElement; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName) && !(f.type === 'range' && e.key === 'Escape')) return;
   const pk = !$('#picker').hidden, end = !$('#endov').hidden, pz = !$('#pause').hidden;
   if (e.key === 'Escape') {
     e.preventDefault(); if (end) return $('#endov [data-end="exit"]').click(); if (pz) return pauseOpen(false);
@@ -2445,6 +2445,56 @@ const My = {
 /* ================= title screen extras: living backdrop, side sheets, menu sounds, opening ================= */
 /* Menu sounds are made on the spot (a few oscillator blips); nothing is loaded. Off switch in the top bar, remembered. */
 /* Sounds: everything is made on the spot with WebAudio (oscillators + filtered noise); no sound files. One switch (vg.sfx) for menu and table. */
+/* the recorded sounds; a name used in the game → the file it plays (everything not listed here is made by the synthesiser below) */
+const SND = {draw: 'draw', 'place': 'place', 'guardcall': 'guard', 'guard': 'guard', 'ride': 'ride', 'persona': 'persona-ride', 'attack': 'attack', 'hit': 'hit', 'hitbig': 'hit', 'damage': 'damage', 'check': 'drive', 'trig-crit': 'trigger-critical', 'trig-draw': 'trigger-draw', 'trig-front': 'trigger-front', 'trig-heal': 'trigger-heal', 'trig-over': 'trigger-over', 'skill': 'skill', 'stand': 'stand', 'standup': 'fight-start', 'turn': 'turn', 'phase': 'phase', 'battle': 'phase', 'click': 'click', 'select': 'click', 'unselect': 'back', 'confirm': 'click', 'deny': 'error'};
+Object.assign(SND, { win: 'win', lose: 'lose', hover: 'hover', page: 'page', back: 'back' });
+const BIG = /^(ride|persona-ride|hit|fight-start|trigger-)/;   // the music steps back for these
+const audioBuf = (ctx, name) => { const b = window.VG_AUDIO && window.VG_AUDIO[name]; if (!b) return Promise.reject(new Error('no sound ' + name)); const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return ctx.decodeAudioData(a.buffer); };
+const vol = k => { const v = store.get('vg.vol.' + k); return typeof v === 'number' && v >= 0 && v <= 100 ? v : k === 'music' ? 60 : 90; };
+/* The music. It has an audio clock of its own, so it can stand still while the window is left and go on at the same place.
+   'menu' and 'calm' are the same tune in two arrangements: they run side by side and only their loudness changes. The game never waits for any of this. */
+const Music = {
+  ctx: null, bufs: {}, loops: null, one: null, cur: null, want: null, away: false,
+  arm() {
+    if (this.ctx || !Sfx.on || !window.VG_AUDIO) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    try { const c = this.ctx = new A(); this.vol = c.createGain(); this.duckG = c.createGain(); this.duckG.connect(this.vol); this.vol.connect(c.destination); this.setVol(); this.power(); } catch (e) { this.ctx = null; return; }
+    this.sync();
+  },
+  buf(n) { return this.bufs[n] || (this.bufs[n] = audioBuf(this.ctx, n)); },
+  /* which piece belongs to what is on the screen */
+  scene() {
+    const on = id => { const e = document.getElementById(id); return !!e && !e.hidden; };
+    if (on('table')) { if (on('endov') && S.game && S.game.over) { const w = S.mode === 'solo' || S.game.over.winner === (S.seat || 0) ? 'win' : 'lose'; return this.heard === S.game ? 'menu' : w; } return 'battle'; }
+    return on('drawer') || on('builder') || on('mydecks') || on('cardwin') ? 'calm' : 'menu';
+  },
+  sync() { const w = this.scene(); if (w === this.want) return; this.want = w; if (this.ctx) this.to(w); },
+  ramp(g, v, sec, at) { const t = this.ctx.currentTime + (at || 0); g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(v, t + sec); },
+  src(buf, loop, at) { const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = buf; n.loop = loop; g.gain.value = 0; n.connect(g); g.connect(this.duckG); n.start(at); return { n, g }; },
+  drop(p, sec) { if (!p) return; for (const x of Object.values(p)) { this.ramp(x.g, 0, sec); try { x.n.stop(this.ctx.currentTime + sec + .05); } catch (e) { /* already over */ } } },
+  async to(w) {
+    const pair = w === 'menu' || w === 'calm'; const id = this.id = (this.id || 0) + 1; let gap = 0;
+    if (pair && this.loops && this.loops.menu) { this.cur = w; for (const k of ['menu', 'calm']) this.ramp(this.loops[k].g, k === w ? 1 : 0, .6); return; }
+    if (this.loops) { this.drop(this.loops, .4); this.loops = null; gap = .4; } if (this.one) { this.drop({ a: this.one }, .4); this.one = null; gap = .4; }
+    const until = this.ctx.currentTime + gap; this.cur = null; let B;
+    try { B = await Promise.all((pair ? ['menu', 'calm'] : [w]).map(n => this.buf(n))); } catch (e) { return; }   // no sound on this computer: play on in silence
+    if (this.id !== id) return; const at = Math.max(until, this.ctx.currentTime + .03); this.cur = w;
+    if (pair) { this.loops = { menu: this.src(B[0], true, at), calm: this.src(B[1], true, at) }; this.ramp(this.loops[w].g, 1, .6, at - this.ctx.currentTime); if (w === 'menu') setTimeout(() => this.buf('battle').catch(() => {}), 1500); return; }
+    if (w === 'battle') { this.loops = { battle: this.src(B[0], true, at) }; this.ramp(this.loops.battle.g, 1, .05, at - this.ctx.currentTime); return; }
+    const g = S.game; const o = this.one = this.src(B[0], false, at); this.ramp(o.g, 1, .02, at - this.ctx.currentTime); o.n.onended = () => { if (this.one !== o) return; this.one = null; this.heard = g; this.sync(); };   // once, then the menu tune
+  },
+  duck() { if (!this.ctx || this.ctx.state !== 'running') return; const g = this.duckG.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.56, t + .06); g.setValueAtTime(.56, t + .55); g.linearRampToValueAtTime(1, t + 1.2); },   // about -5 dB
+  setVol() { if (this.ctx) this.vol.gain.setTargetAtTime(vol('music') / 100, this.ctx.currentTime, .03); if (Sfx.out) Sfx.out.gain.setTargetAtTime(vol('sfx') / 100, Sfx.ctx.currentTime, .03); },
+  power() { if (!this.ctx) return; const go = Sfx.on && !this.away && !document.hidden; if (go) this.ctx.resume().catch(() => {}); else this.ctx.suspend().catch(() => {}); },
+  wire() {
+    const ob = new MutationObserver(() => this.sync()); for (const id of ['table', 'drawer', 'builder', 'mydecks', 'cardwin', 'endov']) ob.observe(document.getElementById(id), { attributes: true, attributeFilter: ['hidden'] });
+    addEventListener('blur', () => { this.away = true; this.power(); }); addEventListener('focus', () => { this.away = false; this.power(); }); document.addEventListener('visibilitychange', () => this.power());
+    const first = () => { Sfx.arm(); if (Sfx.ctx) Sfx.ctx.resume().catch(() => {}); this.arm(); this.power(); if (this.ctx) for (const n of ['pointerdown', 'keydown']) document.removeEventListener(n, first, true); }; for (const n of ['pointerdown', 'keydown']) document.addEventListener(n, first, true);
+    if (LOCAL) this.arm();   // the game's own window may start at once; a browser keeps it asleep until the first click or key
+    const show = () => { for (const i of document.querySelectorAll('[data-vol]')) { const v = vol(i.dataset.vol); i.value = v; i.style.setProperty('--v', v + '%'); i.nextElementSibling.textContent = v; } }; show();
+    document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.vol; if (!k) return; store.set('vg.vol.' + k, +e.target.value); show(); this.setVol(); });
+    document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.vol === 'sfx') Sfx.play('trig-draw'); });
+  },
+};
 const Sfx = {
   ctx: null, on: true, out: null, nz: null, last: {},
   arm() {
@@ -2452,9 +2502,16 @@ const Sfx = {
     try {
       const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.ctx = new A();
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18;
-      this.out = c.createGain(); this.out.gain.value = 0.9; this.out.connect(comp); comp.connect(c.destination);
+      this.out = c.createGain(); this.out.gain.value = vol('sfx') / 100; this.out.connect(comp); comp.connect(c.destination);
       const n = Math.floor(c.sampleRate * 1.2); const b = c.createBuffer(1, n, c.sampleRate); const d = b.getChannelData(0); for (let k = 0; k < n; k++) d[k] = Math.random() * 2 - 1; this.nz = b;
+      for (const n of new Set(Object.values(SND))) if (n !== 'win' && n !== 'lose') this.load(n);
     } catch (e) { this.ctx = null; }
+  },
+  smp: {}, act: {},
+  load(n) { if (this.smp[n] !== undefined) return; this.smp[n] = null; audioBuf(this.ctx, n.replace(/^/, 'sfx-')).then(b => { this.smp[n] = b; }).catch(() => { /* this one stays silent */ }); },
+  /* a recorded sound; never more than three of the same at once */
+  sample(n) {
+    const b = this.smp[n]; if (!b || !this.on || !this.ctx || (this.act[n] || 0) >= 3) return; const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.out); this.act[n] = (this.act[n] || 0) + 1; s.onended = () => { this.act[n]--; }; s.start(); if (BIG.test(n)) Music.duck();
   },
   /* one oscillator note: frequency f (gliding to `to`), length dur, starting `at` seconds from now */
   tone(f, dur, type, vol, to, at) {
@@ -2472,18 +2529,14 @@ const Sfx = {
   /* play a named sound; the same sound is not started twice within 45 ms (five cards drawn at once must not become a wall of noise) */
   play(name) {
     if (!this.on) return; if (!this.ctx) this.arm(); if (!this.ctx) return;
-    const now = performance.now(); if (now - (this.last[name] || 0) < 45) return; this.last[name] = now;
+    const now = performance.now(); if (now - (this.last[name] || 0) < (name === 'hover' ? 60 : 45)) return; this.last[name] = now;
     const f = this.S[name]; if (f) f.call(this);
   },
   S: {
     // cards moving
-    draw() { this.noise(0.09, 0.05, 3200, 6200, 0.9, 'bandpass'); this.tone(880, 0.05, 'sine', 0.012, 1320, 0.01); },
     flick() { this.noise(0.06, 0.03, 4200, 2600, 1.2); },
     shuffle() { for (let k = 0; k < 5; k++) this.noise(0.05, 0.03, 2600 + k * 500, 4800, 1.4, 'bandpass', k * 0.045); },
-    place() { this.tone(170, 0.16, 'sine', 0.09, 62); this.noise(0.07, 0.05, 1800, 500, 0.8); this.tone(660, 0.09, 'triangle', 0.02, 990, 0.03); },
     od() { this.tone(150, 0.2, 'sine', 0.09, 60); this.noise(0.12, 0.05, 900, 3600, 1.2); this.arp([523, 784, 1047], 0.05, 'triangle', 0.04, 0.16, 0.05); },
-    guardcall() { this.tone(300, 0.1, 'square', 0.025, 220); this.noise(0.05, 0.04, 2400, 1200, 1); },
-    ride() { this.noise(0.5, 0.06, 300, 5200, 1.1); this.tone(98, 0.5, 'sawtooth', 0.05, 392); this.arp([392, 494, 587, 784], 0.07, 'triangle', 0.055, 0.34, 0.28); this.tone(70, 0.3, 'sine', 0.1, 40, 0.3); },
     retire() { this.noise(0.26, 0.08, 2600, 240, 0.9); this.tone(220, 0.24, 'sawtooth', 0.035, 70); },
     bind() { this.tone(520, 0.22, 'square', 0.02, 180); this.noise(0.18, 0.04, 800, 300, 3); },
     bounce() { this.tone(360, 0.14, 'triangle', 0.045, 760); this.noise(0.08, 0.03, 2400, 4800, 1.2); },
@@ -2491,52 +2544,24 @@ const Sfx = {
     discard() { this.noise(0.1, 0.045, 3000, 900, 1); this.tone(240, 0.08, 'triangle', 0.02, 160); },
     order() { this.arp([587, 880], 0.06, 'square', 0.022, 0.14); this.noise(0.1, 0.03, 2000, 5000, 1.4); },
     // battle
-    attack() { this.noise(0.22, 0.09, 500, 5200, 0.9); this.tone(240, 0.18, 'sawtooth', 0.045, 620); this.tone(90, 0.14, 'sine', 0.08, 55, 0.16); },
     boost() { this.arp([440, 660], 0.05, 'triangle', 0.04, 0.12); },
-    hit() { this.noise(0.2, 0.13, 1500, 160, 0.7, 'lowpass'); this.tone(120, 0.26, 'sine', 0.13, 42); this.noise(0.08, 0.06, 5200, 2200, 1.2); },
-    hitbig() { this.noise(0.36, 0.16, 1800, 110, 0.7, 'lowpass'); this.tone(96, 0.48, 'sine', 0.16, 34); this.tone(196, 0.3, 'sawtooth', 0.04, 62); this.noise(0.12, 0.07, 6000, 1800, 1); },
-    guard() { this.tone(1245, 0.2, 'triangle', 0.05, 1180); this.tone(1865, 0.28, 'sine', 0.035, 1760); this.noise(0.05, 0.05, 5200, 3200, 2.4); },
-    damage() { this.tone(130, 0.5, 'sawtooth', 0.06, 48); this.tone(138, 0.5, 'sawtooth', 0.05, 51); this.noise(0.3, 0.09, 900, 120, 0.8, 'lowpass'); },
     heal() { this.arp([523, 659, 784, 1047, 1319], 0.065, 'sine', 0.05, 0.3); },
-    check() { this.noise(0.07, 0.04, 3400, 5400, 1.1); this.tone(740, 0.09, 'triangle', 0.028); },
-    'trig-crit'() { this.arp([988, 1319, 1976], 0.05, 'square', 0.03, 0.2); this.noise(0.18, 0.06, 4000, 7000, 2); this.tone(1976, 0.5, 'sine', 0.035, 0, 0.14); },
-    'trig-draw'() { this.arp([659, 880, 1109, 1319], 0.06, 'triangle', 0.05, 0.24); this.noise(0.12, 0.03, 3000, 6000, 1.2); },
-    'trig-front'() { this.arp([587, 740, 880, 1175], 0.055, 'sawtooth', 0.03, 0.22); this.tone(147, 0.3, 'sine', 0.07, 110); },
-    'trig-heal'() { this.arp([523, 659, 784, 1047, 1319, 1568], 0.06, 'sine', 0.05, 0.34); },
-    'trig-over'() { this.noise(0.9, 0.08, 200, 7000, 0.8); this.arp([262, 330, 392, 523, 659, 784, 1047, 1319], 0.055, 'sawtooth', 0.035, 0.3); this.tone(65, 0.9, 'sine', 0.12, 40, 0.4); this.arp([1047, 1319, 1568, 2093], 0.09, 'triangle', 0.05, 0.5, 0.5); },
     // skills and numbers
-    skill() { this.arp([784, 988, 1175, 1568], 0.04, 'triangle', 0.04, 0.2); this.noise(0.2, 0.03, 2600, 7000, 3); },
     buff() { this.tone(520, 0.14, 'triangle', 0.04, 1040); },
     debuff() { this.tone(520, 0.18, 'triangle', 0.04, 210); },
-    stand() { this.arp([392, 587], 0.05, 'triangle', 0.045, 0.14); },
     energy() { this.arp([880, 1175], 0.04, 'sine', 0.035, 0.1); },
     cost() { this.tone(330, 0.07, 'square', 0.02, 247); this.noise(0.04, 0.03, 2200, 1400, 2); },
     lock() { this.tone(110, 0.35, 'square', 0.035, 82); this.noise(0.2, 0.05, 400, 200, 4); },
     reveal() { this.arp([1047, 1568], 0.07, 'sine', 0.04, 0.2); },
     // flow of the fight
-    turn() { this.tone(196, 0.32, 'sawtooth', 0.035, 294); this.arp([587, 784], 0.11, 'triangle', 0.05, 0.3, 0.1); },
-    phase() { this.tone(880, 0.05, 'sine', 0.02); },
-    battle() { this.tone(82, 0.28, 'sine', 0.12, 50); this.tone(82, 0.24, 'sine', 0.1, 50, 0.16); this.noise(0.3, 0.05, 300, 3000, 1, 'bandpass', 0.1); this.tone(294, 0.3, 'sawtooth', 0.035, 440, 0.16); },
-    standup() { this.noise(0.6, 0.06, 240, 6000, 0.9); this.arp([294, 392, 494, 587, 784], 0.08, 'sawtooth', 0.04, 0.3); this.arp([784, 988, 1175], 0.1, 'triangle', 0.06, 0.6, 0.42); this.tone(73, 0.7, 'sine', 0.12, 49, 0.4); },
-    persona() { this.noise(0.7, 0.07, 300, 8000, 0.9); this.arp([392, 494, 587, 784, 988, 1175], 0.06, 'triangle', 0.05, 0.32); this.arp([1175, 1568], 0.14, 'sine', 0.06, 0.7, 0.42); this.tone(65, 0.8, 'sine', 0.13, 44, 0.3); },
-    win() { this.arp([523, 659, 784, 1047, 784, 1047, 1319], 0.12, 'triangle', 0.06, 0.4); this.arp([262, 330, 392], 0.24, 'sawtooth', 0.03, 0.8); this.tone(1568, 1.2, 'sine', 0.045, 0, 0.84); },
-    lose() { this.arp([392, 370, 330, 294, 247, 196], 0.16, 'triangle', 0.055, 0.5); this.tone(98, 1.3, 'sawtooth', 0.04, 55, 0.5); },
     // hands on the table
-    click() { this.tone(700, 0.045, 'triangle', 0.035, 900); },
-    select() { this.tone(900, 0.05, 'sine', 0.035, 1250); this.noise(0.03, 0.02, 5000, 6500, 2); },
-    unselect() { this.tone(900, 0.05, 'sine', 0.025, 640); },
-    confirm() { this.arp([660, 990], 0.05, 'triangle', 0.05, 0.13); },
-    deny() { this.tone(170, 0.14, 'square', 0.03, 130); },
     ask() { this.arp([740, 988], 0.07, 'sine', 0.04, 0.2); },
-    win0() { this.arp([988, 1319], 0.08, 'sine', 0.03, 0.2); },
   },
-  hover() { this.tone(1480, 0.04, 'sine', 0.018); },
-  pick() { this.tone(620, 0.07, 'triangle', 0.05); this.tone(930, 0.1, 'triangle', 0.05, 0, 0.055); },
-  open() { this.tone(420, 0.16, 'triangle', 0.05, 840); this.noise(0.12, 0.025, 1500, 5000, 1.5); },
-  close() { this.tone(760, 0.13, 'triangle', 0.04, 380); },
-  go() { this.tone(196, 0.42, 'sawtooth', 0.045, 784); this.tone(1175, 0.3, 'triangle', 0.06, 0, 0.3); this.noise(0.5, 0.05, 300, 6000, 1); },
-  setOn(v) { this.on = !!v; store.set('vg.sfx', this.on); for (const b of document.querySelectorAll('[data-sfx-toggle]')) { b.setAttribute('aria-pressed', String(this.on)); if (b.dataset.sfxLabel) b.textContent = 'เสียง: ' + (this.on ? 'เปิด' : 'ปิด'); } if (this.on) { this.arm(); this.pick(); } },
+  hover() { this.play('hover'); }, pick() { this.play('click'); }, open() { this.play('page'); }, close() { this.play('back'); }, go() { this.play('click'); },
+  setOn(v) { this.on = !!v; store.set('vg.sfx', this.on); for (const b of document.querySelectorAll('[data-sfx-toggle]')) { b.setAttribute('aria-pressed', String(this.on)); if (b.dataset.sfxLabel) b.textContent = 'เสียงทั้งหมด: ' + (this.on ? 'เปิด' : 'ปิด'); } if (this.on) { this.arm(); this.pick(); Music.arm(); } Music.power(); },
 };
+for (const k in SND) if (k !== 'win' && k !== 'lose') Sfx.S[k] = function () { this.sample(SND[k]); };
+Sfx.S.win = Sfx.S.lose = function () { Music.sync(); };   // the closing tune is music: it follows the end screen
 /* the sound of one thing that happened on the table */
 function snd(e) {
   switch (e.t) {
@@ -2650,10 +2675,10 @@ const Lobby = {
   still: false,
   wire() {
     Sfx.on = store.get('vg.sfx') !== false;
-    for (const b of document.querySelectorAll('[data-sfx-toggle]')) { b.setAttribute('aria-pressed', String(Sfx.on)); if (b.dataset.sfxLabel) b.textContent = 'เสียง: ' + (Sfx.on ? 'เปิด' : 'ปิด'); b.addEventListener('click', () => Sfx.setOn(!Sfx.on)); }
+    for (const b of document.querySelectorAll('[data-sfx-toggle]')) { b.setAttribute('aria-pressed', String(Sfx.on)); if (b.dataset.sfxLabel) b.textContent = 'เสียงทั้งหมด: ' + (Sfx.on ? 'เปิด' : 'ปิด'); b.addEventListener('click', () => Sfx.setOn(!Sfx.on)); }
     // every button of the table, the windows and the deck editor answers with a small click
     document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || b.closest('#lobby') || b.dataset.sfxToggle !== undefined) return; Sfx.play(b.classList.contains('pri') || b.classList.contains('go') ? 'confirm' : 'click'); }, true);
-    document.addEventListener('pointerdown', () => Sfx.arm(), { once: true, capture: true });
+    Music.wire();
     const lob = $('#lobby');
     lob.addEventListener('pointerover', e => { const b = e.target.closest('.lb-menu button, .go6'); if (b && !b.contains(e.relatedTarget)) Sfx.hover(); });
     lob.addEventListener('click', e => { if (e.target.closest('[data-dclose]')) this.drawer(null); const b = e.target.closest('.lb-stage button, #hpTabs button, #hpSteps button'); if (b && e.detail > 0 && document.activeElement === b) b.blur(); });   // pressed with the mouse: Enter is the main button again
@@ -2755,6 +2780,6 @@ const MobUpd = {
     document.body.appendChild(el); el.querySelector('#ugGo').addEventListener('click', e => { e.preventDefault(); location.href = url; });
   },
 };
-window.VGUI = { dn, headSVG, topVanguard, fitText, fightBot, deckViewer, rideParts, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
+window.VGUI = { dn, headSVG, topVanguard, fitText, fightBot, deckViewer, rideParts, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx, Music };
 boot();
 })();

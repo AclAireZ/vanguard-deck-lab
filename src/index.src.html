@@ -129,11 +129,13 @@
       </div></section>
       <section class="st-p bx6 on" data-sp="snd" aria-label="เสียงและความเร็ว"><div class="st-in" tabindex="0">
         <h3 class="foil">เสียง</h3>
-        <div class="st-r"><button type="button" class="pl6" id="sfxBtn" data-sfx-toggle aria-pressed="true">เสียงในเกม</button></div>
+        <div class="st-v6"><label class="vol6"><span>เพลง</span><input type="range" min="0" max="100" step="5" data-vol="music" aria-label="ความดังเพลง"><output></output></label><label class="vol6"><span>เสียงเอฟเฟกต์</span><input type="range" min="0" max="100" step="5" data-vol="sfx" aria-label="ความดังเสียงเอฟเฟกต์"><output></output></label></div>
+        <div class="st-r"><button type="button" class="pl6" id="sfxBtn" data-sfx-toggle data-sfx-label="1" aria-pressed="true">เสียงทั้งหมด: เปิด</button></div>
         <h3 class="foil">ความเร็วของไฟท์</h3>
         <div class="st-r" id="spSeg" role="group" aria-label="ความเร็วของไฟท์"><button type="button" class="pl6" data-sp6="1">ปกติ</button><button type="button" class="pl6" data-sp6="2.5">เร็ว</button><button type="button" class="pl6" data-sp6="6">เร็วมาก</button></div>
         <p>เปลี่ยนระหว่างไฟท์ได้จากเมนู กด Esc</p>
-        <h3 class="foil">ที่มาของตัวอักษร</h3>
+        <h3 class="foil">ที่มาของเสียงและตัวอักษร</h3>
+        <p>เพลงและเสียงเอฟเฟกต์เรียบเรียงและสังเคราะห์ขึ้นใหม่สำหรับเกมนี้<br><span lang="en">Instrument samples: tonejs-instruments (CC BY 3.0), modified</span><br><span class="sel">https://github.com/Makefully-Studios/tonejs-instruments</span><br><span class="sel">https://creativecommons.org/licenses/by/3.0/</span></p>
         <p>Archivo, Goldman, Mitr, Overlock และ Oxanium ใช้ตามสัญญาอนุญาต SIL Open Font License</p>
       </div></section>
       <section class="st-p bx6 on" data-sp="name" aria-label="ภาษาและชื่อการ์ด"><div class="st-in" tabindex="0">
@@ -252,7 +254,8 @@
       <button type="button" class="pl6 on" id="pzGo">เล่นต่อ</button>
       <div id="menu2">
         <button type="button" class="btn" id="mSpeed">ความเร็ว: ปกติ</button>
-        <button type="button" class="btn" id="mSfx" data-sfx-toggle data-sfx-label="1" aria-pressed="true">เสียง: เปิด</button>
+        <button type="button" class="btn" id="mSfx" data-sfx-toggle data-sfx-label="1" aria-pressed="true">เสียงทั้งหมด: เปิด</button>
+        <div class="btn pz-v"><label class="vol6"><span>เพลง</span><input type="range" min="0" max="100" step="5" data-vol="music" aria-label="ความดังเพลง"><output></output></label><label class="vol6"><span>เสียง</span><input type="range" min="0" max="100" step="5" data-vol="sfx" aria-label="ความดังเสียง"><output></output></label></div>
         <button type="button" class="btn" id="mFlip">มุมมอง: ตามเทิร์น</button>
         <button type="button" class="btn" id="mExit">ออกจากไฟท์</button>
       </div>

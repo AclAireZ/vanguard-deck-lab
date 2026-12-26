@@ -37,7 +37,7 @@ Order (one commit each; section 8 of the brief):
 - [x] 5f. Profile, sign in, friends (`acctDraw`, `acctCard`, `acctFriends`, `acctForm`, `acctKey`): one page in `#acct`, only changed parts are redrawn; keys S C A Esc
 - [x] 5g. Settings (`Opts`) and how-to (`Help`): pages in `#drawer`; colours show at once in the framed field; how-to has five topics, cards come from the deck you use
 - [x] 5h. End of fight (`showEnd` on top of `Cut.show`; buttons in `#endov` inside the stage: again, swap who starts, edit deck F, home Esc, undo Z)
-- [ ] 6. Music and sounds (own commit, test that the page picks the right track)
+- [x] 6. Music and sounds: files in `src/audio/` (built into the page as `VG_AUDIO`), `Music.scene()` decides the piece from what is on the screen, `SND` maps the game's sound names to files, the rest stays synthesised; two volumes + all off; test `music`
 
 ## Done
 - [x] Rules engine, D-format flow, triggers, persona ride, energy, orders, tokens, lock
