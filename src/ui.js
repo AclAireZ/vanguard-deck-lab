@@ -204,15 +204,19 @@ function faceHTML(d) {
 /* is the picture lying or standing? (crest cards are printed sideways) */
 document.addEventListener('load', e => { const i = e.target; if (i.classList && i.classList.contains('cf-img') && i.naturalWidth) { i.classList.toggle('wide', i.naturalWidth > i.naturalHeight); i.classList.toggle('tall', i.naturalWidth <= i.naturalHeight); } }, true);
 const lying = no => !!C[no] && C[no].type === 'crest';
+/* a red hoop round the card, two tilted orbits and a steel lock in the middle; drawn standing up towards the player whichever way the card lies (--lr, --ly) */
 function lockHTML() {
-  const c = '#b18cff', d = '#ff4f8b'; const ring = VGKit.simg('lockr', '-88 -88 176 176', () => { let g = '<circle r="80" fill="none" stroke="#0b0614" stroke-width="11" opacity=".75"/><circle r="80" fill="none" stroke="' + c + '" stroke-width="1.6"/><circle r="66" fill="none" stroke="' + d + '" stroke-width="1.4" stroke-dasharray="3 4"/>'; for (let i = 0; i < 12; i++) g += '<path d="' + VGKit.seg(84, 76, i * 30 + 3, i * 30 + (i % 3 ? 17 : 26)) + '" fill="' + (i % 3 ? c : '#fff') + '"/>'; for (let i = 0; i < 4; i++) g += '<path transform="rotate(' + i * 90 + ')" d="M0 -87l7 13H-7Z" fill="' + d + '"/>'; return g; });
-  const band = VGKit.simg('lockb', '-88 -88 176 176', () => [34, -34].map(a => '<g transform="rotate(' + a + ')"><path d="M-9 -76H9V76H-9Z" fill="#0b0614" fill-opacity=".9" stroke="' + c + '" stroke-width="1.6"/>' + Array.from({ length: 9 }, (x, i) => '<path d="M-5 ' + (-66 + i * 16.5) + 'l5 5 5 -5" fill="none" stroke="' + d + '" stroke-width="2.2"/>').join('') + '</g>').join('') + '<path d="M0 -25L22 -12.5V12.5L0 25L-22 12.5V-12.5Z" fill="#0b0614" stroke="#fff" stroke-width="2"/><path d="M-6 -3V-8a6 6 0 0 1 12 0V-3" fill="none" stroke="' + d + '" stroke-width="3"/><path d="M-9.5 -3H9.5V11H-9.5Z" fill="' + d + '"/><path d="M-1.4 1H1.4V7H-1.4Z" fill="#fff"/>');
-  return '<img alt="" class="r" src="' + ring + '"><img alt="" src="' + band + '">';
+  const im = (k, f, c) => '<img alt="" class="' + (c || '') + '" src="' + VGKit.simg(k, '-88 -88 176 176', f) + '">';
+  const hoop = (R, w, hi) => '<circle r="' + R + '" fill="none" stroke="#1c0407" stroke-width="' + (w + 4.5) + '"/><circle r="' + R + '" fill="none" stroke="#d4142c" stroke-width="' + w + '"/>' + hi.map(([x, y]) => '<path d="' + VGKit.seg(R + w * .3, R - w * .3, x, y) + '" fill="#ff8d92"/>').join('');
+  const lock = () => '<defs><radialGradient id="a" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#d9dbe0"/><stop offset=".55" stop-color="#777b84"/><stop offset="1" stop-color="#2c2e35"/></radialGradient></defs><circle r="16.5" fill="#1c0407"/><circle r="14.5" fill="url(#a)"/><circle r="10.5" fill="none" stroke="#24262c" stroke-opacity=".55" stroke-width="1.4"/><path d="M-2.6 -7.5H2.6V7.5H-2.6Z" transform="rotate(14)" fill="#17181d"/><path d="M3.4 -7V7" transform="rotate(14)" stroke="#f1f2f5" stroke-width="1.1"/>';
+  return '<div class="lq">' + im('lk1', () => hoop(66, 6, [[300, 345], [120, 150]])) + '<div class="o1">' + im('lk2', () => hoop(63, 4.5, [[0, 70]]), 'r') + '</div>' + im('lk4', lock) + '<div class="o2">' + im('lk3', () => hoop(63, 5, [[0, 50], [180, 215]]), 'r') + '</div></div>';
 }
+/* how much taller something lying on the board has to be at this spot to look round on the screen */
+const roundAt = (L, p) => { const q = (x, y) => prj(L, b3(L, p.bx + x, p.by + y, p.h || 0)); return ((q(60, 0)[0] - q(-60, 0)[0]) / (q(0, 60)[1] - q(0, -60)[1])).toFixed(3); };
 /* locking: the ring closes on the card; unlocking: it flies open */
 function lockFx(el, on, p, quiet) {
   let k = el.querySelector('.lk'); const M = VGKit.M;
-  if (on) { if (!k) { k = document.createElement('div'); k.className = 'lk'; k.innerHTML = lockHTML(); el.firstChild.appendChild(k); } if (quiet) return; if (!lowMotion()) k.animate(M.frames(.62, 24, t => ({ transform: 'rotate(' + (-150 * (1 - M.easeOut(t / .5))).toFixed(1) + 'deg) scale(' + (1 + 1.5 * (1 - M.spring(t, .62, 13))).toFixed(3) + ')', opacity: VGKit.clamp(t / .1) })), { duration: 620 / S.speed }); wave(p.x, p.y, '#b18cff', .9 * (p.k || 1), { delay: .2 }); return; }
+  if (on) { if (!k) { k = document.createElement('div'); k.className = 'lk'; k.innerHTML = lockHTML(); el.firstChild.appendChild(k); } if (quiet) return; if (!lowMotion()) k.animate(M.frames(.62, 24, t => ({ transform: 'rotate(' + (-150 * (1 - M.easeOut(t / .5))).toFixed(1) + 'deg) scale(' + (1 + 1.5 * (1 - M.spring(t, .62, 13))).toFixed(3) + ')', opacity: VGKit.clamp(t / .1) })), { duration: 620 / S.speed }); wave(p.x, p.y, '#ff3347', .8 * (p.k || 1), { delay: .3, soft: true }); return; }
   if (!k) return; if (quiet || lowMotion()) return k.remove(); k.animate(M.frames(.5, 20, t => ({ transform: 'rotate(' + (110 * M.easeOut(t / .5)).toFixed(1) + 'deg) scale(' + (1 + 1.1 * M.easeOut(t / .5)).toFixed(3) + ')', opacity: 1 - VGKit.clamp(t / .45) })), { duration: 500 / S.speed, fill: 'forwards' }).onfinish = () => k.remove(); wave(p.x, p.y, '#ffe34d', .9 * (p.k || 1));
 }
 function staticCard(no, up, cls) { return '<div class="card nomove ' + (up === false ? '' : 'up ') + (lying(no) ? 'ls ' : '') + (cls || '') + '"><div class="in"><div class="cb"></div>' + faceHTML(C[no]) + '</div></div>'; }
@@ -630,6 +634,7 @@ function render() {
     if (mk.cards[iid]) cls += ' ' + mk.cards[iid];
     if (S.asking === +iid) cls += ' asking';
     if (el.className !== cls) el.className = cls;
+    if (c.locked) { el.style.setProperty('--lr', -((p.r || 0) + (rest ? 90 : 0)) + 'deg'); el.style.setProperty('--ly', p.flat ? roundAt(L, p) : 1); }
     if (!!c.locked !== !!el._lk) { el._lk = !!c.locked; lockFx(el, el._lk, p, S.jump || born); }
   }
   for (const iid in S.els) if (!sn.cards[iid]) { const el = S.els[iid]; el.classList.add('gone'); delete S.els[iid]; setTimeout(() => el.remove(), 320); }
