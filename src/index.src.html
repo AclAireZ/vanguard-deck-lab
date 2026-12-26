@@ -106,23 +106,9 @@
         </div>
       </section>
       <div class="lb-bar" id="lbBar">
-      <section class="lb-sec" id="firstSec">
-        <h2>ใครเริ่มก่อน</h2>
-        <div class="chips" id="firstChips">
-          <button type="button" data-first="rand" aria-pressed="true">สุ่ม</button>
-          <button type="button" data-first="0" aria-pressed="false">ฝั่งคุณ</button>
-          <button type="button" data-first="1" aria-pressed="false">อีกฝั่ง</button>
-        </div>
-      </section>
-      <section class="lb-sec" id="lvlSec" hidden>
-        <h2>ระดับบอท</h2>
-        <div class="chips" id="lvlChips">
-          <button type="button" data-lvl="easy" aria-pressed="false">ง่าย</button>
-          <button type="button" data-lvl="normal" aria-pressed="true">ปกติ</button>
-          <button type="button" data-lvl="hard" aria-pressed="false">ยาก</button>
-        </div>
-        <p class="note" id="lvlNote"></p>
-      </section>
+        <div id="lvlSec" role="group" aria-label="ระดับบอท" hidden><div id="lvlChips"></div></div>
+        <div class="sg6" id="firstSec" role="group" aria-labelledby="firstH"><h3 id="firstH">ใครเริ่มก่อน</h3><div id="firstChips"><button type="button" class="pl6" data-first="rand" aria-pressed="true">สุ่ม</button><button type="button" class="pl6" data-first="0" aria-pressed="false">ฝั่ง 1</button><button type="button" class="pl6" data-first="1" aria-pressed="false">ฝั่ง 2</button></div></div>
+        <div class="sg6" id="viewSec" role="group" aria-labelledby="viewH" hidden><h3 id="viewH">มุมมอง</h3><div id="viewChips"><button type="button" class="pl6" data-vw="auto" aria-pressed="true"><span>หมุนตามเทิร์น</span></button><button type="button" class="pl6" data-vw="0" aria-pressed="false"><span>อยู่กับที่</span></button></div></div>
       </div>
     </section>
     </div>

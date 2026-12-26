@@ -259,42 +259,57 @@ const Home = {
     if (w === 'opt' || w === 'help') return Lobby.drawer(w);
     if (w === 'decks') { Sfx.open(); return window.VGBuilder.Decks.open({}); }
     clearTimeout(this.t); if (w === 'home' && S.mode === 'online') S.mode = this.lastLocal();
-    const drawn = w !== 'home' && S.mode === w && this.drawn === w; this.drawn = ''; if (PAGE_T[w]) S.mode = w; this.show(w); if (drawn) this.render(null); else renderLobby(); if (w === 'home') { Sfx.close(); const b = this.items()[this.sel]; if (b) b.focus({ preventScroll: true }); } else $('#suBack').focus({ preventScroll: true });
+    const drawn = w !== 'home' && S.mode === w && this.drawn === w; this.drawn = ''; if (PAGE_T[w]) S.mode = w; this.show(w); if (drawn) this.render(null); else renderLobby(); if (w === 'home') { Sfx.close(); const b = this.items()[this.sel]; if (b) b.focus({ preventScroll: true }); } else (this.page === 'online' ? $('#suBack') : $('#goBtn')).focus({ preventScroll: true });
   },
+  /* change the deck of a side: the deck list opens and comes back here */
+  choose(i) { Sfx.open(); window.VGBuilder.Decks.open({ side: i, title: S.mode === 'bot' ? (i ? 'เด็คของบอท' : 'เด็คของคุณ') : S.mode === 'solo' ? 'เด็คฝั่ง ' + (i + 1) : 'เด็คของคุณ' }); },
+  swap() { S.decks = [S.decks[1], S.decks[0]]; store.set('vg.decks', S.decks); S.lbSwap = true; Sfx.pick(); renderLobby(); },
   lastLocal() { const l = store.get('vg.last'); return l && (l.mode === 'bot' || l.mode === 'solo') ? l.mode : 'bot'; },
-  show(w) { this.page = w; const l = $('#lobby'); l.dataset.page = w; $('#homePg').style.backgroundImage = 'url("' + VGKit.art(PAGE_BG[w] || PAGE_BG.home) + '")'; $('#suHead').innerHTML = PAGE_T[w] ? headSVG(PAGE_T[w], w === 'online' ? '#7a5cd6' : '#1f7be0') : ''; },
+  show(w) { this.page = w; const l = $('#lobby'); l.dataset.page = w; $('#homePg').style.backgroundImage = 'url("' + VGKit.art(PAGE_BG[w] || PAGE_BG.home) + '")'; $('#suHead').innerHTML = PAGE_T[w] ? headSVG(PAGE_T[w], w === 'online' ? '#7a35dc' : '#1f6fe0') : ''; fitNames(); },
   key(e) {   // keys of the home and set-up pages
     if (!$('#drawer').hidden || !$('#acct').hidden || !$('#cardwin').hidden || !$('#picker').hidden) return; const t = document.activeElement; const typing = t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
     if (e.key === 'Escape' && this.page !== 'home') { e.preventDefault(); if (typing) t.blur(); return this.open('home'); }
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.page === 'home') { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); return this.go(this.sel + (e.key === 'ArrowDown' ? 1 : -1), true); } if (e.key === 'Enter' && (!t || t === document.body)) { e.preventDefault(); return this.pick(this.sel); } if (e.code === 'KeyP' && !$('#acctBtn').hidden) return $('#acctBtn').click(); }
+    if (this.page !== 'home') {
+      if (e.code === 'KeyQ') return this.choose(0); if (e.code === 'KeyE' && this.page !== 'online') return this.choose(1); if (e.code === 'KeyX' && this.page === 'solo') return this.swap();
+      if (e.key === 'Enter' && this.page !== 'online') { if (t && t !== document.body && t.tagName === 'BUTTON' && t !== $('#goBtn')) return; e.preventDefault(); if (!$('#goBtn').disabled) $('#goBtn').click(); return; }
+      return;
+    }
     if (e.code === 'KeyR' && !$('#goRow').hidden) { const b = this.page === 'home' && !$('#resumeBtn').hidden ? $('#resumeBtn') : $('#goBtn'); if (!b.disabled) b.click(); }
   },
   render(sv) {
     const no = topVanguard(S.decks[0]); const c = $('#hmCard'); const had = c.dataset.no; if (had !== String(no || '')) { c.dataset.no = no || ''; c.innerHTML = no ? staticCard(no, true) : ''; if (had && no && !lowMotion()) c.animate(VGKit.M.frames(.6, 24, t => ({ transform: 'translateX(' + ((1 - VGKit.M.spring(t, .7, 10)) * 260).toFixed(1) + 'px)', opacity: VGKit.clamp(t / .12) })), { duration: 600 }); }
     const home = this.page === 'home'; const res = home && sv; const go = $('#goBtn'), rs = $('#resumeBtn'); rs.hidden = !res; if (res) rs.innerHTML = '<span>เล่นต่อ' + (sv.turn ? ' เทิร์น ' + sv.turn : '') + '</span>' + VGKit.key('R');
-    go.classList.toggle('second', !!res); go.classList.toggle('yel', !res); go.innerHTML = '<span>' + (home && store.get('vg.last') ? 'เล่นอีกครั้ง' : 'เริ่มไฟท์') + '</span>' + (res ? '' : VGKit.key('R'));
+    go.classList.toggle('second', !!res); go.classList.toggle('yel', !res); go.innerHTML = '<span>' + (home && store.get('vg.last') ? 'เล่นอีกครั้ง' : 'เริ่มไฟท์') + '</span>' + (res ? '' : VGKit.key(home ? 'R' : 'Enter'));
     go.title = home ? PAGE_T[S.mode] + ': ' + VG.DECKS[S.decks[0]].name + ' พบ ' + VG.DECKS[S.decks[1]].name : '';
   },
 };
 /* the highest-grade ride card of a deck: the face shown on the home page and in the profile plate */
 function topVanguard(id) { const d = VG.DECKS[id]; if (!d) return null; const r = d.ride.filter(no => C[no] && C[no].type !== 'crest'); const l = r.length ? r : d.main.map(e => e.no); return l.slice().sort((a, b) => (Math.min(3, (C[b] || {}).grade || 0)) - (Math.min(3, (C[a] || {}).grade || 0)))[0] || null; }
+/* a long name gets smaller letters instead of being cut */
+function fitText(el, max, min) { if (!el || !el.clientWidth) return; el.style.fontSize = max + 'px'; if (el.scrollWidth > el.clientWidth) el.style.fontSize = Math.max(min, Math.floor(max * el.clientWidth / el.scrollWidth) - 1) + 'px'; }
+function fitNames() { const solo = S.mode === 'solo'; for (const b of document.querySelectorAll('#slots .dk-pl b')) fitText(b, solo ? 41 : 33, 20); }
 /* page title, top left */
 function headSVG(t, col) { return VGKit.sv('<g transform="rotate(-3 0 90)"><path d="M-40 22H570L534 108H-40Z" fill="#040507"/><path d="M-40 98H556L550 112H-40Z" fill="' + col + '"/><path d="M-40 119H430" stroke="#fff" stroke-width="3"/><circle cx="434" cy="119" r="5" fill="#fff"/><path d="M-40 14H340" stroke="' + col + '" stroke-width="3"/><circle cx="344" cy="14" r="5" fill="' + col + '"/>' + VGKit.TT(46, 80, 56, t, { f: 'm', b: 600, w: 10, c: 'url(#sil)' }) + '</g>'); }
 /* ================= set-up pages ================= */
-function deckMeta(id) {
-  const d = VG.DECKS[id]; const r = VG.inspectDeck(d); const k = r.counts;
-  return '<i>' + esc(r.nation || 'ยังไม่มีการ์ด') + '</i><i>เมน ' + k.main + ' · ทริกเกอร์ ' + k.trig + (k.order ? ' · ออเดอร์ ' + k.order : '') + '</i><i>' + esc(d.source || '') + '</i>'
-    + (r.manual.length ? '<i class="warn">สกิลยังไม่ออโต้ ' + r.manual.length + ' ชนิด</i>' : '<i class="ok">สกิลออโต้ครบ</i>') + (betaCount(d) ? '<i class="beta">ออโต้ β ' + betaCount(d) + ' ชนิด</i>' : '') + (betaCount(d, 1) ? '<i class="warn">กึ่งออโต้/บางส่วน ' + betaCount(d, 1) + ' ชนิด</i>' : '') + (r.errors.length ? '<i class="warn">ไม่ผ่านกฎ ' + r.errors.length + ' ข้อ</i>' : '') + (r.world ? '<i class="warn" title="' + esc(r.world) + '">' + (VG.deckFlag(d) ? 'ต่าง World ' + r.offWorld.length + ' ชนิด' : 'ไม่มี Flag') + '</i>' : '');
+/* one line about a deck that cannot be played as it is, or breaks a rule; nothing when all is well */
+function deckWarn(id) {
+  const d = VG.DECKS[id]; const r = VG.inspectDeck(d);
+  return r.errors.length ? r.errors[0] + (r.errors.length > 1 ? ' และอีก ' + (r.errors.length - 1) + ' ข้อ' : '') : r.world ? (VG.deckFlag(d) ? 'มีการ์ดต่าง World ' + r.offWorld.length + ' ชนิด' : 'เด็คนี้ยังไม่มี Flag') : '';
 }
-function betaCount(d, part) { const s = new Set(); for (const no of d.ride.concat(d.main.map(e => e.no))) { const c = C[no]; if (c && c.beta && !!c.partial === !!part) s.add(c.name); } return s.size; }
-function deckFan(id) {
-  const d = VG.DECKS[id]; const seen = new Set(); const pick = [];
-  const cand = d.ride.slice().sort((a, b) => ((C[b] || {}).grade || 0) - ((C[a] || {}).grade || 0)).concat(d.main.slice().sort((a, b) => ((C[b.no] || {}).grade || 0) - ((C[a.no] || {}).grade || 0)).map(e => e.no));
-  for (const no of cand) { const c = VG.card(no); if (!c || seen.has(c.name)) continue; seen.add(c.name); pick.push(no); if (pick.length === 3) break; }
-  if (!pick.length) return '';
-  const order = pick.length === 3 ? [[pick[1], -1, ''], [pick[2], 1, ''], [pick[0], 0, ' mid']] : pick.map((no, i) => [no, i ? 1 : 0, i ? '' : ' mid']);
-  return order.map(([no, k, cls]) => '<div class="fc' + cls + '" style="--k:' + k + '">' + staticCard(no, true) + '</div>').join('');
+/* the ride deck laid out: one card for each grade 0–2, the vanguard on top, and whatever else belongs to it (crest, extra ride cards) */
+function rideParts(id) {
+  const top = topVanguard(id); const step = {}, more = []; let seen = false;
+  for (const no of VG.DECKS[id].ride.map(VG.canon)) { const c = VG.card(no); if (!c) continue; if (no === top && !seen) { seen = true; continue; } if (c.type === 'unit' && c.grade <= 2 && !c.trigger && step[c.grade] == null) step[c.grade] = no; else more.push(no); }
+  return { top, step, more };
+}
+/* the cards shown for a side on the set-up pages: its vanguard on a wheel, or (both sides yourself) the whole ride deck */
+function deckFan(id, i) {
+  const P = rideParts(id); const col = S.mode === 'online' ? 'lav' : i ? 'coral' : 'sky'; const fc = (no, st, cls) => '<button type="button" class="fc ' + (cls || '') + '" data-view="' + i + '" data-th="' + esc(no) + '" style="' + st + '" aria-label="ดูการ์ดในเด็ค ' + esc(VG.DECKS[id].name) + '">' + staticCard(no, true) + '</button>';
+  if (S.mode !== 'solo') return VGKit.wheel(col, S.mode === 'online' ? 270 : 320) + (P.top ? fc(P.top, '', 'mid') : '');
+  return [0, 1, 2, 3].map(g => VGKit.wheel(col, 148, { st: 'left:' + (g * 218 - 157) + 'px' })).join('') + [0, 1, 2, 3].map(g => { const no = g === 3 ? P.top : P.step[g]; return no ? fc(no, 'left:' + g * 218 + 'px') : ''; }).join('')
+    + P.more.map((no, k) => fc(no, 'left:' + (836 + (k >> 1) * 96) + 'px;top:' + (P.more.length > 1 ? (k % 2 ? 66 : -66) : 0) + 'px', 'xt' + (lying(no) ? ' ls' : ''))).join('');
 }
 function deckOptions(sel) {
   const ids = Object.keys(VG.DECKS); const mine = ids.filter(id => VG.DECKS[id].custom).sort((a, b) => (VG.DECKS[b].t || 0) - (VG.DECKS[a].t || 0)); const built = ids.filter(id => !VG.DECKS[id].custom);
@@ -302,24 +317,25 @@ function deckOptions(sel) {
   return (mine.length ? '<optgroup label="เด็คของฉัน">' + mine.map(opt).join('') + '</optgroup>' : '') + '<optgroup label="เด็คพร้อมเล่น">' + built.map(opt).join('') + '</optgroup>';
 }
 const LVL_NAME = { easy: 'ง่าย', normal: 'ปกติ', hard: 'ยาก' };
-const LVL_NOTE = { easy: 'บอทเล่นหลวมๆ การ์ดเฉพาะตอนจะแพ้ เหมาะกับฝึกเล่น', normal: 'บอทเล่นตามหลักทั่วไป', hard: 'บอทเผื่อทริกเกอร์ตอนการ์ด เก็บมือไว้การ์ด และโจมตีด้วยแวนการ์ดก่อน' };
+const LVL_NOTE = { easy: 'เล่นหลวม ๆ เหมาะฝึก', normal: 'เล่นตามหลักทั่วไป', hard: 'เผื่อทริกเกอร์ เก็บมือ' };
 function renderLobby() {
   const online = S.mode === 'online';
   for (let i = 0; i < 2; i++) if (!VG.DECKS[S.decks[i]]) S.decks[i] = i ? 'TD01' : '1MCW2';
   document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
   document.querySelectorAll('#firstChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.first === String(S.first))));
-  const labels = online ? ['เด็คของคุณ'] : S.mode === 'bot' ? ['เด็คของคุณ', 'เด็คของบอท'] : ['ฝั่งคุณ', 'อีกฝั่ง'];
-  const tags = online ? ['คุณ'] : S.mode === 'bot' ? ['คุณ', 'บอท · ' + LVL_NAME[S.level]] : ['P1', 'P2'];
+  const labels = online ? ['เด็คของคุณ'] : S.mode === 'bot' ? ['เด็คของคุณ', 'เด็คของบอท'] : ['เด็คฝั่ง 1', 'เด็คฝั่ง 2'];
+  const tags = online ? ['คุณ'] : S.mode === 'bot' ? ['คุณ', 'บอท · ' + LVL_NAME[S.level]] : ['ฝั่ง 1', 'ฝั่ง 2'];
   $('#slots').className = labels.length === 1 ? 'one' : '';
-  $('#slots').innerHTML = labels.map((lb, i) => '<div class="dk p' + i + '"><div class="dk-tag"><span>' + tags[i] + '</span><i>' + lb + '</i></div><div class="dk-fan" aria-hidden="true">' + deckFan(S.decks[i]) + '</div>'
-    + '<select id="deckSel' + i + '" aria-label="' + lb + '">' + deckOptions(S.decks[i])
-    + '</select><div class="acts"><button type="button" class="ghost" data-view="' + i + '">ดูการ์ด</button><button type="button" class="ghost" data-edit="' + i + '">' + (VG.DECKS[S.decks[i]].custom ? 'แก้ไข' : 'คัดลอกไปแก้') + '</button></div><div class="meta">' + deckMeta(S.decks[i]) + '</div></div>').join(labels.length > 1 ? '<div class="vs" aria-hidden="true"><b>VS</b></div>' : '');
-  if (S.lbSwap) { const w = S.lbSwap; S.lbSwap = 0; document.querySelectorAll('#slots .dk').forEach((el, i) => { if (w === true || w === i + 1) el.classList.add('sw'); }); }
+  $('#slots').innerHTML = labels.map((lb, i) => { const id = S.decks[i], w = deckWarn(id); return '<div class="dk p' + i + '"><div class="dk-tag"><span>' + tags[i] + '</span></div><div class="dk-fan">' + deckFan(id, i) + '</div>'
+    + '<select id="deckSel' + i + '" class="vh" tabindex="-1" aria-hidden="true">' + deckOptions(id) + '</select>'
+    + '<button type="button" class="pl6 dk-pl" data-pick="' + i + '" aria-label="' + lb + ': ' + esc(VG.DECKS[id].name) + ' กดเพื่อเปลี่ยน">' + (S.mode === 'solo' ? '<small>' + tags[i] + '</small>' : '') + '<b>' + esc(VG.DECKS[id].name) + '</b><span>เปลี่ยนเด็ค' + VGKit.key(i ? 'E' : 'Q') + '</span></button>'
+    + (w ? '<p class="dk-warn">' + esc(w) + '</p>' : '') + '</div>'; }).join('') + (S.mode === 'bot' ? '<div class="vs" aria-hidden="true">' + VGKit.wheel('amber', 196) + '<b>VS</b></div>' : '') + (S.mode === 'solo' ? '<button type="button" class="pl6" id="swapBtn">สลับเด็ค' + VGKit.key('X') + '</button>' : '');
+  fitNames(); if (S.lbSwap) { const w = S.lbSwap; S.lbSwap = 0; document.querySelectorAll('#slots .dk').forEach((el, i) => { if (w === true || w === i + 1) el.classList.add('sw'); }); }
   $('#stageMode').textContent = { solo: 'คุมเองสองฝั่ง', bot: 'สู้กับบอท', online: 'เล่นกับเพื่อน' }[S.mode] || '';
   { const l = store.get('vg.lastRoom'); const ok = online && l && l.code && Date.now() - (l.t || 0) < 12 * 3600e3; $('#rejoinBtn').hidden = !ok; if (ok) $('#rejoinBtn').textContent = 'กลับเข้าห้องล่าสุด ' + l.code.toUpperCase(); }
   if (LOCAL) { if (online) Rooms.start(); else Rooms.stop(); const l = store.get('vg.qlLast'); const ok = online && l && /^[A-Z2-9]{6}$/.test(l.code || '') && Date.now() - (l.t || 0) < 12 * 3600e3; $('#qlBack').hidden = !ok; if (ok) $('#qlBack').textContent = 'กลับเข้าห้องล่าสุด ' + l.code; }
   { const st = document.querySelector('.lb-stage'); if (st) st.classList.toggle('is-online', online); }
-  $('#lvlSec').hidden = S.mode !== 'bot'; document.querySelectorAll('#lvlChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lvl === S.level))); $('#lvlNote').textContent = LVL_NOTE[S.level] || '';
+  $('#lvlSec').hidden = S.mode !== 'bot'; document.querySelectorAll('#lvlChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lvl === S.level))); $('#viewSec').hidden = S.mode !== 'solo'; document.querySelectorAll('#viewChips button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vw === 'auto') === (setView() === 'auto')))); { const f = S.mode === 'bot' ? ['สุ่ม', 'เรา', 'บอท'] : ['สุ่ม', 'ฝั่ง 1', 'ฝั่ง 2']; document.querySelectorAll('#firstChips button').forEach((b, i) => { if (b.textContent !== f[i]) b.textContent = f[i]; }); }
   $('#firstSec').hidden = online; $('#onlineSec').hidden = !online; $('#p2pSec').hidden = !online; $('#goRow').hidden = online; if (typeof Acct !== 'undefined') acctPlate(); $('#lbBar').hidden = online; $('#nameBtn').textContent = 'ชื่อการ์ด: ' + (VG.showJp ? '日本語' : 'EN');
   const sv = store.get('vg.save');
   Home.render(sv && VG.DECKS[sv.decks[0]] && VG.DECKS[sv.decks[1]] && sv.history && sv.history.length ? sv : null);
@@ -330,6 +346,8 @@ function renderLobby() {
   if (online && !LOCAL) Net.init().then(ok => { if (!ok) setStatus('โหมดออนไลน์ใช้ได้เมื่อเปิดหน้านี้ใน Claude ขณะลงชื่อเข้าใช้ และมีสิทธิ์แก้ไขหน้านี้', true); });
 }
 function myName() { if (typeof Acct !== 'undefined' && Acct.me && Acct.me.name) return Acct.me.name; const n = store.get('vg.name'); return typeof n === 'string' ? n.trim().slice(0, 16) : ''; }
+/* both sides yourself: the field turns to whoever plays, or side 1 stays at the bottom */
+function setView() { return store.get('vg.view') === 0 ? 0 : 'auto'; }
 function setStatus(t, err) { const el = $('#onStatus'); el.textContent = t || ''; el.classList.toggle('err', !!err); }
 function officialLink(c, label) { return '<a href="' + (c.jno ? 'https://cf-vanguard.com/cardlist/?cardno=' + encodeURIComponent(c.jno).replace(/%2F/g, '/') : OFFICIAL + encodeURIComponent(c.official || c.no).replace(/%2F/g, '/')) + '" target="_blank" rel="noopener">' + label + ' ↗</a>'; }
 function cardNote(c) { return (c.text || []).map(x => '<p>' + fmtText(x) + '</p>').join('') + cardExtra(c); }
@@ -1268,13 +1286,13 @@ function newLocal(o) {
   openTable(g);
 }
 function openTable(g) {
-  S.game = g; S.running = false; S.busy = false; S.sending = false; S.src = null; S.picks = new Set(); S.picker = null; S.view = 'auto'; S.slot = { 0: {}, 1: {} }; S.aim = S.over = null; S.result = null; FXC.clear(); $('#pops').innerHTML = ''; $('#cutin').innerHTML = ''; Cut.hide(true); S.chk = null; $('#mFlip').textContent = 'มุมมอง: ตามเทิร์น';
+  S.game = g; S.running = false; S.busy = false; S.sending = false; S.src = null; S.picks = new Set(); S.picker = null; S.view = S.mode === 'solo' ? setView() : 'auto'; S.slot = { 0: {}, 1: {} }; S.aim = S.over = null; S.result = null; FXC.clear(); $('#pops').innerHTML = ''; $('#cutin').innerHTML = ''; Cut.hide(true); S.chk = null; $('#mFlip').textContent = 'มุมมอง: ' + (S.view === 'auto' ? 'ตามเทิร์น' : g.players[S.view].name + ' อยู่ล่าง');
   for (const k in S.els) S.els[k].remove(); S.els = {};
   $('#log').innerHTML = ''; $('#detail').innerHTML = '';
   $('#endov').hidden = true; closePicker(); S.man = null; $('#pause').hidden = true; if (!$('#cardwin').hidden) closeCard();
   $('#lobby').hidden = true; $('#table').hidden = false;
   $('#mUndo').hidden = S.mode === 'online'; $('#mFlip').hidden = S.mode !== 'solo';
-  S.viewer = S.mode === 'solo' ? (g.events.length ? g.first : g.active) : S.seat;
+  S.viewer = S.view !== 'auto' ? S.view : S.mode === 'solo' ? (g.events.length ? g.first : g.active) : S.seat;
   // first frame: everything where the first snapshot says it is
   const first = g.events.find(e => e.snap); S.snap = first ? first.snap : g.snapshot();
   applyMat(); pageFit(); S.lay = null; fit(); autoWarm(g);
@@ -1568,10 +1586,11 @@ function wire() {
   // lobby
   $('#firstChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.first = b.dataset.first === 'rand' ? 'rand' : +b.dataset.first; renderLobby(); });
   $('#slots').addEventListener('change', e => { const m = /^deckSel(\d)$/.exec(e.target.id); if (m) { S.decks[+m[1]] = e.target.value; store.set('vg.decks', S.decks); S.lbSwap = +m[1] + 1; Sfx.pick(); renderLobby(); } });
-  $('#slots').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) return deckViewer(S.decks[+b.dataset.view]); const ed = e.target.closest('[data-edit]'); if (ed) window.VGBuilder.open(S.decks[+ed.dataset.edit], +ed.dataset.edit); });
+  $('#slots').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) return deckViewer(S.decks[+b.dataset.view]); const pk = e.target.closest('[data-pick]'); if (pk) return Home.choose(+pk.dataset.pick); if (e.target.closest('#swapBtn')) Home.swap(); });
+  $('#viewChips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { store.set('vg.view', b.dataset.vw === 'auto' ? 'auto' : 0); renderLobby(); } });
   $('#goBtn').addEventListener('click', () => {
     Sfx.go(); Lobby.curtain();
-    const names = S.mode === 'bot' ? ['คุณ', 'บอท'] : ['P1', 'P2'];
+    const names = S.mode === 'bot' ? ['คุณ', 'บอท'] : ['ฝั่ง 1', 'ฝั่ง 2'];
     newLocal({ mode: S.mode, decks: S.decks, names, first: S.first === 'rand' ? null : S.first, seed: newSeed() });
   });
   $('#resumeBtn').addEventListener('click', () => { const sv = store.get('vg.save'); if (sv) { S.decks = sv.decks.slice(); newLocal(sv); } });
@@ -1615,7 +1634,7 @@ function refreshFaces() {
   if (S.viewDeck && !$('#picker').hidden && !S.picker) deckViewer(S.viewDeck.id, S.viewDeck.tab);
   if ($('#detail').dataset.no && S.snap) showDetail($('#detail').dataset.no);
   if (window.VGBuilder && window.VGBuilder.refreshThumbs) window.VGBuilder.refreshThumbs();
-  if (!$('#lobby').hidden) document.querySelectorAll('#slots .dk-fan').forEach((el, i) => { el.innerHTML = deckFan(S.decks[i]); });
+  if (!$('#lobby').hidden) for (const el of document.querySelectorAll('#slots [data-th]')) if (!el.querySelector('.has-img') && imgFor(C[el.dataset.th])) el.innerHTML = staticCard(el.dataset.th, true);
 }
 async function loadImages() { try { const all = await idb.all(); for (const k in all) { IMG[k] = URL.createObjectURL(all[k]); IMGN++; } } catch (e) { /* no local image store */ } imgStatus(); if (IMGN) refreshFaces(); findBack(); findMat(); }
 /* pictures are scaled down to card size before they are stored, so a whole folder stays small */
@@ -2519,7 +2538,7 @@ const Lobby = {
     document.addEventListener('pointerdown', () => Sfx.arm(), { once: true, capture: true });
     const lob = $('#lobby');
     lob.addEventListener('pointerover', e => { const b = e.target.closest('.lb-menu button, .go6'); if (b && !b.contains(e.relatedTarget)) Sfx.hover(); });
-    lob.addEventListener('click', e => { if (e.target.closest('[data-dclose]')) this.drawer(null); });
+    lob.addEventListener('click', e => { if (e.target.closest('[data-dclose]')) this.drawer(null); const b = e.target.closest('.lb-stage button'); if (b && e.detail > 0 && document.activeElement === b) b.blur(); });   // pressed with the mouse: Enter is the main button again
     document.addEventListener('keydown', e => {
       if ($('#lobby').hidden) return;
       if (e.key === 'Escape' && !$('#drawer').hidden) { e.preventDefault(); return this.drawer(null); }
@@ -2549,6 +2568,7 @@ const Lobby = {
 function boot() {
   { const lv = store.get('vg.botLevel'); if (VG.BOT_LEVELS.includes(lv)) S.level = lv; }
   if (MobUpd.native()) { document.documentElement.classList.add('app-' + MobUpd.plat()); console.log('[VGDL] ready ' + (LOCAL && LOCAL.ver) + ' ' + MobUpd.plat() + ' cards ' + Object.keys(VG.CARDS).length + ' ' + innerWidth + 'x' + innerHeight); MobUpd.check(); const A = window.Capacitor.Plugins && window.Capacitor.Plugins.App; if (A && A.addListener) A.addListener('backButton', () => phoneBack()); }
+  $('#lvlChips').innerHTML = VG.BOT_LEVELS.map((k, i) => '<button type="button" class="pl6" data-lvl="' + k + '"><b>' + LVL_NAME[k] + '</b><small>' + LVL_NOTE[k] + '</small><i>' + [0, 1, 2].map(j => VGKit.I.dia(j <= i, 17)).join('') + '</i></button>').join('');
   $('#lvlChips').addEventListener('click', e => { const b = e.target.closest('[data-lvl]'); if (!b) return; S.level = b.dataset.lvl; store.set('vg.botLevel', S.level); renderLobby(); });
   const sp = store.get('vg.speed'); if (sp === 2.5 || sp === 6) { S.speed = sp; $('#mSpeed').textContent = 'ความเร็ว: ' + (sp === 2.5 ? 'เร็ว' : 'เร็วมาก'); }
   if (window.VG_DB_DATA) VG.loadDB(window.VG_DB_DATA);
@@ -2616,6 +2636,6 @@ const MobUpd = {
     document.body.appendChild(el); el.querySelector('#ugGo').addEventListener('click', e => { e.preventDefault(); location.href = url; });
   },
 };
-window.VGUI = { dn, headSVG, topVanguard, deckViewer, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
+window.VGUI = { dn, headSVG, topVanguard, fitText, deckViewer, rideParts, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx };
 boot();
 })();

@@ -239,12 +239,11 @@ const Decks = {
   /* the picked deck: ride cards, vanguard on its wheel, name, how many cards of each grade, whether it passes the rules */
   detail() {
     const d = VG.DECKS[this.sel]; if (!d) return; const topNo = U.topVanguard(d.id); const fresh = this.drawn !== d.id; this.drawn = d.id; const M = K.M;
-    const ride = d.ride.map(VG.canon).filter(no => VG.card(no)); const step = {}, more = []; let seenTop = false;
-    for (const no of ride) { const c = VG.card(no); if (no === topNo && !seenTop) { seenTop = true; continue; } if (c.type === 'unit' && c.grade <= 2 && !c.trigger && step[c.grade] == null) step[c.grade] = no; else more.push(no); }
+    const { step, more } = U.rideParts(d.id); const ride = d.ride.filter(no => VG.card(no));
     const card = (no, x, y, w, cls) => '<button type="button" class="dkc ' + (cls || '') + '" data-card="' + esc(no) + '" data-th="' + esc(no) + '" aria-label="อ่านการ์ด ' + esc(VG.card(no).name) + '" style="left:' + x + 'px;top:' + y + 'px;--w:' + w + '">' + U.staticCard(no, true) + '</button>';
     $('#dkRide').innerHTML = [0, 1, 2].map(g => step[g] ? card(step[g], 560 + g * 158, [360, 340, 320][g], [130, 142, 154][g]) : '').join('') + more.map((no, i) => card(no, 560 + i * 112, 176, 92, VG.card(no).type === 'crest' ? 'ls' : '')).join('');
     $('#dkTop').innerHTML = topNo ? card(topNo, 0, 0, 284, 'big') : '';
-    $('#dkName').textContent = d.name; { const el = $('#dkName'); el.style.fontSize = ''; const w = el.scrollWidth, m = el.clientWidth; if (w > m) el.style.fontSize = Math.max(30, Math.floor(62 * m / w)) + 'px'; }
+    $('#dkName').textContent = d.name; U.fitText($('#dkName'), 62, 30);
     const cnt = [0, 0, 0, 0, 0]; let ord = 0; for (const e of d.main) { const c = VG.card(e.no); if (!c) continue; if (c.type === 'order') ord += e.n; else cnt[Math.min(4, c.grade || 0)] += e.n; }
     const gz = (d.g || []).reduce((a, e) => a + (e.n || 1), 0);
     $('#dkCnt').innerHTML = cnt.map((n, g) => [n, 'G' + g + (g === 4 ? '+' : '')]).filter((x, g) => g < 4 || x[0]).concat([[ord, 'ออเดอร์']], gz ? [[gz, 'G โซน']] : []).map(x => '<span><b>' + x[0] + '</b>' + x[1] + '</span>').join('');
