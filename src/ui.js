@@ -164,14 +164,17 @@ function autoWarm(g) { if (!LOCAL) return; const seen = new Set(); for (const k 
 /* ---- card back ----
    The drawn back is the game's own. The owner can use a picture of their own instead: an imported file named "back", a file cards/back.png|jpg|webp beside the local copy,
    or (local copy) an image address typed into the settings. */
-/* the default card back is the game's own drawing (src/art/bg/card-back.webp); no picture of the official back is fetched or kept */
+/* the default card back (owner's decision 2026-12-26): the official design as shown on the Cardfight!! Vanguard Wiki, loaded live on each computer and kept only in its picture cache, never in the game files;
+   face-down G units use the G-unit back. Without a connection, or in the published page, the game's own drawing (src/art/bg/card-back.webp) is used */
+const DEF_BACK = 'https://static.wikia.nocookie.net/cardfight/images/1/1c/Sleeve133.png/revision/latest?cb=20160712170330';
+const DEF_GBACK = 'https://static.wikia.nocookie.net/cardfight/images/9/9b/Sleeve134.png/revision/latest?cb=20141006100704';
 function setGBack(url) { if (!url) return document.documentElement.style.removeProperty('--cbimgG'); const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => document.documentElement.style.setProperty('--cbimgG', 'url("' + url + '")'); im.src = url; }
 function setBack(url) { url = url || VGKit.art('bg/card-back'); document.documentElement.style.setProperty('--cbimg', url ? 'url("' + String(url).replace(/["\\\n]/g, '') + '")' : 'none'); document.body.classList.toggle('has-back', !!url); const pv = document.getElementById('backPrev'); if (pv) pv.classList.toggle('img', !!url); }
 function findBack() {
   if (IMG.back || IMG.cardback) { setGBack(''); return setBack(IMG.back || IMG.cardback); }
   if (!LOCAL) return setBack('');
-  const u = store.get('vg.backUrl'); const tries = (typeof u === 'string' && /^https?:\/\//.test(u) ? [u] : []).concat(NATIVE ? [] : ['cards/back.png', 'cards/back.jpg', 'cards/back.webp']);
-  const next = () => { const t = tries.shift(); if (!t) return setBack(''); const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => setBack(t); im.onerror = next; im.src = t; };
+  const u = store.get('vg.backUrl'); const tries = (typeof u === 'string' && /^https?:\/\//.test(u) ? [u] : []).concat(NATIVE ? [DEF_BACK] : ['cards/back.png', 'cards/back.jpg', 'cards/back.webp', DEF_BACK]);
+  const next = () => { const t = tries.shift(); if (!t) return setBack(''); const im = new Image(); im.referrerPolicy = 'no-referrer'; im.onload = () => { setBack(t); setGBack(t === DEF_BACK ? DEF_GBACK : ''); }; im.onerror = next; im.src = t; };
   next();
 }
 
