@@ -212,6 +212,8 @@ body:not(.still-field) .es { animation: spark 1.7s ease-in-out infinite alternat
 .cs-p p { margin: 0; } .cs-p .t { font: 500 30px/1.4 var(--f-body); } .cs-p .n { font: 400 21px/1.4 var(--f-body); color: #ffd24a; margin-top: 6px; }
 .cs-fx { display: flex; gap: 34px; } .cs-fx span { position: relative; padding-top: 58px; } .cs-fx span > .sv { top: 29px; } .cs-fx b { position: absolute; left: 62px; top: 48px; } .cs-fx i { font: 400 20px/1.4 var(--f-body); }
 #sweeps { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1201; } .cs-s { position: absolute; left: calc(-300px - var(--ex)); top: calc(-60px - var(--ey)); width: calc(2300px + 2 * var(--ex)); height: calc(1020px + 2 * var(--ey)); background: #030406; border: solid var(--c); border-width: 0 14px; will-change: transform; }
+#endov { position: absolute; left: 880px; top: 598px; z-index: 1200; } .end-r { display: flex; align-items: center; gap: 12px; height: 78px; } .end-r .pl6 { height: 62px; padding: 0 28px; font-size: 22px; animation: endIn .32s cubic-bezier(.2, .8, .2, 1) .9s backwards; } .end-r .yel { height: 78px; min-width: 250px; font-size: 32px; } .end-r + .end-r { margin: 6px 0 0 -18px; } .end-r + .end-r .pl6 { height: 52px; font-size: 20px; animation-delay: 1.05s; } @keyframes endIn { from { opacity: 0; transform: translateY(30px); } } .still-field .end-r .pl6 { animation-name: none; }
+.stage-port #endov { left: 20px; top: 260px; } .stage-port .end-r { height: auto; flex-wrap: wrap; width: 360px; }
 .stage-port #cutsc { transform: scale(.36); width: 1600px; height: 2200px; right: auto; bottom: auto; transform-origin: 0 0; }
 
 /* pause */

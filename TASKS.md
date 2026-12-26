@@ -36,7 +36,7 @@ Order (one commit each; section 8 of the brief):
       - Still old look until 5: set-up pages, deck viewer, my decks, builder, account, settings and how-to sheets, end of fight, drive-check and persona cut-ins
 - [x] 5f. Profile, sign in, friends (`acctDraw`, `acctCard`, `acctFriends`, `acctForm`, `acctKey`): one page in `#acct`, only changed parts are redrawn; keys S C A Esc
 - [x] 5g. Settings (`Opts`) and how-to (`Help`): pages in `#drawer`; colours show at once in the framed field; how-to has five topics, cards come from the deck you use
-- [ ] 5. After the OK (rest): end of fight
+- [x] 5h. End of fight (`showEnd` on top of `Cut.show`; buttons in `#endov` inside the stage: again, swap who starts, edit deck F, home Esc, undo Z)
 - [ ] 6. Music and sounds (own commit, test that the page picks the right track)
 
 ## Done

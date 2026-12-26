@@ -1304,7 +1304,7 @@ function undo() {
   const h = S.game.history.slice(); if (!h.length) return;
   let g;
   for (;;) { h.pop(); g = VG.Game.replay(S.cfg, h); if (S.mode !== 'bot' || !h.length || (g.pending && g.pending.player === S.seat)) break; }
-  g.snapOn = true; g.events.length = 0; S.game = g; S.snap = g.snapshot(); S.src = null; S.aim = null; S.result = null; FXC.clear(); S.picks = new Set(); closePicker(); S.man = null; $('#endov').hidden = true;
+  g.snapOn = true; g.events.length = 0; S.game = g; S.snap = g.snapshot(); S.src = null; S.aim = null; S.result = null; FXC.clear(); S.picks = new Set(); closePicker(); S.man = null; $('#endov').hidden = true; Cut.hide(true);
   if (S.mode === 'solo' && S.view === 'auto' && S.viewer !== g.active) { S.viewer = g.active; buildZones(); }
   logLine('ย้อนกลับ 1 การตัดสินใจ', 't'); save(); render(); present();
 }
@@ -1315,12 +1315,12 @@ function exitTable() {
 function showEnd() {
   const g = S.game; const o = g.over; const m = $('#endov');
   try { Acct.record(g); } catch (e) { /* history is best effort */ }
-  const why = o.reason === 'damage' ? 'ดาเมจครบ 6' : 'เด็คหมด';
-  const solo = S.mode === 'solo'; const won = solo || o.winner === S.seat; const tie = o.winner < 0; const W = g.players[o.winner], Lz = g.players[1 - o.winner];
-  m.innerHTML = '<div class="mbox ' + (won ? 'win' : 'lose') + '"><i class="rays" aria-hidden="true"></i><p class="end-eye">จบในเทิร์น ' + g.turnNo + '</p><h2 class="end-big">' + (tie ? 'เสมอ' : solo ? 'จบไฟท์' : won ? 'ชนะ' : 'แพ้') + '</h2>'
-    + (tie ? '<p class="msub">ทั้งสองฝ่ายแพ้พร้อมกัน จึงเสมอตามกฎ 1.2.3</p>' : '<p class="end-name">' + esc(W.name) + ' ชนะ</p><p class="msub">' + esc(Lz.name) + ' แพ้เพราะ' + why + '</p>')
-    + '<div class="end-stats"><b>ดาเมจ ' + g.players[0].damage.length + ' : ' + g.players[1].damage.length + '</b><b>เด็คเหลือ ' + g.players[0].deck.length + ' : ' + g.players[1].deck.length + '</b><b>' + g.history.length + ' การตัดสินใจ</b></div>'
-    + '<div class="mfoot">' + (S.mode === 'online' ? '' : '<button type="button" class="btn pri" data-end="again">เล่นอีกครั้ง (สับใหม่)</button><button type="button" class="btn" data-end="undo">ย้อนกลับ 1 ครั้ง</button>') + '<button type="button" class="btn" data-end="exit">กลับหน้าแรก</button></div></div>';
+  const solo = S.mode === 'solo', tie = o.winner < 0, me = S.seat || 0, won = solo || o.winner === me, W = tie ? null : g.players[o.winner], L = tie ? null : g.players[1 - o.winner];
+  const why = o.reason === 'damage' ? 'ดาเมจครบ 6' : 'เด็คหมด'; const v = g.vg(tie ? me : o.winner); const big = tie ? 'เสมอ' : won ? 'ชนะ' : 'แพ้';
+  Cut.show({ title: tie ? 'DRAW GAME' : 'WINNER', tc: '#ffe34d', lc: '#c4122a', wheel: tie ? 'sky' : won ? 'amber' : 'coral', no: v ? v.no : null, x: 470, by: 396, py: 448, sd: 17, ms: 0, big: [tie || solo ? '' : won ? 'YOU WIN' : 'YOU LOSE', big, 190, 'm'],
+    panel: '<p class="t">' + (tie ? 'แพ้พร้อมกันทั้งสองฝ่าย' : esc(W.name)) + '</p><p class="n">จบเทิร์น ' + g.turnNo + ' ' + (tie ? 'จึงเสมอตามกฎ 1.2.3' : (solo ? esc(L.name) + ' ' : won ? 'คู่แข่ง' : 'คุณ') + why) + '</p>' });
+  const B = (k, t, key, cls) => '<button type="button" class="pl6' + (cls || '') + '" data-end="' + k + '">' + t + (key ? VGKit.key(key) : '') + '</button>'; const local = S.mode !== 'online';
+  m.innerHTML = '<h2 class="vh end-big">' + big + '</h2><div class="end-r">' + B('edit', 'แก้เด็คนี้', 'F') + B('exit', 'กลับหน้าแรก', 'Esc') + (local ? B('again', 'เล่นอีกครั้ง', '', ' yel') : '') + '</div>' + (local ? '<div class="end-r">' + B('swap', 'สลับฝั่งเริ่ม', '') + B('undo', 'ย้อนกลับ 1 ครั้ง', 'Z') + '</div>' : '');
   m.hidden = false; Sfx.play(S.mode === 'solo' || o.winner === S.seat ? 'win' : 'lose');
   if (S.mode !== 'online') store.del('vg.save');
 }
@@ -1491,12 +1491,13 @@ function tableKey(e) {
   if ($('#table').hidden || e.ctrlKey || e.metaKey || e.altKey || !$('#acct').hidden) return; const f = document.activeElement; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
   const pk = !$('#picker').hidden, end = !$('#endov').hidden, pz = !$('#pause').hidden;
   if (e.key === 'Escape') {
-    e.preventDefault(); if (end) return; if (pz) return pauseOpen(false);
+    e.preventDefault(); if (end) return $('#endov [data-end="exit"]').click(); if (pz) return pauseOpen(false);
     if (pk) { const m = $('#picker'); if (m.classList.contains('peek')) return m.classList.remove('peek'); const x = m.querySelector('[data-close]'); if (x) return x.click(); return m.classList.add('peek'); }
     if (S.src != null || S.picks.size) { S.src = null; S.aim = null; S.picks = new Set(); Sfx.play('unselect'); return render(); }
     return pauseOpen(true);
   }
-  if (pz || end) return;
+  if (end) { const q = e.key === 'Enter' && (!f || f === document.body) ? 'again' : { KeyF: 'edit', KeyZ: 'undo' }[e.code]; const b = q && $('#endov [data-end="' + q + '"]'); if (b) { e.preventDefault(); b.click(); } return; }
+  if (pz) return;
   if ((e.key === 'Enter' || e.key === ' ') && !$('#cutsc').hidden && S.skip) { e.preventDefault(); Cut.hide(); return S.skip(); }
   if (e.key === 'Enter' || e.key === ' ') { if (f && f.tagName === 'BUTTON' && f.offsetParent) return; const b = S.picker || S.man ? $('#picker .btn.pri') : $('#prompt .btn.pri'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
   if (pk || e.repeat) return;
@@ -1570,6 +1571,8 @@ function wire() {
     if (b.dataset.end === 'exit') exitTable();
     else if (b.dataset.end === 'undo') undo();
     else if (b.dataset.end === 'again') newLocal(Object.assign({}, S.meta, { seed: newSeed(), history: null }));
+    else if (b.dataset.end === 'swap') newLocal(Object.assign({}, S.meta, { first: 1 - S.game.first, seed: newSeed(), history: null }));
+    else if (b.dataset.end === 'edit') { const id = S.meta && S.mode !== 'online' ? S.meta.decks[0] : S.decks[0]; exitTable(); window.VGBuilder.open(id, 0, 'decks'); }
   });
   $('#cutsc').addEventListener('click', e => { if (e.currentTarget.classList.contains('stay')) return; Cut.hide(); if (S.skip) S.skip(); });
   $('#mUndo').addEventListener('click', undo); $('#mMenu').addEventListener('click', () => pauseOpen(true)); $('#pzGo').addEventListener('click', () => pauseOpen(false)); $('#readBtn').addEventListener('click', readKey);
