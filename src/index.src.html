@@ -3,28 +3,28 @@
 /*__CSS__*/
 </style>
 <div id="app">
-<main id="lobby">
-  <header class="lb-top">
-    <div class="lb-logo"><h1>Vanguard D <span>Deck Lab</span></h1></div>
-    <nav class="lb-menu lb-nav" aria-label="เมนู"><div class="lb-sub">
-      <button type="button" id="newDeckBtn"><b>เด็คของฉัน</b></button>
-      <button type="button" id="navOpt" data-drawer="opt"><b>รูปการ์ด</b></button>
-      <button type="button" id="navHelp" data-drawer="help"><b>วิธีเล่น</b></button>
-    </div></nav>
-    <div class="lb-tools">
-      <button type="button" class="lb-ico" id="nameBtn" title="ภาษาที่ใช้แสดงชื่อการ์ด">ชื่อการ์ด: EN</button>
-      <button type="button" class="lb-ico" id="sfxBtn" data-sfx-toggle aria-pressed="true" title="เสียงเมนูและเสียงในสนาม">♪ เสียง</button>
-      <button type="button" class="lb-acct" id="acctBtn" hidden>เข้าสู่ระบบ / สมัคร</button>
+<main id="lobby" data-page="home">
+  <div class="pg" id="homePg">
+    <div class="home">
+      <div class="hm-shade"></div>
+      <div class="hm-l" id="hmL"></div>
+      <div class="hm-deck"><div id="hmR"></div><div id="hmCard"></div></div>
+      <h1 class="hm-logo" id="hmLogo"><span class="vh">Vanguard D Deck Lab</span></h1>
+      <nav class="lb-menu" id="hmNav" aria-label="เมนู">
+        <button type="button" class="wi" id="navOpt"  data-go="opt"><b>ตั้งค่า</b><small>ภาพ เสียง สีสนาม และรูปการ์ด</small><i class="bars" aria-hidden="true"></i></button>
+        <div class="seg" id="modeSeg">
+          <button type="button" class="wi" data-mode="solo" aria-pressed="false" data-go="solo"><b>คุมเองสองฝั่ง</b><small>เล่นทั้งสองฝั่งเอง ย้อนกลับได้</small><i class="bars" aria-hidden="true"></i></button>
+          <button type="button" class="wi" data-mode="bot" aria-pressed="true" data-go="bot"><b>สู้กับบอท</b><small>เลือกคู่ต่อสู้และระดับ</small><i class="bars" aria-hidden="true"></i></button>
+          <button type="button" class="wi" data-mode="online" aria-pressed="false" data-go="online"><b>เล่นกับเพื่อน</b><small>เปิดห้องแล้วส่งรหัสให้เพื่อน</small><i class="bars" aria-hidden="true"></i></button>
+        </div>
+        <button type="button" class="wi" id="newDeckBtn"  data-go="decks"><b>เด็คของฉัน</b><small>จัด แก้ และดูเด็คทั้งหมด</small><i class="bars" aria-hidden="true"></i></button>
+        <button type="button" class="wi" id="navHelp"  data-go="help"><b>วิธีเล่น</b><small>ลำดับเทิร์น ปุ่ม และสกิลออโต้</small><i class="bars" aria-hidden="true"></i></button>
+      </nav>
+      <button type="button" class="pl6" id="acctBtn" hidden></button>
     </div>
-  </header>
-  <div class="lb-hub">
-    <nav class="lb-menu lb-modes" aria-label="โหมดการเล่น">
-      <div class="seg" id="modeSeg">
-        <button type="button" data-mode="solo" aria-pressed="true"><b>เล่นคนเดียว</b><small>คุมทั้งสองฝั่ง ย้อนกลับได้</small></button>
-        <button type="button" data-mode="bot" aria-pressed="false"><b>สู้กับบอท</b><small>เลือกความยากได้ 3 ระดับ</small></button>
-        <button type="button" data-mode="online" aria-pressed="false"><b>เล่นออนไลน์</b><small>เล่นกับเพื่อนด้วยรหัสห้อง</small></button>
-      </div>
-    </nav>
+    <div class="su">
+      <div class="hd6" id="suHead" aria-hidden="true"></div>
+      <button type="button" class="back6" id="suBack">กลับ<kbd>Esc</kbd></button>
     <section class="lb-stage" aria-label="ตั้งค่าไฟท์">
       <h2 class="stagecap" id="stageMode">เล่นคนเดียว</h2>
       <div id="slots"></div>
@@ -123,22 +123,30 @@
         </div>
         <p class="note" id="lvlNote"></p>
       </section>
-      <p class="note warnnote" id="goNote" role="status"></p>
-      <div class="row" id="goRow">
-        <button type="button" class="go big" id="goBtn"><span>เริ่มไฟท์</span></button>
-        <button type="button" class="ghost" id="resumeBtn" hidden>เล่นต่อจากเกมล่าสุด</button>
-      </div>
       </div>
     </section>
-    <div class="lb-tip"><b>เคล็ดลับ</b><span id="lbTip"></span></div>
+    </div>
+    <p class="warnnote" id="goNote" role="status"></p>
+    <div id="goRow">
+      <button type="button" class="pl6 go6 yel" id="resumeBtn" hidden></button>
+      <button type="button" class="pl6 go6 yel" id="goBtn"><span>เริ่มไฟท์</span></button>
+    </div>
   </div>
-  <p class="lb-stat" id="dbStat"></p>
-  <p class="disc">เครื่องมือแฟนเมดสำหรับซ้อมส่วนตัว ไม่ได้เกี่ยวข้องกับหรือได้รับการรับรองจาก Bushiroad · โปรดตรวจข้อความจริงบนการ์ดก่อนซื้อ</p>
   <div class="lb-drawer" id="drawer" hidden>
     <div class="lb-dback" data-dclose="1"></div>
     <aside class="lb-dbox" role="dialog" aria-modal="true" aria-labelledby="drawerT">
-      <header><h2 id="drawerT"></h2><button type="button" class="lb-ico" data-dclose="1" aria-label="ปิด">✕ ปิด</button></header>
+      <header><h2 id="drawerT"></h2><button type="button" class="lb-ico" data-dclose="1" aria-label="ปิด">ปิด<kbd>Esc</kbd></button></header>
       <div class="lb-dbody" data-d="opt">
+        <section class="panel">
+        <h2 class="lb-eyebrow">ภาพและเสียง</h2>
+        <div class="row"><button type="button" class="ghost" id="nameBtn" title="ภาษาที่ใช้แสดงชื่อการ์ด">ชื่อการ์ด: EN</button><button type="button" class="ghost" id="sfxBtn" data-sfx-toggle aria-pressed="true">เสียง</button></div>
+        </section>
+        <section class="panel">
+        <h2 class="lb-eyebrow">สีสนาม</h2>
+        <div class="mats" role="group" aria-label="สีสนาม"></div>
+        <p class="note"><label><input type="checkbox" id="matNat"> ใช้สีตามเนชั่นของเด็ค</label></p>
+        <p class="note"><label><input type="checkbox" id="stillField"> สนามขยับ (วงกลมช่องหมุนช้ามาก)</label></p>
+        </section>
         <section class="panel">
         <h2 class="lb-eyebrow">รูปการ์ดของคุณ</h2>
         <p class="note">หน้าการ์ดในเกมเป็นลายที่วาดขึ้นเอง ไม่ได้ฝังรูปการ์ดจริง (ลิขสิทธิ์ของ Bushiroad) ถ้ามีไฟล์รูปในเครื่อง เลือกไฟล์หรือเลือกทั้งโฟลเดอร์ได้ ระบบจับคู่จากชื่อไฟล์ เช่น <b>dzbt07_016.png</b> หรือชื่อการ์ด รูปอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
@@ -164,10 +172,14 @@
       </div>
       <div class="lb-dbody" data-d="help">
         <section class="panel">
+        <h2 class="lb-eyebrow">ปุ่มระหว่างไฟท์</h2>
+        <dl class="keys"><dt>คลิก</dt><dd>เลือกการ์ด เลือกช่อง เลือกเป้าหมาย</dd><dt>ดับเบิลคลิก</dt><dd>ใช้การ์ดทันที (คอลลงช่องว่าง เพลย์ออเดอร์ หรือโจมตีแวนการ์ด)</dd><dt>คลิกขวา หรือ <kbd>V</kbd></dt><dd>อ่านการ์ด</dd><dt><kbd>Space</kbd></dt><dd>ปุ่มหลักสีเหลืองขวาล่าง</dd><dt><kbd>E</kbd></dt><dd>จบเฟส</dd><dt><kbd>Z</kbd></dt><dd>ย้อนกลับ</dd><dt><kbd>M</kbd></dt><dd>ทำเอง</dd><dt><kbd>Esc</kbd></dt><dd>ยกเลิก หรือเปิดเมนู</dd></dl>
+        </section>
+        <section class="panel">
         <h2 class="lb-eyebrow">สกิลออโต้</h2>
-        <p class="note"><b>ออโต้</b> = สกิลที่เขียนและตรวจด้วยมือ · <b class="tagb">ออโต้ β</b> = สกิลที่ระบบอ่านจากข้อความการ์ดเอง เล่นได้เลยแต่ยังไม่ได้ตรวจทีละใบ · <b class="tags">กึ่งออโต้</b> = เกมรู้จังหวะของสกิล ตรวจเงื่อนไขที่อ่านออก และหักคอสต์ให้ แล้วหยุดรอให้คุณทำเอฟเฟกต์เองด้วย ✋ (บอทจะไม่ใช้สกิลแบบนี้) · <b class="tagp">ออโต้บางส่วน</b> = บางข้อของใบนั้นทำงานแล้ว ข้อที่เหลือต้องทำเอง · <b class="tagm">ยังไม่ออโต้</b> = ค่าพลัง ชิลด์ และไอคอนใช้ได้ ส่วนสกิลต้องทำเอง</p>
-        <p class="note"><b>อ่านการ์ด</b> — คลิกที่การ์ดเพื่อเปิดหน้าต่างอ่านสกิลแบบเต็ม · การ์ดที่คลิกแล้วเป็นการเล่น (เช่น การ์ดในมือที่คอลได้) ให้<b>คลิกขวา</b> หรือ<b>กดค้าง</b> หรือกดปุ่ม 🔍 ที่ลอยอยู่บนการ์ดที่เลือก · <b>เสียง</b> เปิด/ปิดได้ที่ปุ่ม ♪ หน้าแรกหรือปุ่ม "เสียง" มุมขวาบนของสนาม</p>
-        <p class="note"><b>✋ ทำเอง</b> — ทุกใบเล่นได้แม้สกิลยังไม่ออโต้: ระหว่างเมนเฟส แบทเทิลเฟส และตอนถูกโจมตี กดปุ่ม “✋ ทำเอง” เพื่อจั่ว ย้ายการ์ดข้ามโซน คอล/ไรด์จากเด็ค ปรับพลัง คริติคอล ฯลฯ ตามข้อความบนการ์ดด้วยมือ (บันทึกลงล็อกให้ทั้งสองฝั่งเห็น)</p>
+        <p class="note"><b>ออโต้</b> = สกิลที่เขียนและตรวจด้วยมือ · <b class="tagb">ออโต้ β</b> = สกิลที่ระบบอ่านจากข้อความการ์ดเอง เล่นได้เลยแต่ยังไม่ได้ตรวจทีละใบ · <b class="tags">กึ่งออโต้</b> = เกมรู้จังหวะของสกิล ตรวจเงื่อนไขที่อ่านออก และหักคอสต์ให้ แล้วหยุดรอให้คุณทำเอฟเฟกต์เองด้วย  (บอทจะไม่ใช้สกิลแบบนี้) · <b class="tagp">ออโต้บางส่วน</b> = บางข้อของใบนั้นทำงานแล้ว ข้อที่เหลือต้องทำเอง · <b class="tagm">ยังไม่ออโต้</b> = ค่าพลัง ชิลด์ และไอคอนใช้ได้ ส่วนสกิลต้องทำเอง</p>
+        <p class="note"><b>อ่านการ์ด</b> — คลิกที่การ์ดเพื่อเปิดหน้าต่างอ่านสกิลแบบเต็ม · การ์ดที่คลิกแล้วเป็นการเล่น (เช่น การ์ดในมือที่คอลได้) ให้<b>คลิกขวา</b> หรือ<b>กดค้าง</b> หรือกดปุ่ม <b>V</b> · <b>เสียง</b> เปิดหรือปิดได้ในหน้าตั้งค่า หรือในเมนูระหว่างไฟท์ (Esc)</p>
+        <p class="note"><b> ทำเอง</b> — ทุกใบเล่นได้แม้สกิลยังไม่ออโต้: ระหว่างเมนเฟส แบทเทิลเฟส และตอนถูกโจมตี กดปุ่ม “ ทำเอง” เพื่อจั่ว ย้ายการ์ดข้ามโซน คอล/ไรด์จากเด็ค ปรับพลัง คริติคอล ฯลฯ ตามข้อความบนการ์ดด้วยมือ (บันทึกลงล็อกให้ทั้งสองฝั่งเห็น)</p>
         <p class="note">การ์ดทั้งหมดอิง<b>รายการการ์ดญี่ปุ่น</b> (เลขและรูปตามเว็บทางการญี่ปุ่น) แสดง<b>ชื่อภาษาอังกฤษก่อน</b> ชื่อญี่ปุ่นอยู่บรรทัดรอง · ใบที่ยังไม่มีชื่ออังกฤษทางการใช้ชื่อแปลเอง (มีหมายเหตุในรายละเอียดการ์ด) · ใบที่ยังไม่ออโต้ครบมี<b>สรุปสกิล</b>ที่เขียนเองหรือลิงก์ไปอ่านข้อความเต็มที่เว็บทางการ/wiki · ใบที่ไม่มีในรายการภาษาอังกฤษ ระบบอ่านสกิลจากคำแปลใน wiki จะมีป้าย <b>ออโต้ β (จาก wiki)</b> ในรายละเอียดการ์ด — มีโอกาสคลาดเคลื่อนมากกว่าใบอื่น</p>
         <p class="note webonly">เจอใบที่ทำงานไม่ตรงกับการ์ดจริง หรืออยากให้เด็คไหนออโต้ครบ ส่งชื่อการ์ดหรือรหัสเด็คให้ Claude ในแชตได้</p>
       </section>
@@ -181,11 +193,12 @@
         <p class="note">กติกาที่ทำงานอัตโนมัติ: ไรด์เด็ค เพอร์โซน่าไรด์ เอเนอร์จี ทริกเกอร์ทั้ง 5 แบบ เซนทิเนล อินเตอร์เซปต์ ออเดอร์ทั้ง 3 แบบ โทเคน ล็อก World, Divine Skill, White/Black Wings, มาร์กเกอร์บนเซอร์เคิล (เช่น Dragontree) และ <b>overDress / X-overDress</b> (คอลการ์ดที่มี overDress ทับยูนิทที่กำหนด เกมจะถามว่าจะ overDress หรือคอลทับปกติ ใบที่ถูกทับจะซ้อนอยู่ใต้ยูนิทเป็น originalDress) และ <b>Persona Shield ทิกเก็ต</b> (ได้จากสกิลการ์ด อยู่ในมือเท่านั้น เพลย์ในการ์ดสเต็ปแบบบลิตซ์ออเดอร์ ในเทิร์นตัวเองไม่ถูกเลือกทิ้ง) · กลไกเฉพาะชุดที่ยังไม่รองรับ: Stride / G zone, Arms, Prison, มาร์กเกอร์และเกจของชุดไตเติล — การ์ดกลุ่มนั้นเป็นกึ่งออโต้หรือทำเอง</p>
         <p class="note">ออนไลน์เป็นห้องสำหรับเล่นกับเพื่อน ข้อมูลเกมของทั้งสองฝั่งอยู่ในเครื่องของผู้เล่นทั้งคู่ จึงไม่เหมาะกับการแข่งจริงจัง</p>
       </section>
+        <section class="panel"><h2 class="lb-eyebrow">เคล็ดลับ</h2><p class="note" id="lbTip"></p><p class="note" id="dbStat"></p></section>
         <p class="note">เครื่องมือแฟนเมดสำหรับซ้อมส่วนตัว ไม่ได้เกี่ยวข้องกับหรือได้รับการรับรองจาก Bushiroad ชื่อการ์ดและค่าพลังอ้างอิงจากรายการการ์ดทางการ คำอธิบายสกิลเป็นการสรุปความเป็นภาษาไทย โปรดตรวจข้อความจริงบนการ์ดก่อนซื้อ</p>
       </div>
     </aside>
   </div>
-  <div id="lbIntro" aria-hidden="true"><div class="in"><b>Vanguard D <span>Deck Lab</span></b></div></div>
+  <div id="lbIntro" aria-hidden="true"></div>
 </main>
 
 <main id="builder" hidden>
@@ -237,37 +250,42 @@
 <section id="table" hidden>
   <div id="wrap">
     <div id="revealBar" hidden></div>
-    <div id="dock" hidden></div>
     <div id="stage">
-      <div id="sky"><i class="rays"></i><i class="glow"></i><i class="smoke"></i><i class="stars"></i><i class="embers"></i><i class="horizon"></i><i class="bolt"></i><i class="vign"></i></div>
-      <div id="scene">
-        <div id="plane"><div id="zones"></div></div>
-        <div id="cards"></div>
-      </div>
-      <svg id="fx" xmlns="http://www.w3.org/2000/svg"></svg>
-      <div id="tags"></div>
-      <div id="hud">
-        <aside id="side">
-          <div id="detail"><div class="empty">ชี้ที่การ์ดเพื่อดูย่อ · <b>คลิกการ์ด</b>เพื่อเปิดหน้าต่างอ่านสกิล (การ์ดที่กดแล้วเป็นการเล่น ให้<b>คลิกขวา</b>หรือ<b>กดค้าง</b>)</div></div>
-        </aside>
-        <div id="log"><h3>บันทึกเกม</h3></div>
-        <div id="plates"></div>
-        <div id="prompt"></div>
-        <div id="phase"></div>
-        <div id="menu">
-          <button type="button" class="btn" id="mUndo">ย้อนกลับ</button>
-          <button type="button" class="btn" id="mFlip">มุมมอง: ตามเทิร์น</button>
-          <button type="button" class="btn" id="mSpeed">ความเร็ว: ปกติ</button>
-          <button type="button" class="btn" id="mSfx" data-sfx-toggle data-sfx-label="1" aria-pressed="true">เสียง: เปิด</button>
-          <button type="button" class="btn" id="mExit">ออก</button>
+      <div id="cards">
+        <div id="cam">
+          <div id="scene"><div id="plane"><div id="zones"></div><div id="atk"></div></div><div id="cfield"></div></div>
+          <canvas id="fxc"></canvas>
+          <div id="tags"></div><div id="swaps"></div><div id="soulb"></div>
         </div>
-        <div id="swaps"></div>
-        <div id="soulb"></div>
-        <div id="clash" hidden></div>
-        <button type="button" id="peek" hidden>🔍 อ่านการ์ด</button>
-        <button type="button" id="cta" hidden></button>
-        <div id="cutin"></div>
+        <div id="chand"></div>
       </div>
+      <div id="shade"></div>
+      <div id="hud">
+        <div id="flash"></div>
+        <div id="plates"></div>
+        <div class="co tl"><div id="phase"></div><div id="atkno"></div></div>
+        <div id="prompt"></div>
+        <div class="co tr"><div id="clash"></div></div>
+        <div id="cutin"></div>
+        <div class="strip s2"><button type="button" class="k" id="mUndo"><kbd>Z</kbd>ย้อนกลับ</button></div>
+        <div class="strip"><button type="button" class="k" id="readBtn"><kbd>V</kbd>อ่านการ์ด</button><button type="button" class="k" id="cta" hidden></button><button type="button" class="k" id="mMenu"><kbd>Esc</kbd>เมนู</button></div>
+      </div>
+      <div id="pops"></div>
+    </div>
+  </div>
+  <div id="detail" hidden></div>
+  <div id="pause" role="dialog" aria-modal="true" aria-label="เมนูพัก" hidden>
+    <div class="pg">
+      <div id="pzWheel"></div>
+      <button type="button" class="pl6 on" id="pzGo">เล่นต่อ</button>
+      <div id="menu2">
+        <button type="button" class="btn" id="mSpeed">ความเร็ว: ปกติ</button>
+        <button type="button" class="btn" id="mSfx" data-sfx-toggle data-sfx-label="1" aria-pressed="true">เสียง: เปิด</button>
+        <button type="button" class="btn" id="mFlip">มุมมอง: ตามเทิร์น</button>
+        <button type="button" class="btn" id="mExit">ออกจากไฟท์</button>
+      </div>
+      <section class="bx6 on" id="pzMat"><h3>สีสนาม</h3><div class="mats" role="group" aria-label="สีสนาม"></div></section>
+      <section class="bx6" id="pzLog"><h3>บันทึกเกม</h3><div id="log" tabindex="0"></div></section>
     </div>
   </div>
 </section>

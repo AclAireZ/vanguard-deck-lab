@@ -24,15 +24,14 @@ const PHASES = [['stand', 'สแตนด์'], ['draw', 'ดรอว์'], ['
 /* Table geometry. The field is a flat board (board units, origin top-left of the board) tilted away from the viewer around its near edge;
    hand, trigger check and HUD stay in screen space. cx/hy: where the middle of the near edge sits on the stage, th: tilt, D/oy: camera distance and eye height. */
 const LAY = {
+  /* the field picture (src/art/field) is drawn on a board of 1360 × 1068; every number here is that board × 1.13529 */
   land: {
-    W: 1600, H: 900, cx: 952, hy: 778, th: 40, D: 1500, oy: 120, BW: 1280, BH: 1000, cs: 1.06, cd: 152,
-    circles: { V: [640, 664], FL: [468, 664], FR: [812, 664], BL: [468, 862], BC: [640, 862], BR: [812, 862], V2: [706, 610] },
-    deck: [1004, 664, 0.84], drop: [1004, 862, 0.84], ride: [1150, 664, 0.74], removed: [1212, 872, 0.52], bind: [1134, 872, 0.52], gauge: [1216, 770, 0.5], prison: [1296, 872, 0.5], gzone: [1296, 770, 0.5], memory: [1136, 770, 0.5], mbox: [1056, 770, 0.5],
-    order: { x: 206, y: 616, s: 0.62, step: 33 }, damage: { x: 272, y: 738, step: 40, s: 0.62 }, crest: [118, 620, 0.5],
-    gc: { y: 500, s: 0.86, step: 104, w: 560, h: 132 },
-    hand: { x: 990, y: 828, w: 590, s: 1.02, arc: 110 }, oppHand: { x: 952, y: 26, w: 360, s: 0.46 }, trigger: [1330, 356, 1.34],
-    side: [8, 8, 296, 372], prompt: [8, 388, 296, 178], log: [8, 574, 296, 318], phase: [1592, 52], menu: [1592, 8],
-    plate: [318, 792], oppPlate: [318, 6], cta: [1592, 892], cut: 400, clash: [1592, 284],
+    W: 1600, H: 900, cx: 800, hy: 846, th: 40, D: 1267.15, oy: 97.9, BW: 1544, BH: 1212.5, cs: 1.067, vs: 1.113, cd: 172, cdv: 204, bk: 1.13529,
+    circles: { V: [772, 802], FL: [504, 802], FR: [1040, 802], BL: [504, 1047], BC: [772, 1047], BR: [1040, 1047], V2: [842, 745] },
+    deck: [1240, 802, 0.84], drop: [1240, 1047, 0.84], ride: [1392, 802, 0.84], bind: [1392, 1047, 0.84],
+    order: { x: 214, y: 758, s: 0.7, step: 25, box: [263, 758, 188, 118] }, damage: { x: 263, y: 972, step: 52, s: 0.908, box: [263, 999, 139, 179] }, crest: [1330, 606, 0.44], crestBox: [1360, 606, 127, 77],
+    gc: { y: 606, s: 0.908, step: 109, w: 520, h: 140 },
+    hand: { s: 1.1, y: 873, up: 832 }, trigger: [1330, 480, 1.5], plate: [108, 790], oppPlate: [1240, 130],
   },
   port: {
     W: 720, H: 1280, cx: 360, hy: 966, th: 24, D: 2100, oy: 250, BW: 700, BH: 830, cs: 0.9, cd: 124,
@@ -197,11 +196,65 @@ function faceHTML(d) {
     + '<span class="cf-g">' + (d.grade == null ? '◆' : d.grade) + '</span>'
     + '<span class="cf-ks">' + (kw ? '<i>' + kw + '</i>' : '') + (d.persona ? '<i class="pr">PERSONA</i>' : '') + (d.sentinel ? '<i class="sn">SENTINEL</i>' : '') + '</span>'
     + (d.trigger ? '<b class="cf-t">' + TRIG[d.trigger] + '</b>' : '')
-    + '<div class="cf-b"><span class="cf-n">' + esc(dn(d)) + '</span><span class="cf-st">' + (stats || '<em>' + esc(kw) + '</em>') + '</span></div></div>';
+    + '<div class="cf-b"><span class="cf-n' + (dn(d).split(/\s/).some(w => w.length > 16) ? ' lw' : '') + '">' + esc(dn(d)) + '</span><span class="cf-st">' + (stats || '<em>' + esc(kw) + '</em>') + '</span></div></div>';
 }
 function staticCard(no, up, cls) { return '<div class="card nomove ' + (up === false ? '' : 'up ') + (cls || '') + '"><div class="in"><div class="cb"></div>' + faceHTML(C[no]) + '</div></div>'; }
 
-/* ================= lobby ================= */
+/* ================= home: the wheel carries the menu ================= */
+const PAGE_BG = { home: 'bg/lobby', bot: 'bg/bot', solo: 'bg/solo', online: 'bg/online' }; const PAGE_T = { bot: 'สู้กับบอท', solo: 'คุมเองสองฝั่ง', online: 'เล่นกับเพื่อน' };
+const Home = {
+  cur: 2, sel: 2, raf: 0, busy: 0, page: 'home',
+  Y: [-470, -382, -292, -164, 0, 164, 282, 382, 470],   // heights for the places −4 … +4 round the wheel, as in the approved picture
+  y(p) { const q = VGKit.clamp(p + 4, 0, 8); const i = Math.min(7, Math.floor(q)); return this.Y[i] + (this.Y[i + 1] - this.Y[i]) * (q - i); },
+  items() { return [...document.querySelectorAll('#lobby .wi')]; },
+  build() {
+    const pg = $('#homePg'); pg.insertAdjacentHTML('afterbegin', '');
+    $('#hmL').innerHTML = VGKit.wheel('sky', 440); $('#hmR').insertAdjacentHTML('afterbegin', VGKit.wheel('gold', 292));
+    $('#hmLogo').insertAdjacentHTML('beforeend', '<svg class="sv" width="10" height="10" aria-hidden="true"><text x="0" y="46" text-anchor="middle" font-family="PH, MT" font-size="50" font-weight="800" font-style="italic" letter-spacing="-1" fill="url(#sil)" stroke="#000" stroke-width="10" stroke-linejoin="round" paint-order="stroke">VANGUARD D <tspan dx="6" fill="url(#yel)">DECK LAB</tspan></text></svg>');
+    const nav = $('#hmNav'); nav.addEventListener('click', e => { const b = e.target.closest('.wi'); if (b) this.pick(this.items().indexOf(b)); }, true);
+    $('#homePg').addEventListener('wheel', e => { if (this.page !== 'home' || !$('#drawer').hidden || !e.deltaY) return; const now = Date.now(); if (now - this.busy < 170) return; this.busy = now; this.go(this.sel + (e.deltaY > 0 ? 1 : -1)); }, { passive: true });
+    $('#hmCard').addEventListener('click', e => { const c = e.target.closest('.card'); if (c && $('#hmCard').dataset.no) openCard($('#hmCard').dataset.no); });
+    $('#suBack').addEventListener('click', () => this.open('home'));
+    this.place(this.cur);
+  },
+  place(c) {
+    this.cur = c; const L = this.items(), n = L.length; $('#hmL').style.transform = 'rotate(' + (-c * 24).toFixed(2) + 'deg)';
+    L.forEach((b, i) => { let p = ((i - c + 2.5) % n + n) % n - 2.5; const y = this.y(p), a = Math.min(1, Math.abs(p)); const x = 130 + Math.sqrt(Math.max(0, 466 * 466 - y * y)) + 30 + 32 * a; const o = p < -2 ? 1 - (-2 - p) * 2 : p > 3 ? 1 - (p - 3) * 2 : 1; b.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (y - 34).toFixed(1) + 'px) scale(' + (1 - Math.max(0, Math.abs(p) - 1) * .06 - (b.classList.contains('on') ? 0.3 * a : 0)).toFixed(3) + ')'; b.style.opacity = o >= .999 ? '' : Math.max(0, o).toFixed(2); });
+  },
+  go(i, focus) {
+    const L = this.items(), n = L.length; i = (i % n + n) % n; const was = this.sel; this.sel = i; L.forEach((b, k) => { b.classList.toggle('on', k === i); if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }); if (focus) L[i].focus({ preventScroll: true });
+    if (was !== i) Sfx.hover(); const from = this.cur; let d = ((i - from) % n + n) % n; if (d > n / 2) d -= n; cancelAnimationFrame(this.raf); if (lowMotion() || !d) return this.place(i);
+    const t0 = performance.now(); const step = () => { const t = (performance.now() - t0) / 1000; if (t > 0.9) return this.place(i); this.place(from + d * VGKit.M.spring(t, .72, 10)); this.raf = requestAnimationFrame(step); }; this.raf = requestAnimationFrame(step);
+  },
+  /* a click turns the wheel to the item first, then its page opens; the mode itself is set at once */
+  pick(i) { const b = this.items()[i]; if (!b) return; const same = i === this.sel; this.go(i); const w = b.dataset.go; clearTimeout(this.t); if (w === 'opt' || w === 'help') return this.open(w); if (PAGE_T[w]) { S.mode = w; S.lbSwap = true; Sfx.pick(); renderLobby(); this.drawn = w; } this.t = setTimeout(() => { if (!$('#lobby').hidden) this.open(w); }, same || lowMotion() ? 60 : 240); },
+  open(w) {
+    if (w === 'opt' || w === 'help') return Lobby.drawer(w);
+    if (w === 'decks') { Sfx.open(); return window.VGBuilder.Decks.open(); }
+    clearTimeout(this.t); if (w === 'home' && S.mode === 'online') S.mode = this.lastLocal();
+    const drawn = w !== 'home' && S.mode === w && this.drawn === w; this.drawn = ''; if (PAGE_T[w]) S.mode = w; this.show(w); if (drawn) this.render(null); else renderLobby(); if (w === 'home') { Sfx.close(); const b = this.items()[this.sel]; if (b) b.focus({ preventScroll: true }); } else $('#suBack').focus({ preventScroll: true });
+  },
+  lastLocal() { const l = store.get('vg.last'); return l && (l.mode === 'bot' || l.mode === 'solo') ? l.mode : 'bot'; },
+  show(w) { this.page = w; const l = $('#lobby'); l.dataset.page = w; $('#homePg').style.backgroundImage = 'url("' + VGKit.art(PAGE_BG[w] || PAGE_BG.home) + '")'; $('#suHead').innerHTML = PAGE_T[w] ? headSVG(PAGE_T[w], w === 'online' ? '#7a5cd6' : '#1f7be0') : ''; },
+  key(e) {   // keys of the home and set-up pages
+    if (!$('#drawer').hidden || !$('#acct').hidden || !$('#cardwin').hidden || !$('#picker').hidden) return; const t = document.activeElement; const typing = t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
+    if (e.key === 'Escape' && this.page !== 'home') { e.preventDefault(); if (typing) t.blur(); return this.open('home'); }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.page === 'home') { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); return this.go(this.sel + (e.key === 'ArrowDown' ? 1 : -1), true); } if (e.key === 'Enter' && (!t || t === document.body)) { e.preventDefault(); return this.pick(this.sel); } if (e.code === 'KeyP' && !$('#acctBtn').hidden) return $('#acctBtn').click(); }
+    if (e.code === 'KeyR' && !$('#goRow').hidden) { const b = this.page === 'home' && !$('#resumeBtn').hidden ? $('#resumeBtn') : $('#goBtn'); if (!b.disabled) b.click(); }
+  },
+  render(sv) {
+    const no = topVanguard(S.decks[0]); const c = $('#hmCard'); const had = c.dataset.no; if (had !== String(no || '')) { c.dataset.no = no || ''; c.innerHTML = no ? staticCard(no, true) : ''; if (had && no && !lowMotion()) c.animate(VGKit.M.frames(.6, 24, t => ({ transform: 'translateX(' + ((1 - VGKit.M.spring(t, .7, 10)) * 260).toFixed(1) + 'px)', opacity: VGKit.clamp(t / .12) })), { duration: 600 }); }
+    const home = this.page === 'home'; const res = home && sv; const go = $('#goBtn'), rs = $('#resumeBtn'); rs.hidden = !res; if (res) rs.innerHTML = '<span>เล่นต่อ' + (sv.turn ? ' เทิร์น ' + sv.turn : '') + '</span>' + VGKit.key('R');
+    go.classList.toggle('second', !!res); go.classList.toggle('yel', !res); go.innerHTML = '<span>' + (home && store.get('vg.last') ? 'เล่นอีกครั้ง' : 'เริ่มไฟท์') + '</span>' + (res ? '' : VGKit.key('R'));
+    go.title = home ? PAGE_T[S.mode] + ': ' + VG.DECKS[S.decks[0]].name + ' พบ ' + VG.DECKS[S.decks[1]].name : '';
+  },
+};
+/* the highest-grade ride card of a deck: the face shown on the home page and in the profile plate */
+function topVanguard(id) { const d = VG.DECKS[id]; if (!d) return null; const r = d.ride.filter(no => C[no] && C[no].type !== 'crest'); const l = r.length ? r : d.main.map(e => e.no); return l.slice().sort((a, b) => (Math.min(3, (C[b] || {}).grade || 0)) - (Math.min(3, (C[a] || {}).grade || 0)))[0] || null; }
+/* page title, top left */
+function headSVG(t, col) { return VGKit.sv('<g transform="rotate(-3 0 90)"><path d="M-40 22H570L534 108H-40Z" fill="#040507"/><path d="M-40 98H556L550 112H-40Z" fill="' + col + '"/><path d="M-40 119H430" stroke="#fff" stroke-width="3"/><circle cx="434" cy="119" r="5" fill="#fff"/><path d="M-40 14H340" stroke="' + col + '" stroke-width="3"/><circle cx="344" cy="14" r="5" fill="' + col + '"/>' + VGKit.TT(46, 80, 56, t, { f: 'm', b: 600, w: 10, c: 'url(#sil)' }) + '</g>'); }
+/* ================= set-up pages ================= */
 function deckMeta(id) {
   const d = VG.DECKS[id]; const r = VG.inspectDeck(d); const k = r.counts;
   return '<i>' + esc(r.nation || 'ยังไม่มีการ์ด') + '</i><i>เมน ' + k.main + ' · ทริกเกอร์ ' + k.trig + (k.order ? ' · ออเดอร์ ' + k.order : '') + '</i><i>' + esc(d.source || '') + '</i>'
@@ -235,14 +288,14 @@ function renderLobby() {
     + '<select id="deckSel' + i + '" aria-label="' + lb + '">' + deckOptions(S.decks[i])
     + '</select><div class="acts"><button type="button" class="ghost" data-view="' + i + '">ดูการ์ด</button><button type="button" class="ghost" data-edit="' + i + '">' + (VG.DECKS[S.decks[i]].custom ? 'แก้ไข' : 'คัดลอกไปแก้') + '</button></div><div class="meta">' + deckMeta(S.decks[i]) + '</div></div>').join(labels.length > 1 ? '<div class="vs" aria-hidden="true"><b>VS</b></div>' : '');
   if (S.lbSwap) { const w = S.lbSwap; S.lbSwap = 0; document.querySelectorAll('#slots .dk').forEach((el, i) => { if (w === true || w === i + 1) el.classList.add('sw'); }); }
-  $('#stageMode').textContent = { solo: 'เล่นคนเดียว', bot: 'สู้กับบอท', online: 'เล่นออนไลน์' }[S.mode] || '';
+  $('#stageMode').textContent = { solo: 'คุมเองสองฝั่ง', bot: 'สู้กับบอท', online: 'เล่นกับเพื่อน' }[S.mode] || '';
   { const l = store.get('vg.lastRoom'); const ok = online && l && l.code && Date.now() - (l.t || 0) < 12 * 3600e3; $('#rejoinBtn').hidden = !ok; if (ok) $('#rejoinBtn').textContent = 'กลับเข้าห้องล่าสุด ' + l.code.toUpperCase(); }
   if (LOCAL) { if (online) Rooms.start(); else Rooms.stop(); const l = store.get('vg.qlLast'); const ok = online && l && /^[A-Z2-9]{6}$/.test(l.code || '') && Date.now() - (l.t || 0) < 12 * 3600e3; $('#qlBack').hidden = !ok; if (ok) $('#qlBack').textContent = 'กลับเข้าห้องล่าสุด ' + l.code; }
   { const st = document.querySelector('.lb-stage'); if (st) st.classList.toggle('is-online', online); }
   $('#lvlSec').hidden = S.mode !== 'bot'; document.querySelectorAll('#lvlChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lvl === S.level))); $('#lvlNote').textContent = LVL_NOTE[S.level] || '';
-  $('#firstSec').hidden = online; $('#onlineSec').hidden = !online; $('#p2pSec').hidden = !online; $('#goRow').hidden = online; $('#lbBar').hidden = online; $('#nameBtn').textContent = 'ชื่อการ์ด: ' + (VG.showJp ? '日本語' : 'EN');
+  $('#firstSec').hidden = online; $('#onlineSec').hidden = !online; $('#p2pSec').hidden = !online; $('#goRow').hidden = online; if (typeof Acct !== 'undefined') acctPlate(); $('#lbBar').hidden = online; $('#nameBtn').textContent = 'ชื่อการ์ด: ' + (VG.showJp ? '日本語' : 'EN');
   const sv = store.get('vg.save');
-  $('#resumeBtn').hidden = !(sv && VG.DECKS[sv.decks[0]] && VG.DECKS[sv.decks[1]] && sv.history && sv.history.length);
+  Home.render(sv && VG.DECKS[sv.decks[0]] && VG.DECKS[sv.decks[1]] && sv.history && sv.history.length ? sv : null);
   const bad = labels.map((_, i) => VG.inspectDeck(VG.DECKS[S.decks[i]])).some(r => !r.playable);
   $('#goBtn').disabled = bad; $('#createBtn').disabled = bad; $('#joinBtn').disabled = bad;
   $('#goNote').textContent = bad ? 'เด็คที่เลือกยังเล่นไม่ได้: ต้องมีเกรด 0 ในไรด์เด็ค และเมนเด็คอย่างน้อย 20 ใบ' : '';
@@ -252,17 +305,19 @@ function renderLobby() {
 function myName() { if (typeof Acct !== 'undefined' && Acct.me && Acct.me.name) return Acct.me.name; const n = store.get('vg.name'); return typeof n === 'string' ? n.trim().slice(0, 16) : ''; }
 function setStatus(t, err) { const el = $('#onStatus'); el.textContent = t || ''; el.classList.toggle('err', !!err); }
 function officialLink(c, label) { return '<a href="' + (c.jno ? 'https://cf-vanguard.com/cardlist/?cardno=' + encodeURIComponent(c.jno).replace(/%2F/g, '/') : OFFICIAL + encodeURIComponent(c.official || c.no).replace(/%2F/g, '/')) + '" target="_blank" rel="noopener">' + label + ' ↗</a>'; }
-function cardNote(c) {
-  const t = (c.text || []).map(x => '<p>' + fmtText(x) + '</p>').join('');
+function cardNote(c) { return (c.text || []).map(x => '<p>' + fmtText(x) + '</p>').join('') + cardExtra(c); }
+/* what the game knows about a card beside its text: how far its skills run by themselves, links, the wiki text */
+function cardExtra(c) {
+  const t = '';
   // a short summary written by hand for cards the game cannot run by itself yet, and a note when the English name is our own translation
   const sum = c.sum && (!c.auto || c.partial) ? '<div class="sumbox"><b>สรุปสกิล (สรุปความเอง ไม่ใช่ข้อความทางการ)</b>' + c.sum.map(x => '<p>' + fmtText(x) + '</p>').join('') + '</div>' : '';
   const un = c.unofficial ? '<p class="betan">ชื่ออังกฤษของใบนี้เป็นคำแปลไม่เป็นทางการ (ยังไม่มีชื่อทางการ)</p>' : '';
   const src = cardLinks(c); const wb = wikiBox(c); if (wb) pumpWiki();
-  if (!c.auto) return t + sum + wb + '<p class="manual">สกิลของใบนี้ยังไม่ทำงานอัตโนมัติ (ค่าพลัง ชิลด์ และไอคอนบนการ์ดใช้ได้ตามปกติ) — ระหว่างเล่นให้กดปุ่ม <b>✋ ทำเอง</b> แล้วทำตามข้อความการ์ดด้วยมือ · ' + src + '</p>' + un;
-  if (c.semi) return t + sum + wb + '<p class="manual semi">กึ่งออโต้ — สกิล ' + c.miss + ' ข้อของใบนี้ เกมรู้จังหวะ ตรวจเงื่อนไขที่อ่านออก และหักคอสต์ให้ แล้วจะหยุดรอให้คุณทำ<b>เอฟเฟกต์</b>เองด้วยปุ่ม <b>✋ ทำเอง</b> ตามข้อความการ์ด (กด "เสร็จแล้ว" เมื่อทำครบ) · ' + src + '</p>' + un;
-  if (c.partial) return t + sum + wb + '<p class="manual">ออโต้บางส่วน — ยังมีสกิลของใบนี้อีก ' + c.miss + ' ข้อที่ไม่ทำงานอัตโนมัติเต็มรูปแบบ' + (c.asst ? ' (ในนั้น ' + c.asst + ' ข้อเป็นกึ่งออโต้: เกมเตือนจังหวะและหักคอสต์ให้ เอฟเฟกต์ทำเอง)' : '') + ' ข้อที่เหลือทำเองได้ด้วยปุ่ม <b>✋ ทำเอง</b> · ' + src + '</p>' + un;
-  if (c.beta && c.wiki) return t + wb + '<p class="betan">ออโต้ β (จาก wiki) — ใบนี้ไม่มีในรายการภาษาอังกฤษทางการ ระบบอ่านสกิลจากคำแปลใน wiki จึงมีโอกาสคลาดเคลื่อนมากกว่าใบอื่น ถ้าทำงานไม่ตรงกับการ์ดจริง ใช้ ✋ ทำเอง แก้ได้ · ' + src + '</p>' + un;
-  if (c.beta) return t + wb + '<p class="betan">ออโต้ β — ระบบอ่านสกิลใบนี้จากข้อความการ์ดเอง ยังไม่ได้ตรวจด้วยมือ ถ้าทำงานไม่ตรงกับการ์ดจริง ใช้ ✋ ทำเอง แก้ได้ · ' + src + '</p>' + un;
+  if (!c.auto) return t + sum + wb + '<p class="manual">สกิลของใบนี้ยังไม่ทำงานอัตโนมัติ (ค่าพลัง ชิลด์ และไอคอนบนการ์ดใช้ได้ตามปกติ) — ระหว่างเล่นให้กดปุ่ม <b>ทำเอง</b> แล้วทำตามข้อความการ์ดด้วยมือ · ' + src + '</p>' + un;
+  if (c.semi) return t + sum + wb + '<p class="manual semi">กึ่งออโต้ — สกิล ' + c.miss + ' ข้อของใบนี้ เกมรู้จังหวะ ตรวจเงื่อนไขที่อ่านออก และหักคอสต์ให้ แล้วจะหยุดรอให้คุณทำ<b>เอฟเฟกต์</b>เองด้วยปุ่ม <b>ทำเอง</b> ตามข้อความการ์ด (กด "เสร็จแล้ว" เมื่อทำครบ) · ' + src + '</p>' + un;
+  if (c.partial) return t + sum + wb + '<p class="manual">ออโต้บางส่วน — ยังมีสกิลของใบนี้อีก ' + c.miss + ' ข้อที่ไม่ทำงานอัตโนมัติเต็มรูปแบบ' + (c.asst ? ' (ในนั้น ' + c.asst + ' ข้อเป็นกึ่งออโต้: เกมเตือนจังหวะและหักคอสต์ให้ เอฟเฟกต์ทำเอง)' : '') + ' ข้อที่เหลือทำเองได้ด้วยปุ่ม <b>ทำเอง</b> · ' + src + '</p>' + un;
+  if (c.beta && c.wiki) return t + wb + '<p class="betan">ออโต้ β (จาก wiki) — ใบนี้ไม่มีในรายการภาษาอังกฤษทางการ ระบบอ่านสกิลจากคำแปลใน wiki จึงมีโอกาสคลาดเคลื่อนมากกว่าใบอื่น ถ้าทำงานไม่ตรงกับการ์ดจริง ใช้ ทำเอง แก้ได้ · ' + src + '</p>' + un;
+  if (c.beta) return t + wb + '<p class="betan">ออโต้ β — ระบบอ่านสกิลใบนี้จากข้อความการ์ดเอง ยังไม่ได้ตรวจด้วยมือ ถ้าทำงานไม่ตรงกับการ์ดจริง ใช้ ทำเอง แก้ได้ · ' + src + '</p>' + un;
   return t + wb + un;
 }
 /* where the card's real wording can be read: the official card page (Japanese list for this pool) and the wiki page (English) */
@@ -349,123 +404,130 @@ function bscr(bx, by, h) { const L = LAY[S.lay]; return prj(L, b3(L, bx, by, h))
 /* the far player's side is the point mirror of the near player's through the middle of the board */
 function mirB(p, xy) { const L = LAY[S.lay]; return p === S.viewer ? [xy[0], xy[1]] : [L.BW - xy[0], L.BH - xy[1]]; }
 function scrOf(p, xy, h) { const b = mirB(p, xy); return bscr(b[0], b[1], h); }
-/* touch screens dock the answer box; 'vg.dock' = 'on' / 'off' overrides */
-function dockMode() { const o = store.get('vg.dock'); if (o === 'on') return true; if (o === 'off') return false; return !!((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0); }   // fit() also requires a small screen
-function insets() { const cs = getComputedStyle(document.documentElement); const n = v => parseFloat(cs.getPropertyValue(v)) || 0; return { t: n('--sa-t'), r: n('--sa-r'), b: n('--sa-b'), l: n('--sa-l') }; }
+/* zones the approved field has no slot for: small frames at the left edge, given out in the order they are first used, so nothing empty is ever shown */
+const SMALL = ['gauge', 'gzone', 'removed', 'prison', 'memory', 'mbox']; const SMALL_AT = [[96, 1085], [36, 1085], [96, 1010], [36, 1010], [96, 935], [36, 935]];
+const SMALL_NAME = { gauge: 'GAUGE', gzone: 'G ZONE', removed: 'REMOVED', prison: 'PRISON', memory: 'MEMORY', mbox: 'M. BOX' };
+function zoneAt(L, p, z) { if (L[z]) return L[z]; const i = (S.slot[p] || {})[z]; const a = SMALL_AT[i == null ? 0 : i]; return [a[0], a[1], 0.42]; }
+function smallSlots(sn) { let nw = false; for (const p of [0, 1]) for (const z of SMALL) if ((sn.players[p][z] || []).length && S.slot[p][z] == null) { S.slot[p][z] = Object.keys(S.slot[p]).length; nw = true; } return nw; }
+/* pages are drawn on 1600 × 900 and scaled as a whole; a tall narrow window keeps the read page readable instead */
+function pageFit() {
+  const w = innerWidth, h = innerHeight; const k = Math.min(w / 1600, h / 900); const d = document.documentElement; d.style.setProperty('--pk', k.toFixed(4)); d.classList.toggle('tall', w / h < 0.92);
+  if (w / h < 0.92) { const c = document.getElementById('cardwin'); if (c) c.style.setProperty('--pk', 1); } else { const c = document.getElementById('cardwin'); if (c) c.style.removeProperty('--pk'); }
+}
 function fit() {
   const w = $('#wrap'); if (!w.clientWidth) return;
   const lay = w.clientWidth / w.clientHeight < 0.92 ? 'port' : 'land';
-  const L = LAY[lay]; let k = Math.min(w.clientWidth / L.W, w.clientHeight / L.H);
-  const st = $('#stage');
-  st.style.width = L.W + 'px'; st.style.height = L.H + 'px';
-  /* phones: the answer box and the menu leave the shrunken board for a dock in real screen size (bottom when upright, right when sideways), so buttons stay finger-sized */
-  const ins = insets(); const W0 = w.clientWidth - ins.l - ins.r, H0 = w.clientHeight - ins.t - ins.b;
-  const dock = dockMode() && (lay === 'port' ? W0 / L.W * (L.H - 130) <= H0 - 150 || W0 < 560 : true) && Math.min(W0, H0) <= 620;
-  const dk = $('#dock'); let tx, ty;
-  if (dock && lay === 'port') {
-    const Heff = L.H - 130; k = Math.min(W0 / L.W, (H0 - 170) / Heff); tx = ins.l + Math.round((W0 - L.W * k) / 2); ty = ins.t;
-    const top = ty + Math.round(Heff * k); Object.assign(dk.style, { left: ins.l + 'px', top: top + 'px', width: W0 + 'px', height: (ins.t + H0 - top) + 'px' });
-  } else if (dock) {
-    const dw = Math.max(200, Math.min(300, W0 - Math.round(L.W * H0 / L.H))); k = Math.min((W0 - dw) / L.W, H0 / L.H); tx = ins.l; ty = ins.t + Math.round((H0 - L.H * k) / 2);
-    const left = tx + Math.round(L.W * k); Object.assign(dk.style, { left: left + 'px', top: ins.t + 'px', width: (ins.l + W0 - left) + 'px', height: H0 + 'px' });
-  } else { tx = Math.round((w.clientWidth - L.W * k) / 2); ty = Math.round((w.clientHeight - L.H * k) / 2); }
-  dk.hidden = !dock; dk.className = dock ? 'd-' + lay : '';
-  for (const id of ['menu', 'prompt']) { const e = $('#' + id); const home = dock ? dk : $('#hud'); if (e.parentNode !== home) home.appendChild(e); }
-  w.classList.toggle('docked', !!dock); S.docked = !!dock;
-  st.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + k + ')';
-  st.className = 'stage-' + lay;
+  const L = LAY[lay]; const k = Math.min(w.clientWidth / L.W, w.clientHeight / L.H); const st = $('#stage');
+  // the stage keeps its shape in the middle of the window; --ex / --ey say how far the window goes on beyond it, so the field and the corner panels reach the real edges
+  S.k = k; S.ex = Math.max(0, (w.clientWidth / k - L.W) / 2); S.ey = Math.max(0, (w.clientHeight / k - L.H) / 2);
+  st.style.width = L.W + 'px'; st.style.height = L.H + 'px'; st.style.setProperty('--ex', S.ex.toFixed(1) + 'px'); st.style.setProperty('--ey', S.ey.toFixed(1) + 'px');
+  st.style.transform = 'translate(' + (S.ex * k).toFixed(1) + 'px,' + (S.ey * k).toFixed(1) + 'px) scale(' + k.toFixed(5) + ')'; st.className = 'stage-' + lay;
   const changed = S.lay !== lay; S.lay = lay;
   const sc = $('#scene'); sc.style.perspective = L.D + 'px'; sc.style.perspectiveOrigin = L.cx + 'px ' + L.oy + 'px';
   const pn = $('#plane'); pn.style.left = (L.cx - L.BW / 2) + 'px'; pn.style.top = (L.hy - L.BH) + 'px'; pn.style.width = L.BW + 'px'; pn.style.height = L.BH + 'px'; pn.style.transform = 'rotateX(' + L.th + 'deg)';
-  const sky = $('#sky'); sky.style.setProperty('--hx', L.cx + 'px'); sky.style.setProperty('--hz', (prj(L, b3(L, 0, 0, 0))[1] - 6) + 'px');
-  const put = (el, r) => { if (!r) { el.style.display = 'none'; return; } el.style.display = ''; el.style.left = r[0] + 'px'; el.style.top = r[1] + 'px'; if (r[2]) el.style.width = r[2] + 'px'; if (r[3]) el.style.height = r[3] + 'px'; };
-  if (S.docked) { $('#prompt').style.cssText = ''; $('#menu').style.cssText = ''; put($('#side'), lay === 'land' ? [L.side[0], L.side[1], L.side[2], 440] : L.side); put($('#log'), lay === 'land' ? [L.log[0], 456, L.log[2], L.H - 464] : L.log); }
-  else { put($('#side'), L.side); put($('#prompt'), L.prompt); put($('#log'), L.log); }
-  for (const id of S.docked ? ['phase'] : ['phase', 'menu']) { const e = $('#' + id); const left = L[id][2] === 'l'; e.style.left = left ? L[id][0] + 'px' : 'auto'; e.style.right = left ? 'auto' : (L.W - L[id][0]) + 'px'; e.style.top = L[id][1] + 'px'; }
-  const cta = $('#cta'); if (L.cta) { cta.style.display = ''; cta.style.right = (L.W - L.cta[0]) + 'px'; cta.style.bottom = (L.H - L.cta[1]) + 'px'; } else cta.style.display = 'none';
-  $('#cutin').style.top = L.cut + 'px';
-  { const c = $('#clash'); if (L.clash) { c.style.display = ''; c.style.right = (L.W - L.clash[0]) + 'px'; c.style.top = L.clash[1] + 'px'; } else c.style.display = 'none'; }
-  if (S.snap) { buildZones(); if (changed) for (const k2 in S.els) S.els[k2].classList.add('nomove'); render(); if (changed) requestAnimationFrame(() => { for (const k2 in S.els) S.els[k2].classList.remove('nomove'); }); }
+  FXC.size(L);
+  if (S.snap) { buildZones(); S.jump = true; render(); S.jump = false; }
 }
-/* circle ornament of the play mat (drawn for this game after the look of a printed play mat): the circle's name runs around the ring, inside it a tick ring, four arcs and an eight-pointed star */
-function ringArt(letter) {
-  const nm = { V: 'VANGUARD CIRCLE', R: 'REAR-GUARD CIRCLE', G: 'GUARDIAN CIRCLE' }[letter]; const ring = (nm + '  ◆  ').repeat(3).trim().replace(/◆$/, '◆');
-  const stud = a => '<path class="z4" d="M100 1l5 7-5 7-5-7z" transform="rotate(' + a + ' 100 100)"/>';
-  const sq = (r, a) => '<rect class="z6" x="' + (100 - r) + '" y="' + (100 - r) + '" width="' + r * 2 + '" height="' + r * 2 + '" transform="rotate(' + a + ' 100 100)"/>';
-  return '<svg class="zart" viewBox="0 0 200 200" aria-hidden="true">'
-    + '<circle cx="100" cy="100" r="98" class="z1 o"/><circle cx="100" cy="100" r="80" class="z1"/>'
-    + '<path id="rp' + letter + '" d="M100 185A85 85 0 1 1 100.01 185" fill="none"/><text class="zr"><textPath href="#rp' + letter + '" textLength="530" lengthAdjust="spacing">' + ring + '</textPath></text>'
-    + '<circle cx="100" cy="100" r="75.5" class="z2" pathLength="120" stroke-dasharray=".5 1.5"/>'
-    + '<circle cx="100" cy="100" r="69" class="z3" pathLength="100" stroke-dasharray="19 6" transform="rotate(-34 100 100)"/>'
-    + sq(46, 0) + sq(46, 45) + '<circle cx="100" cy="100" r="46" class="z1"/>'
-    + (letter === 'V' ? sq(32, 22.5) + sq(32, 67.5) : '')
-    + stud(0) + stud(90) + stud(180) + stud(270)
-    + '<text x="100" y="102" class="zt" text-anchor="middle" dominant-baseline="central">' + letter + '</text></svg>';
+/* ---- the field: one picture per colour, plus the loose outer pieces of the circles, which turn very slowly ---- */
+function matColor() { const c = document.body.dataset.mat; return VGKit.FIELD[c] ? c : 'green'; }
+function wantMat() {
+  if (store.get('vg.matnat') === true) { const d = VG.DECKS[S.meta ? S.meta.decks[S.seat || 0] : S.decks[0]]; const n = d && VG.inspectDeck(d).nation; const k = Object.keys(VGKit.NATION_FIELD).find(x => n && String(n).includes(x)); if (k) return VGKit.NATION_FIELD[k]; }
+  const c = store.get('vg.matc'); return VGKit.FIELD[c] ? c : 'green';
 }
-/* the print under the zones: one half per fighter, the far half turned round */
-function matArt() {
-  const half = cls => { let s = ''; for (let i = -9; i <= 9; i++) s += '<path d="M640 -60L' + (640 + i * 150) + ' 560"/>';
-    return '<svg class="mprint ' + cls + '" viewBox="0 0 1280 500" preserveAspectRatio="none" aria-hidden="true"><g class="mr">' + s + '</g>'
-      + '<g class="mo"><circle cx="640" cy="164" r="330"/><circle cx="640" cy="164" r="316"/><circle cx="640" cy="164" r="420"/><path d="M640 -60L300 440H980Z"/><path d="M640 470L300 -30H980Z"/></g>'
-      + '<g class="mw"><path d="M0 500V330L150 500ZM1280 500V330L1130 500Z"/><path d="M0 300L176 500M0 270L203 500M1280 300L1104 500M1280 270L1077 500"/></g></svg><i class="mown ' + cls + '"></i>'; };
-  return half('far') + half('near');
+function applyMat() { const c = wantMat(); if (document.body.dataset.mat !== c) { document.body.dataset.mat = c; if (S.game && S.snap && S.lay) { buildZones(); render(); } } matButtons(); }
+function setMatColor(c) { if (!VGKit.FIELD[c]) return; store.set('vg.matc', c); store.set('vg.matnat', false); applyMat(); }
+function matButtons() {
+  for (const box of document.querySelectorAll('.mats')) {
+    if (!box.children.length) box.innerHTML = Object.entries(VGKit.FIELD).map(([k, f]) => '<button type="button" data-matc="' + k + '" aria-pressed="false"><span>' + f.n + '</span></button>').join('');
+    for (const b of box.children) { b.setAttribute('aria-pressed', String(b.dataset.matc === matColor())); if (box.offsetParent && !b.style.backgroundImage) { b.style.backgroundImage = 'url("' + VGKit.art('field/' + b.dataset.matc) + '")'; b.style.backgroundPosition = '30% 57%'; } }
+  }
+  const n = $('#matNat'); if (n) n.checked = store.get('vg.matnat') === true;
 }
 function buildZones() {
-  const L = LAY[S.lay]; let h = '<div class="mat">' + matArt() + '<i class="frame"></i><i class="mid"></i><i class="cn c0"></i><i class="cn c1"></i><i class="cn c2"></i><i class="cn c3"></i></div>';
-  // faint guide lines tie the six circles of each side together
-  for (const p of [0, 1]) { const C0 = L.circles; const ln = (a, b) => { const [x1, y1] = mirB(p, a), [x2, y2] = mirB(p, b); const hz = Math.abs(y1 - y2) < 1; h += '<i class="gl' + (hz ? '' : ' v') + '" style="left:' + Math.min(x1, x2) + 'px;top:' + Math.min(y1, y2) + 'px;' + (hz ? 'width:' + Math.abs(x1 - x2) : 'height:' + Math.abs(y1 - y2)) + 'px"></i>'; };
-    ln(C0.FL, C0.FR); ln(C0.BL, C0.BR); ln(C0.FL, C0.BL); ln(C0.V, C0.BC); ln(C0.FR, C0.BR); }
+  const L = LAY[S.lay]; const K = L.bk; let h = '';
+  const F = VGKit.FIELD[matColor()]; h += '<img class="fieldpic" alt="" src="' + VGKit.art('field/' + matColor()) + '" style="' + (K ? 'left:-545px;top:-204px;width:2634px;height:1635px' : 'left:' + (-L.BW * 0.9) + 'px;top:' + (-L.BH * 0.3) + 'px;width:' + L.BW * 2.8 + 'px;height:' + L.BH * 1.6 + 'px') + '">';
+  // the owner's own picture: one per half
+  h += '<i class="mown far" style="left:0;top:0;width:' + L.BW + 'px;height:' + L.BH / 2 + 'px"></i><i class="mown near" style="left:0;top:' + L.BH / 2 + 'px;width:' + L.BW + 'px;height:' + L.BH / 2 + 'px"></i>';
+  if (K) {
+    const ring = (x, y, R, c, i) => { const w = R * 2 * K; return '<img class="cring' + (i % 2 ? ' r' : '') + '" alt="" src="' + VGKit.circleRing(c, R) + '" style="left:' + (x - w / 2).toFixed(1) + 'px;top:' + (y - w / 2).toFixed(1) + 'px;width:' + w.toFixed(1) + 'px">'; };
+    for (const near of [false, true]) Object.entries(L.circles).forEach(([k, xy], i) => { if (k === 'V2') return; const q = near ? xy : [L.BW - xy[0], L.BH - xy[1]]; h += ring(q[0], q[1], k === 'V' ? 90 : 76, near ? F.r : F.far, i); });
+    h += ring(L.BW / 2, L.gc.y, 62, '#7f86ff', 0);
+  }
   const box = (cls, x, y, w, hh, attr, inner) => '<div class="zone ' + cls + '" style="left:' + (x - w / 2) + 'px;top:' + (y - hh / 2) + 'px;width:' + w + 'px;height:' + hh + 'px" ' + (attr || '') + '>' + (inner || '') + '</div>';
-  h += box('gcband', L.BW / 2, L.gc.y, L.gc.w + 200, L.gc.h, '', '<i class="gmark">' + ringArt('G') + '</i><span class="zl">GUARDIAN CIRCLE</span>');
+  h += box('gcband', L.BW / 2, L.gc.y, L.gc.w, L.gc.h, '', '');
   for (const p of [0, 1]) {
     const o = p === S.viewer ? '' : ' opp'; const at = 'data-p="' + p + '"';
-    for (const k in L.circles) { if (k === 'V2') continue; const [x, y] = mirB(p, L.circles[k]); h += box('circle' + (k === 'V' ? ' vc' : '') + o, x, y, L.cd, L.cd, at + ' data-k="' + k + '"', ringArt(k === 'V' ? 'V' : 'R') + (k === 'V' ? '<i class="sig"></i>' : '')); }
-    for (const [z, lb] of [['deck', 'DECK ZONE'], ['drop', 'DROP ZONE'], ['ride', 'RIDE DECK ZONE'], ['removed', 'REMOVED'], ['bind', 'BIND ZONE'], ['gauge', 'GAUGE'], ['prison', 'IN PRISON'], ['gzone', 'G ZONE'], ['memory', 'MEMORY'], ['mbox', 'MONSTER BOX']]) {
-      const [x, y] = mirB(p, L[z]); const s = L[z][2];
-      h += box('pile' + o, x, y, 100 * s + 12, 140 * s + 12, at + ' data-z="' + z + '" id="zn-' + p + '-' + z + '"', '<span class="zl">' + lb + '</span>');
+    for (const k in L.circles) { if (k === 'V2') continue; const [x, y] = mirB(p, L.circles[k]); const d = k === 'V' && L.cdv ? L.cdv : L.cd; h += box('circle' + (k === 'V' ? ' vc' : '') + o, x, y, d, d, at + ' data-k="' + k + '"', ''); }
+    for (const [z, lb] of [['deck', 'เด็ค'], ['drop', 'ดรอปโซน'], ['ride', 'ไรด์เด็ค'], ['bind', 'ไบนด์โซน']].concat(SMALL.map(z => [z, SMALL_NAME[z]]))) {
+      const sm = SMALL.includes(z); if (sm && K && S.slot[p][z] == null) continue;
+      const Z = zoneAt(L, p, z); const [x, y] = mirB(p, Z); const s = Z[2]; const m = sm ? 10 : 13;
+      h += box('pile' + (sm ? ' sm' : '') + o, x, y, 100 * s + m, 140 * s + m, at + ' data-z="' + z + '" id="zn-' + p + '-' + z + '" title="' + lb + '"', '');
     }
-    { const O = L.order; const w = 100 * O.s + O.step * 4 + 12; const [x, y] = mirB(p, [O.x + O.step * 2, O.y]); h += box('pile' + o, x, y, w, 140 * O.s + 12, at + ' data-z="order" id="zn-' + p + '-order"', '<span class="zl">ORDER ZONE</span>'); }
-    { const D = L.damage; const [x, y] = mirB(p, [D.x, D.y + D.step * 2.5]); h += box('pile dmg' + o, x, y, 140 * D.s + 14, D.step * 5 + 100 * D.s + 14, at + ' data-z="damage"', '<span class="zl">DAMAGE ZONE</span>'); }
+    { const O = L.order; const B = O.box || [O.x + O.step * 2, O.y, 100 * O.s + O.step * 4 + 12, 140 * O.s + 12]; const [x, y] = mirB(p, B); h += box('pile' + o, x, y, B[2], B[3], at + ' data-z="order" id="zn-' + p + '-order" title="ออเดอร์โซน"', ''); }
+    { const D = L.damage; const B = D.box || [D.x, D.y + D.step * 2.5, 140 * D.s + 14, D.step * 5 + 100 * D.s + 14]; const [x, y] = mirB(p, B); h += box('pile dmg' + o, x, y, B[2], B[3], at + ' data-z="damage" title="ดาเมจโซน"', ''); }
   }
-  $('#zones').innerHTML = h; $('#stage').classList.toggle('v1', S.viewer === 1);
-  // name plates (screen space): who, hand, energy, soul, damage pips
-  let pl = '';
-  for (const p of [0, 1]) { const at = p === S.viewer ? L.plate : L.oppPlate; pl += '<div class="plate' + (p === S.viewer ? ' me' : ' opp') + '" id="pl-' + p + '" style="left:' + at[0] + 'px;top:' + at[1] + 'px"></div>'; }
-  $('#plates').innerHTML = pl;
+  $('#zones').innerHTML = h;
+  $('#plates').innerHTML = [0, 1].map(p => '<div class="plate co ' + (p === S.viewer ? 'bl me' : 'tr opp') + '" id="pl-' + p + '"></div>').join('');
   for (const k in S.tags) { S.tags[k].remove(); delete S.tags[k]; }
-  $('#tags').innerHTML = '';
+  $('#tags').innerHTML = ''; S.atkKey = null;
 }
 function placements(sn) {
-  const L = LAY[S.lay]; const out = {};
-  const B = (p, xy, o) => { const b = mirB(p, xy); return Object.assign({ flat: true, bx: b[0], by: b[1], h: 2 }, o); };
+  const L = LAY[S.lay]; const land = !!L.bk; const out = {};
+  const B = (p, xy, o) => { const b = mirB(p, xy); const r = (o.r || 0) + (land && p !== S.viewer ? 180 : 0); return Object.assign({ flat: true, bx: b[0], by: b[1], h: 1 }, o, { r }); };
+  const vs = L.vs || L.cs;
   for (const p of [0, 1]) {
-    const P = sn.players[p]; const mine = p === S.viewer; const nS = Math.min(P.soul.length, 14);
-    for (const k in P.circles) { const iid = P.circles[k]; if (!iid) continue; out[iid] = B(p, L.circles[k], { s: L.cs, h: k === 'V' ? 3 + nS * 0.9 : 3, z: 110 }); }
-    P.soul.forEach((iid, i) => { const k = Math.min(i, 14); out[iid] = B(p, [L.circles.V[0] + 4 + k * 1.6, L.circles.V[1] + 3 + k * 1.2], { s: L.cs, h: 1 + k * 0.9, z: 60 + i, soul: true }); });
-    const H = mine ? L.hand : L.oppHand; const n = P.hand.length; const cw = 100 * H.s; const sg = mine ? 1 : -1;
-    const step = n > 1 ? Math.min(cw * 0.86, (H.w - cw) / (n - 1)) : 0; const x0 = H.x - step * (n - 1) / 2;
-    P.hand.forEach((iid, i) => { const u = n > 1 ? (i - (n - 1) / 2) / Math.max(n - 1, 5) : 0; out[iid] = { x: x0 + step * i, y: H.y + sg * u * u * (H.arc || 60) * H.s, s: H.s, r: sg * u * 18, zf: 4 + i * 0.5, z: 300 + i }; });
-    { const m = P.deck.length; P.deck.forEach((iid, i) => { out[iid] = B(p, L.deck, { s: L.deck[2], h: 1 + Math.min(m - 1 - i, 44) * 0.55, z: 90 - Math.min(i, 60) }); }); }
-    (P.heart || []).forEach((iid, i) => { const V = L.circles.V; out[iid] = B(p, [V[0] + 26 + i * 8, V[1] - 22], { s: 0.9, h: 0, z: 1 }); });   // the heart lies under the strode G unit
-    for (const z of ['drop', 'removed', 'bind', 'gauge', 'prison', 'gzone', 'memory', 'mbox']) (P[z] || []).forEach((iid, i) => { out[iid] = B(p, L[z], { s: L[z][2], h: 1 + Math.min(i, 44) * 0.45, z: 10 + Math.min(i, 80) }); });
-    { const m = P.ride.length; P.ride.forEach((iid, i) => { out[iid] = B(p, [L.ride[0] + i * 3, L.ride[1] - i * 2], { s: L.ride[2], h: 1 + (m - 1 - i) * 0.8, z: 40 - i }); }); }
-    P.crest.forEach(iid => { out[iid] = B(p, L.crest, { s: L.crest[2], h: 1, z: 5 }); });
-    (P.music || []).forEach((iid, i) => { const C0 = L.circles.BC; out[iid] = B(p, [C0[0] + 40 + i * 30, C0[1] - 34], { s: 0.46, h: 3, z: 62 + i }); });   // a played Music lies on the back row center circle
-    (P.arms || []).forEach((iid, i) => { const V = L.circles.V; out[iid] = B(p, [V[0] - 46 + i * 46, V[1] + (L.cd / 2) + 18], { s: 0.4, h: 2, z: 60 + i }); });   // armed cards lie at the foot of the vanguard circle
-    { const O = L.order; P.order.forEach((iid, i) => { out[iid] = B(p, [O.x + O.step * Math.min(i, 4), O.y], { s: O.s, h: 1 + i * 0.5, z: 20 + i }); }); }
-    { const D = L.damage; P.damage.forEach((iid, i) => { out[iid] = B(p, [D.x, D.y + D.step * Math.min(i, 5)], { s: D.s, r: 90, h: 1 + i * 0.6, z: 20 + i }); }); }
-    { const G = L.gc; const m = P.GC.length; P.GC.forEach((iid, i) => { out[iid] = { flat: true, bx: L.BW / 2 + (i - (m - 1) / 2) * Math.min(G.step, G.w / Math.max(m, 1)), by: G.y, h: 4 + i * 0.4, s: G.s, z: 400 + i }; }); }
-    P.trigger.forEach(iid => { out[iid] = { x: L.trigger[0], y: L.trigger[1], s: L.trigger[2], zf: 60, z: 800 }; });
+    const P = sn.players[p]; const mine = p === S.viewer;
+    for (const k in P.circles) { const iid = P.circles[k]; if (!iid) continue; out[iid] = B(p, L.circles[k], { s: k === 'V' ? vs : L.cs, h: 3, z: 110 }); }
+    P.soul.forEach((iid, i) => { out[iid] = B(p, [L.circles.V[0], L.circles.V[1]], { s: vs, h: 1, z: 60 + i, soul: true, under: true }); });
+    const n = P.hand.length;
+    if (land) {   // our hand: bottom centre, sunk by half until it is time to choose from it; the opponent's cards wait beyond the far edge (their number is on the plate)
+      if (mine) { const H = L.hand; const x0 = S.plateR || 668, x1 = 1160 + S.ex; const room = x1 - x0 - 110; const step = n > 1 ? Math.min(92, room / (n - 1)) : 0; const c = (x0 + x1) / 2; const sx = n > 1 && step * (n - 1) < 368 ? c - step * (n - 1) / 2 : x0 + 55; const y = (S.handUp ? H.up : H.y) + S.ey;
+        P.hand.forEach((iid, i) => { out[iid] = { x: sx + step * i, y, s: H.s, r: 0, z: 300 + i }; }); }
+      else P.hand.forEach((iid, i) => { out[iid] = { x: 800 + (i - (n - 1) / 2) * 60, y: -130 - S.ey, s: 0.8, r: 180, z: 300 + i }; });
+    } else {
+      const H = mine ? L.hand : L.oppHand; const cw = 100 * H.s; const sg = mine ? 1 : -1; const step = n > 1 ? Math.min(cw * 0.86, (H.w - cw) / (n - 1)) : 0; const x0 = H.x - step * (n - 1) / 2;
+      P.hand.forEach((iid, i) => { const u = n > 1 ? (i - (n - 1) / 2) / Math.max(n - 1, 5) : 0; out[iid] = { x: x0 + step * i, y: H.y + sg * u * u * (H.arc || 60) * H.s, s: H.s, r: sg * u * 18, z: 300 + i }; });
+    }
+    P.deck.forEach((iid, i) => { const k = Math.min(i, 3); out[iid] = B(p, [L.deck[0] + (mine ? 1 : -1) * k * 1.6, L.deck[1] + (mine ? 1 : -1) * k * 2.2], { s: L.deck[2], h: 4 - k, z: 90 - Math.min(i, 60), under: i > 3, edge: i > 0 && i < 4, pile: 'deck' }); });
+    (P.heart || []).forEach((iid, i) => { const V = L.circles.V; out[iid] = B(p, [V[0] + 26 + i * 8, V[1] - 22], { s: 0.9, h: 0.5, z: 1 }); });   // the heart lies under the strode G unit
+    for (const z of ['drop', 'bind'].concat(SMALL)) { const Z = P[z] || []; Z.forEach((iid, i) => { const top = Z.length - 1 - i; out[iid] = B(p, zoneAt(L, p, z), { s: zoneAt(L, p, z)[2], h: top ? 1 : 2, z: 10 + Math.min(i, 80), under: top > 1, pile: z }); }); }
+    { const m = P.ride.length; P.ride.forEach((iid, i) => { out[iid] = B(p, [L.ride[0], L.ride[1]], { s: L.ride[2], h: 1 + (m - 1 - i) * 0.4, z: 40 - i, under: i > 1 && i < m - 1, pile: 'ride' }); }); }
+    P.crest.forEach((iid, i) => { out[iid] = B(p, [L.crest[0] + i * 6, L.crest[1]], { s: L.crest[2], h: 1 + i * 0.4, z: 5 }); });
+    (P.music || []).forEach((iid, i) => { const C0 = L.circles.BC; out[iid] = B(p, [C0[0] + 40 + i * 30, C0[1] - 34], { s: 0.46, h: 5, z: 62 + i }); });   // a played Music lies on the back row center circle
+    (P.arms || []).forEach((iid, i) => { const V = L.circles.V; out[iid] = B(p, [V[0] - 66 + i * 132, V[1] + 52], { s: 0.4, h: 5, z: 60 + i }); });   // armed cards lie at the foot of the vanguard circle
+    { const O = L.order; const m = P.order.length; const st = Math.min(O.step, 100 / Math.max(1, m - 1)); P.order.forEach((iid, i) => { out[iid] = B(p, [O.x + st * i, O.y], { s: O.s, h: 1 + i * 0.4, z: 20 + i }); }); }
+    { const D = L.damage; const m = P.damage.length; const st = land ? Math.min(D.step, 66 / Math.max(1, m - 1)) : D.step; P.damage.forEach((iid, i) => { out[iid] = B(p, [D.x, D.y + st * (land ? i : Math.min(i, 5))], { s: D.s, r: 90, h: 1 + i * 0.4, z: 20 + i }); }); }
+    { const G = L.gc; const m = P.GC.length; P.GC.forEach((iid, i) => { out[iid] = { flat: true, bx: L.BW / 2 + (i - (m - 1) / 2) * Math.min(G.step, G.w / Math.max(m, 1)), by: G.y, h: 6 + i * 0.4, s: G.s, z: 400 + i, r: land && !mine ? 180 : 0 }; }); }
+    P.trigger.forEach(iid => { out[iid] = { x: L.trigger[0], y: L.trigger[1], s: L.trigger[2], z: 800 }; });
     // originalDress cards lie under their unit, fanned out a little so they can be seen and clicked
-    { const seen = {}; (P.dress || []).forEach(iid => { const h = sn.cards[iid] && sn.cards[iid].host; const hp = out[h]; if (!hp) return; const k = seen[h] = (seen[h] || 0) + 1; out[iid] = hp.flat ? Object.assign({}, hp, { bx: hp.bx + 5 * k, by: hp.by + 4.5 * k, h: Math.max(0.6, hp.h - 0.5 * k), z: hp.z - k, host: h }) : Object.assign({}, hp, { x: hp.x + 6 * k, y: hp.y + 5 * k, z: hp.z - k, host: h }); }); }
+    { const seen = {}; (P.dress || []).forEach(iid => { const h = sn.cards[iid] && sn.cards[iid].host; const hp = out[h]; if (!hp) return; const k = seen[h] = (seen[h] || 0) + 1; out[iid] = hp.flat ? Object.assign({}, hp, { bx: hp.bx + 6 * k, by: hp.by + 5 * k, h: Math.max(0.6, hp.h - 0.5 * k), z: hp.z - k, host: h }) : Object.assign({}, hp, { x: hp.x + 6 * k, y: hp.y + 5 * k, z: hp.z - k, host: h }); }); }
   }
   for (const k in out) { const p = out[k]; if (p.flat) { const q = b3(L, p.bx, p.by, p.h); const s = prj(L, q); p.q = q; p.x = s[0]; p.y = s[1]; p.k = s[2]; } else p.k = 1; }
   return out;
 }
-/* every card uses the same list of transform functions, so a card glides smoothly from the hand (upright) to the board (lying flat) */
-function tfOf(L, p) {
-  if (p.flat) return 'translate3d(' + p.q[0].toFixed(1) + 'px,' + p.q[1].toFixed(1) + 'px,' + p.q[2].toFixed(1) + 'px) rotateX(' + L.th + 'deg) rotateZ(' + (p.r || 0) + 'deg) scale(' + p.s + ')';
-  return 'translate3d(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px,' + (p.zf || 0) + 'px) rotateX(0deg) rotateZ(' + (p.r || 0).toFixed(1) + 'deg) scale(' + p.s + ')';
+/* ---- cards in motion ----
+   A pose is a place in stage space plus tilt, turn and size. Every pose writes the same list of transform functions, so a card can travel from the hand (upright) to the board (lying flat) without a jump. */
+const poseOf = (L, p) => (p.flat ? { x: p.q[0], y: p.q[1], z: p.q[2], rx: L.th, r: p.r || 0, s: p.s } : { x: p.x, y: p.y, z: 0, rx: 0, r: p.r || 0, s: p.s });
+const tfOf = q => 'translate3d(' + q.x.toFixed(2) + 'px,' + q.y.toFixed(2) + 'px,' + q.z.toFixed(2) + 'px) rotateX(' + q.rx.toFixed(2) + 'deg) rotateZ(' + q.r.toFixed(2) + 'deg) scale(' + q.s.toFixed(4) + ')';
+const mix = (a, b, k) => a + (b - a) * k; const lowMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.body.classList.contains('fx-off');
+function poseNow(el) { const j = el._j; if (!j) return el._q; const u = (performance.now() - j.t0) / j.ms; return u >= 1 ? el._q : j.at(Math.max(0, u)); }
+/* how: 0 = at once, 1 = a short slide, 2 = a journey in an arc; ghost = leaves four fading traces */
+function glide(el, to, how, ghost) {
+  const key = tfOf(to); if (el._k === key) return 0;
+  const from = how ? poseNow(el) : null; if (el._j) { el._j.an.cancel(); el._j = null; }
+  el._q = to; el._k = key; el.style.transform = key; if (!from) return 0;
+  const M = VGKit.M; const d = Math.hypot(from.x - to.x, from.y - to.y); let at, ms, fr;
+  if (how === 2 && d > 60) {
+    ms = (ghost ? 650 : 460) / S.speed; const P = [from.x, from.y], Q = [to.x, to.y];
+    at = u => { const f = M.fly(P, Q, u); return { x: f.x, y: f.y, z: mix(from.z, to.z, f.k), rx: mix(from.rx, to.rx, f.k), r: mix(from.r, to.r, f.k) + f.rot, s: mix(from.s, to.s, f.k) * f.scale }; };
+    fr = M.frames(1, 24, u => ({ transform: tfOf(at(u)) }));
+    if (ghost && !lowMotion()) for (let i = 4; i >= 1; i--) { const g = el.cloneNode(true); g.removeAttribute('data-iid'); g.className = 'card ghost' + (el.classList.contains('up') ? ' up' : ''); g.style.zIndex = ''; el.parentNode.insertBefore(g, el); g.animate(M.frames(1, 24, u => ({ transform: tfOf(at(u)), opacity: u > 0.96 ? 0 : 0.16 * (5 - i) / 4 })), { duration: ms, delay: i * 0.055 * ms, fill: 'backwards' }).onfinish = () => g.remove(); }
+    el._j = { at, ms, t0: performance.now(), an: el.animate(fr, { duration: ms }) };
+  } else {
+    ms = 260 / Math.min(S.speed, 2.5); at = u => { const k = M.easeOut(u, 3); return { x: mix(from.x, to.x, k), y: mix(from.y, to.y, k), z: mix(from.z, to.z, k), rx: mix(from.rx, to.rx, k), r: mix(from.r, to.r, k), s: mix(from.s, to.s, k) }; };
+    el._j = { at, ms, t0: performance.now(), an: el.animate([{ transform: tfOf(from) }, { transform: key }], { duration: ms, easing: 'cubic-bezier(.2, .8, .2, 1)' }) };
+  }
+  const j = el._j; j.an.onfinish = () => { if (el._j === j) el._j = null; }; return ms;
 }
 function faceVisible(c) {
   const all = S.mode === 'solo';
@@ -520,201 +582,229 @@ function marks() {
   if (d.iid && !m.cards[d.iid]) m.cards[d.iid] = 'hl';
   return m;
 }
+/* is the open question about cards in our hand? then the hand comes up */
+function handWanted(sn) {
+  const d = pendingForMe(); if (!d || S.picker) return false; if (S.src != null && sn.cards[S.src] && sn.cards[S.src].zone === 'hand') return true;
+  return ['mulligan', 'guard', 'cards', 'ride'].includes(d.kind) && d.options.some(o => o.iid != null && sn.cards[o.iid] && sn.cards[o.iid].zone === 'hand' && sn.cards[o.iid].owner === S.viewer);
+}
+const FIELDZ = { VC: 1, RC: 1, GC: 1 };
 function render() {
   const sn = S.snap; if (!sn) return;
-  const L = LAY[S.lay]; const pl = S.pl = placements(sn); const mk = marks(); const layer = $('#cards');
+  if (LAY[S.lay].bk && smallSlots(sn)) buildZones();
+  S.handUp = handWanted(sn); S.plateR = plateRight(sn);
+  const L = LAY[S.lay]; const pl = S.pl = placements(sn); const mk = marks(); const cf = $('#cfield'), ch = $('#chand'); const b = sn.battle; const src = S.src;
+  $('#cards').classList.toggle('pick', S.handUp); $('#cards').style.setProperty('--lift', S.handUp ? '-22px' : '-62px');
+  $('#stage').classList.toggle('fighting', sn.phase === 'battle' || !!b);
   for (const iid in sn.cards) {
     const c = sn.cards[iid]; const p = pl[iid]; if (!p) continue;
-    let el = S.els[iid];
-    if (!el) {
-      el = document.createElement('div'); el.className = 'card nomove'; el.dataset.iid = iid;
-      el.innerHTML = '<div class="in"><div class="cb"></div>' + faceHTML(C[c.no]) + '</div>';
-      // new cards (tokens) appear on the spot; everything else starts from its first known place
-      layer.appendChild(el); S.els[iid] = el;
-      requestAnimationFrame(() => el.classList.remove('nomove'));
-    }
-    const up = faceVisible(c); const onfield = c.zone === 'VC' || c.zone === 'RC' || c.zone === 'GC';
-    el.style.transform = tfOf(L, p);
-    el.style.zIndex = p.z;
-    const rest = p.soul ? !!(sn.cards[sn.players[c.owner].circles.V] || {}).rest : p.host ? !!(sn.cards[p.host] || {}).rest : c.rest;
-    let cls = 'card' + (p.flat ? ' flat' : '');
-    for (const k of ['nomove', 'flash', 'shake', 'lunge', 'struck']) if (el.classList.contains(k)) cls += ' ' + k;
-    cls += (up ? ' up' : '') + (rest ? ' rest' : '') + (c.locked ? ' locked' : '') + (c.offw && up ? ' offw' : '') + (onfield && up ? ' onfield' : '') + (c.zone === 'hand' ? ' inhand' : '') + (c.zone === 'gzone' ? ' gz' : '') + (c.zone === 'VC' ? ' vg' : '') + (c.zone === 'trigger' ? ' checking' : '') + (c.owner === S.viewer ? ' mine' : '');
+    let el = S.els[iid]; const born = !el;
+    if (born) { el = document.createElement('div'); el.dataset.iid = iid; el.innerHTML = '<div class="in"><div class="cb"></div>' + faceHTML(C[c.no]) + '</div>'; S.els[iid] = el; }   // new cards (tokens) appear on the spot
+    const home = p.flat ? cf : ch; if (el.parentNode !== home) home.appendChild(el);
+    const up = faceVisible(c); const onfield = !!FIELDZ[c.zone];
+    const moved = el._z !== c.zone || (c.zone === 'RC' && el._pos !== c.pos); const toField = onfield && moved && !born;
+    const ms = glide(el, poseOf(L, p), S.jump || born || (p.pile && !moved) ? 0 : moved ? 2 : 1, toField && el._z !== 'VC' && L.bk);
+    if (toField && ms && c.zone !== 'GC') landing(p, c.owner, ms, c.zone);
+    el._z = c.zone; el._pos = c.pos; el.style.zIndex = p.z;
+    const up2 = i => b && (i === b.attacker || i === b.booster);   // the two units of this attack are shown standing until the attack is over
+    const rest = up2(+iid) || (p.soul && up2(sn.players[c.owner].circles.V)) || (p.host && up2(p.host)) ? false : p.soul ? !!(sn.cards[sn.players[c.owner].circles.V] || {}).rest : p.host ? !!(sn.cards[p.host] || {}).rest : c.rest;
+    if (!!rest !== !!el._rest) { el._rest = rest; if (onfield && !S.jump && !born) { const back = /^B/.test(c.pos || ''); const M = VGKit.M; el.firstChild.animate(M.frames(0.95, 24, t => { const k = M.rest(t, back); return { transform: 'rotate(' + (rest ? 90 * (1 - k) : 90 * k).toFixed(2) + 'deg)' }; }), { duration: 950 / S.speed }); } }
+    let cls = 'card' + (p.flat ? ' flat' : '') + (up ? ' up' : '') + (rest ? ' rest' : '') + (c.locked ? ' locked' : '') + (c.offw && up ? ' offw' : '') + (onfield && up ? ' onfield' : '') + (c.zone === 'hand' ? ' inhand' : '') + (c.zone === 'gzone' ? ' gz' : '') + (c.zone === 'VC' ? ' vg' : '') + (c.zone === 'trigger' ? ' checking' : '') + (c.owner === S.viewer ? ' mine' : '') + (p.under ? ' under' : '') + (p.edge ? ' edge' : '');
+    if (b) cls += b.attacker === +iid ? ' at-f' : b.booster === +iid ? ' at-b' : b.target === +iid ? ' at-t' : '';
     if (mk.cards[iid]) cls += ' ' + mk.cards[iid];
+    if (S.asking === +iid) cls += ' asking';
     if (el.className !== cls) el.className = cls;
   }
   for (const iid in S.els) if (!sn.cards[iid]) { const el = S.els[iid]; el.classList.add('gone'); delete S.els[iid]; setTimeout(() => el.remove(), 320); }
   renderTags(sn, pl); renderPlates(sn); renderSoulBtn(sn);
-  // the selected card carries a small "read" button (its click is the action, so reading needs its own handle)
-  { const pk = $('#peek'); const q = S.src != null && sn.cards[S.src] && !S.picker ? pl[S.src] : null; if (q) { pk.hidden = false; pk.style.left = q.x + 'px'; pk.style.top = Math.max(26, q.y - 70 * (q.flat ? q.s * q.k : q.s) - 30) + 'px'; } else pk.hidden = true; }
-  for (const p of [0, 1]) for (const z of ['removed', 'bind', 'gauge', 'prison', 'gzone', 'memory', 'mbox']) { const e = document.getElementById('zn-' + p + '-' + z); if (e) e.hidden = !(sn.players[p][z] || []).length; }
   document.querySelectorAll('#zones .circle').forEach(e => e.classList.toggle('can', !!mk.circles[e.dataset.p + ':' + e.dataset.k]));
   document.querySelectorAll('#zones .pile[data-z]').forEach(e => e.classList.toggle('can', Object.keys(pileActs(+e.dataset.p, e.dataset.z)).length > 0));
-  renderBattle(sn, pl); renderPhase(sn); renderSwaps(); renderPrompt();
+  renderBattle(sn, pl); renderPhase(sn); renderSwaps(); renderPrompt(); renderClash(sn);
 }
 function fmtP(n) { return n >= 100000000 ? '100M+' : String(n); }
-/* power, shield and counters are drawn upright in screen space so they stay readable on the tilted board */
+/* power, critical, grade and counters are drawn upright over the tilted board, in the game's own numerals */
 function renderTags(sn, pl) {
-  const L = LAY[S.lay]; const box = $('#tags'); const live = {};
+  const L = LAY[S.lay]; const box = $('#tags'); const live = {}; const T = VGKit.TT, I = VGKit.I; const K = (L.bk || 0.82) * 0.86;
   const set = (key, x, y, k, html, cls) => {
-    let e = S.tags[key]; if (!e) { e = document.createElement('div'); e.dataset.h = ''; box.appendChild(e); S.tags[key] = e; }
-    live[key] = 1; if (e.className !== cls) e.className = cls;
-    e.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-50%) scale(' + k.toFixed(3) + ')';
+    let e = S.tags[key]; if (!e) { e = document.createElement('div'); e.dataset.h = ''; box.appendChild(e); S.tags[key] = e; e._n = 1; }
+    live[key] = 1; if (e.className !== cls) e.className = cls; const tf = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + k.toFixed(3) + ')';
+    if (e._tf !== tf) { const old = e._tf; e._tf = tf; e.style.transform = tf; if (old && !S.jump) e.animate([{ transform: old }, { transform: tf }], { duration: 260 / Math.min(S.speed, 2.5), easing: 'cubic-bezier(.2,.8,.2,1)' }); else if (e._n && !S.jump) e.animate([{ opacity: 0 }, { opacity: 0, offset: 0.7 }, { opacity: 1 }], { duration: 760 / S.speed }); e._n = 0; }
     if (e.dataset.h !== html) { e.innerHTML = html; e.dataset.h = html; }
   };
-  const b = sn.battle;
+  const svg = h => '<svg class="sv" width="10" height="10" aria-hidden="true">' + h + '</svg>'; const b = sn.battle;
+  const power = (txt, crit, s, col) => { const w = String(txt).length * s * 0.47; const x0 = -(w - s * 1.5) / 2; return svg('<g transform="translate(' + x0.toFixed(1) + ' ' + (-s * 0.5).toFixed(1) + ')">' + I.crit(-s * 1.62, s * 0.44, s * 0.62) + T(-s * 1.26, s * 0.76, s * 0.72, crit, { f: 'p', i: 0, c: '#ffc81e', w: 7 }) + I.sword(-s * 0.98, s * 0.16, s * 0.56) + T(-s * 0.36, s * 0.8, s, txt, { f: 'p', i: 0, c: col || '#ffe838', w: 8, sp: 0.5 }) + '</g>'); };
   for (const iid in sn.cards) {
-    const c = sn.cards[iid]; const p = pl[iid]; if (!p || !p.flat) continue;
-    if (!(c.zone === 'VC' || c.zone === 'RC' || c.zone === 'GC') || !faceVisible(c)) continue;
-    const d = C[c.no]; let h = '';
-    if (c.zone === 'GC') h = '<span class="shd">' + fmtP(c.shield) + '</span>';
-    else { h = '<span class="pw' + (c.power > d.power ? ' up' : c.power < d.power ? ' dn' : '') + '">' + fmtP(c.power) + '</span>'; if (c.crit > 1) h += '<span class="cr">★' + c.crit + '</span>'; }
-    let f = '';
-    if (b && b.attacker === +iid) f += '<b class="w">ATTACK</b>';
-    if (b && b.booster === +iid) f += '<b>BOOST</b>';
-    if (c.cantAttack) f += '<b class="w">โจมตีไม่ได้</b>';
-    if (c.cantBeHit) f += '<b class="g">ไม่ถูกโจมตีโดน</b>';
-    const s = bscr(p.bx, p.by + (c.rest ? 54 : 72) * p.s, p.h);
-    set('c' + iid, s[0], s[1], Math.max(0.74, Math.min(1, s[2] * 1.04)), '<span class="row">' + h + '</span>' + (f ? '<span class="fl">' + f + '</span>' : ''), 'tg st' + (c.owner === S.viewer ? '' : ' opp'));
+    const c = sn.cards[iid]; const p = pl[iid]; if (!p || !p.flat || !FIELDZ[c.zone] || !faceVisible(c)) continue;
+    const d = C[c.no]; const me = c.owner === S.viewer; const sg = me ? 1 : -1; const V = c.zone === 'VC';
+    if (c.zone === 'GC') { const s = bscr(p.bx, p.by + 62, p.h); set('c' + iid, s[0], s[1], K * s[2], svg(I.shield(-52, -17, 30) + T(-16, 15, 36, fmtP(c.shield), { f: 'p', i: 0, c: '#dff0ff', w: 8 })), 'tg'); continue; }
+    let f = ''; if (c.cantAttack) f += '<b class="w">โจมตีไม่ได้</b>'; if (c.cantBeHit) f += '<b class="g">ไม่ถูกโจมตีโดน</b>';
+    const s = bscr(p.bx, p.by + sg * (V ? 78 : 73), p.h); set('c' + iid, s[0], s[1], K * s[2], power(fmtP(c.power), c.crit, V ? 42 : 38, c.power < d.power ? '#ff9d8a' : '') + (f ? '<span class="fl">' + f + '</span>' : ''), 'tg');
+    const g = bscr(p.bx - sg * 54, p.by + sg * 5, p.h); set('g' + iid, g[0], g[1], K * g[2], svg(I.grade(0, 0, d.grade == null ? '' : c.grade != null ? c.grade : d.grade, me ? '#b01822' : '#1c5fc0', 0.9)), 'tg');
+    if (b && b.booster === +iid) { const q = bscr(p.bx, p.by - sg * 92, p.h); set('b' + iid, q[0], q[1], K * q[2], svg(me ? I.boost(0, 0, 1.05) : '<g transform="rotate(180)">' + I.boost(0, 0, 1.05) + '</g>'), 'tg'); }
   }
+  /* names and counts of the piles, beside their slot */
   for (const p of [0, 1]) {
-    const P = sn.players[p];
-    const cnt = (z, xy, s, h) => { const n = (P[z] || []).length; if (!n && z !== 'deck' && z !== 'drop') return; const q = scrOf(p, [xy[0] + 44 * s, xy[1] - 62 * s], h); set('n' + p + z, q[0], q[1], Math.max(0.7, q[2]), String(n), 'tg cn' + (z === 'deck' && n <= 5 ? ' low' : '')); };
-    cnt('deck', L.deck, L.deck[2], 2 + Math.min(P.deck.length, 44) * 0.55); cnt('drop', L.drop, L.drop[2], 2 + Math.min(P.drop.length, 44) * 0.45);
-    cnt('ride', L.ride, L.ride[2], 4); cnt('removed', L.removed, L.removed[2], 2); cnt('bind', L.bind, L.bind[2], 2); cnt('gauge', L.gauge, L.gauge[2], 2); cnt('prison', L.prison, L.prison[2], 2); cnt('gzone', L.gzone, L.gzone[2], 2); cnt('memory', L.memory, L.memory[2], 2); cnt('mbox', L.mbox, L.mbox[2], 2);
-    cnt('order', [L.order.x + L.order.step * 4, L.order.y], L.order.s, 2);
+    const P = sn.players[p]; const me = p === S.viewer; const num = (key, xy, dx, dy, lb, n, low) => { const q = mirB(p, xy); const s = bscr(q[0] + dx, q[1] + dy, 5); set('n' + p + key, s[0], s[1], K * 1.06 * s[2], svg(T(0, -10, 21, lb, { a: 'middle', w: 5 }) + T(2, 24, 40, n, { a: 'middle', w: 7, c: low ? '#ff8a7a' : '#fff' })), 'tg'); };
+    num('deck', L.deck, 42, 44, 'DECK', P.deck.length, P.deck.length <= 5);
+    if (!L.bk) { if (P.drop.length) num('drop', L.drop, 30, 30, 'DROP', P.drop.length); continue; }
+    if (P.drop.length) num('drop', L.drop, 42, 44, 'DROP', P.drop.length); if (P.bind.length) num('bind', L.bind, 42, 44, 'BIND', P.bind.length); if (P.ride.length) num('ride', L.ride, 42, 44, 'RIDE', P.ride.length);
+    const wide = (key, x, y, lb, n) => { const s = bscr(x, y, 5); set('n' + p + key, s[0], s[1], K * 1.06 * s[2], svg(T(-20, 6, 23, lb, { a: 'end', w: 5 }) + T(0, 12, 40, n, { a: 'middle', w: 6 })), 'tg'); };
+    if (P.damage.length) { if (me) wide('dmg', 188, 952, 'DAMAGE', P.damage.length); else num('dmg', [L.damage.box[0], L.damage.box[1]], 82, 6, 'DAMAGE', P.damage.length); }
+    if (P.order.length) { if (me) wide('ord', 160, 698, 'ORDER', P.order.length); else num('ord', [L.order.box[0], L.order.box[1]], 112, 10, 'ORDER', P.order.length); }
+    for (const z of SMALL) { const n = (P[z] || []).length; if (n) num(z, zoneAt(L, p, z), 10, 24, SMALL_NAME[z], n); }
+    if (P.crest.length) { const q = mirB(p, [L.crestBox[0], L.crestBox[1]]); const s = bscr(q[0] + 8, q[1], 5); const e = P.energy; let h = ''; if (e > 3) h = I.orb(10, 0, 17) + T(34, 14, 40, e, { f: 'p', i: 0, c: '#ffe838', w: 8 }); else for (let i = 0; i < e; i++) h += I.orb(i * 27 - 6, 0, 14); set('en' + p, s[0], s[1], K * 1.1 * s[2], svg(h), 'tg'); }
   }
   // markers lying on circles (Dragontree, Infinity Eyes…): a small plate at the corner of the circle
   if (sn.markers && sn.markers.length) {
     const by = {}; for (const m of sn.markers) { const key = m.p + m.k; (by[key] = by[key] || { p: m.p, k: m.k, n: {} }).n[m.name] = (by[key].n[m.name] || 0) + 1; }
-    for (const key in by) { const e = by[key]; const xy = L.circles[e.k]; if (!xy) continue; const q = scrOf(e.p, [xy[0] - 30, xy[1] - 52], 6); set('m' + key, q[0], q[1], Math.max(0.72, q[2]), Object.entries(e.n).map(([nm, n]) => '<b>◆ ' + esc(nm) + (n > 1 ? ' ×' + n : '') + '</b>').join(''), 'tg mkr'); }
+    for (const key in by) { const e = by[key]; const xy = L.circles[e.k]; if (!xy) continue; const q = scrOf(e.p, [xy[0], xy[1] - 78], 6); set('m' + key, q[0], q[1] - 26, Math.max(0.8, q[2]), '<span class="fl">' + Object.entries(e.n).map(([nm, n]) => '<b class="g">' + esc(nm) + (n > 1 ? ' ×' + n : '') + '</b>').join('') + '</span>', 'tg'); }
   }
   for (const k in S.tags) if (!live[k]) { S.tags[k].remove(); delete S.tags[k]; }
 }
-/* fighter gauges: seat badge, name, the six damage cells (the "life bar" of this game), counters and the energy bar */
+/* fighter plates in the corners: vanguard picture, deck name, and one bar with damage, deck, hand, soul and whatever else this deck really uses */
+function plateCells(sn, p) {
+  const P = sn.players[p]; const c = [['DAMAGE', P.damage.length + ' / 6', 192], ['deck', P.deck.length, 112], ['hand', P.hand.length, 112]]; if (p === S.viewer) c.push(['SOUL', P.soul.length, 120]);
+  if ((P.gauge || []).length) c.push(['GAUGE', P.gauge.length, 130]); if ((P.gzone || []).length) c.push(['G', P.gzone.length, 90]); return c;
+}
+function plateRight(sn) { const w = plateCells(sn, S.viewer).reduce((s, c) => s + c[2] + 8, 0); return Math.max(668, 104 + w * 0.92 + 30); }
+function plateName(P, p) { const n = String(P.deckName || '').replace(/\s*\(.*\)\s*$/, ''); return S.mode === 'online' ? P.name : S.mode === 'solo' ? P.name + '  ' + n : n || P.name; }
 function renderPlates(sn) {
+  const T = VGKit.TT, I = VGKit.I;
   for (const p of [0, 1]) {
-    const P = sn.players[p]; const e = document.getElementById('pl-' + p); if (!e) continue;
-    const dm = P.damage.length; let pips = ''; for (let i = 0; i < 6; i++) pips += '<i class="' + (i < dm ? 'on' : '') + '"></i>';
-    const h = '<div class="pl-id" aria-hidden="true"><b>' + (p + 1) + '</b><small>P</small></div><div class="pl-main">'
-      + '<div class="pl-n"><b>' + esc(P.name) + '</b><span>' + esc(P.deckName) + '</span>' + (sn.turnNo && sn.first === p ? '<em>เริ่มก่อน</em>' : '') + '</div>'
-      + '<div class="pl-dmg' + (dm >= 5 ? ' hot' : dm >= 4 ? ' warn' : '') + '" title="ดาเมจ ' + dm + '/6"><span class="dm">' + pips + '</span><strong>' + dm + '<small>/6</small></strong></div>'
-      + '<div class="pl-s"><span class="hd">มือ <b>' + P.hand.length + '</b></span><span class="dkc' + (P.deck.length <= 5 ? ' low' : '') + '">เด็ค <b>' + P.deck.length + '</b></span>'
-      + '<button type="button" class="so" data-p="' + p + '" data-z="soul" title="ดูการ์ดในโซล">โซล <b>' + P.soul.length + '</b></button><span class="dr">ดรอป <b>' + P.drop.length + '</b></span>'
-      + (P.crest.length ? '<span class="en" title="เอเนอร์จี ' + P.energy + '/10">EN <b>' + P.energy + '</b><i class="enb"><u style="width:' + (P.energy * 10) + '%"></u></i></span>' : '') + '</div>'
-      + (P.effects.length ? '<div class="pl-fx">' + P.effects.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>' : '') + '</div>';
-    e.classList.toggle('turn', sn.active === p && !!sn.turnNo);
-    if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; }
+    const P = sn.players[p]; const e = document.getElementById('pl-' + p); if (!e) continue; const me = p === S.viewer; const c = me ? '#c2183a' : '#565d69', bx = me ? '#6d1a24' : '#2c3036'; const hot = P.damage.length >= 5;
+    const cells = plateCells(sn, p); let x = 0, row = '', hits = ''; const total = cells.reduce((s, q) => s + q[2] + 8, -8); const k = me ? 0.92 : 1; const ox = me ? 104 : 1494 - total, oy = me ? 847 : 15;
+    for (const [lb, v, w] of cells) {
+      row += '<g transform="translate(' + x + ' 0)"><path d="M0 0h' + w + 'v40h' + -w + 'Z" fill="' + bx + '" fill-opacity=".9"/><path d="M0 0h' + w + 'v17h' + -w + 'Z" fill="#fff" fill-opacity=".07"/>'
+        + (lb === 'deck' ? '<g transform="translate(26 20) scale(1.15)">' + I.deck() + '</g>' : lb === 'hand' ? '<g transform="translate(28 20) scale(1.1)">' + I.hand() + '</g>' : T(10, 28, 23, lb, { i: 0, w: 4 })) + (lb === 'DAMAGE' ? T(118, 32, 35, v, { w: 4, c: hot ? '#ffb0a4' : '#fff' }) : T(w - 18, 32, 35, v, { w: 4, a: 'end', c: lb === 'deck' && v <= 5 ? '#ffb0a4' : '#fff' })) + '</g>';
+      const z = { DAMAGE: 'damage', SOUL: 'soul', GAUGE: 'gauge', G: 'gzone' }[lb]; if (z) hits += '<button type="button" class="hit" data-p="' + p + '" data-z="' + z + '" title="ดูการ์ดในช่องนี้" aria-label="' + ({ damage: 'ดูดาเมจโซน', soul: 'ดูโซล', gauge: 'ดูเกจ', gzone: 'ดู G โซน' }[z]) + '" style="left:' + (ox + x * k).toFixed(0) + 'px;top:' + oy + 'px;width:' + (w * k).toFixed(0) + 'px;height:' + 40 * k + 'px"></button>';
+      x += w + 8;
+    }
+    const vg = sn.cards[P.circles.V]; const end = ox + total * k; const nm = esc(plateName(P, p));
+    const art = me ? '<path d="M60 824H480L512 846H60Z" fill="' + c + '"/><path d="M60 838H' + (end + 28) + 'L' + end + ' 890H60Z" fill="#060709" fill-opacity=".92"/><path d="M' + (end - 38) + ' 838l22 8" stroke="#8a919c" stroke-width="2" fill="none"/><path d="M60 892H' + end + '" stroke="' + c + '" stroke-width="5"/>' + T(108, 814, 23, nm, { f: 'm', i: 0, w: 5 })
+      : '<path d="M' + (ox - 32) + ' 8H1560V60H' + (ox - 6) + 'Z" fill="#060709" fill-opacity=".9"/><path d="M' + (ox - 32) + ' 6H1560" stroke="#8a919c" stroke-width="5"/><path d="M' + (ox + 18) + ' 64H1560" stroke="' + c + '" stroke-width="8"/>' + T(1494, 94, 23, nm, { f: 'm', i: 0, w: 5, a: 'end' });
+    const at = me ? 'left:14px;top:806px' : 'left:1508px;top:14px';
+    const h = '<svg class="sv" width="10" height="10" role="img" aria-label="' + nm + ' ดาเมจ ' + P.damage.length + ' จาก 6 เด็ค ' + P.deck.length + ' มือ ' + P.hand.length + ' โซล ' + P.soul.length + '">' + art + '<g transform="translate(' + ox + ' ' + oy + ') scale(' + k + ')">' + row + '</g></svg>'
+      + '<div class="ring" style="' + at + '"></div><div class="pic" style="' + at + '">' + (vg ? staticCard(vg.no, faceVisible(vg)) : '') + '</div>' + hits
+      + (P.effects.length ? '<p class="pfx">' + P.effects.map(x => '<span>' + esc(x) + '</span>').join('') + '</p>' : '');
+    if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; e.style.setProperty('--pc', c); }
   }
-  // the table takes the colour of the fighter whose turn it is
-  const st = $('#stage'); const mine = sn.active === S.viewer; st.classList.toggle('turn-me', !!sn.turnNo && mine); st.classList.toggle('turn-opp', !!sn.turnNo && !mine);
-  renderClash(sn);
 }
-/* the numbers of the battle that is being fought, large, at the side of the table */
+/* the two numbers of this attack, large, at the right; the last line says what is still missing */
 function renderClash(sn) {
-  const el = $('#clash'); const b = sn.battle; const a = b && sn.cards[b.attacker], t = b && sn.cards[b.target];
-  if (!b || !a || !t) { if (!el.hidden) { el.hidden = true; el.dataset.h = ''; } return; }
-  const hit = b.atk >= b.dfn; const diff = Math.abs(b.atk - b.dfn); const top = Math.max(b.atk, b.dfn, 1); const mineAtk = a.owner === S.viewer;
-  const need = hit ? Math.ceil((b.atk - b.dfn + 1) / 5000) * 5000 : 0;
-  const h = '<p class="cl-t">แบทเทิล</p>'
-    + '<div class="cl-row atk' + (mineAtk ? ' me' : ' opp') + '"><span>' + esc(dn(C[a.no])) + (b.booster && sn.cards[b.booster] ? ' <i>+ บูสต์</i>' : '') + '</span><b>' + fmtP(b.atk) + (a.crit > 1 ? '<small>★' + a.crit + '</small>' : '') + '</b><em><u style="width:' + (b.atk / top * 100).toFixed(1) + '%"></u></em></div>'
-    + '<div class="cl-vs">' + (hit ? '▼' : '✕') + '</div>'
-    + '<div class="cl-row dfn' + (mineAtk ? ' opp' : ' me') + '"><span>' + esc(dn(C[t.no])) + '</span><b>' + fmtP(b.dfn) + '</b><em><u style="width:' + (b.dfn / top * 100).toFixed(1) + '%"></u></em></div>'
-    + '<p class="cl-r ' + (hit ? 'hit' : 'safe') + '">' + (hit ? 'โจมตีโดน' + (need ? ' · กันได้ถ้าชิลด์ +' + fmtP(need) : '') : 'กันได้ · เกิน ' + fmtP(diff)) + '</p>';
-  if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
-  el.hidden = false;
+  const el = $('#clash'); let b = sn.battle; if (!b && S.src != null) { const q = pendingForMe(); const t = q && q.kind === 'attack' ? aimed(sn, q) : null; if (t && sn.cards[S.src]) b = { attacker: S.src, target: t, atk: sn.cards[S.src].power, dfn: sn.cards[t].power }; } const a = b && sn.cards[b.attacker], t = b && sn.cards[b.target]; const T = VGKit.TT, I = VGKit.I;
+  if (!b || !a || !t) { if (el.dataset.h) { el.innerHTML = ''; el.dataset.h = ''; } return; }
+  const d = pendingForMe(); let add = 0; if (d && d.kind === 'guard') for (const i of S.picks) add += shieldOf(d.options[i].iid) || 0;
+  const dfn = b.dfn + add; const gs = sn.players[0].GC.length + sn.players[1].GC.length + (add ? 1 : 0); const res = S.result && S.result.k === b.attacker + ':' + S.game.battleNo ? S.result : null;
+  const need = Math.ceil((b.atk - dfn + 1) / 5000) * 5000; const line = res ? (res.hit ? (gs ? 'การ์ดไม่พอ' : 'ไม่การ์ด') : gs ? 'การ์ดสำเร็จ' : 'โจมตีไม่โดน') : need > 0 ? 'ต้องใช้โล่ ' + fmtP(need) : gs ? 'การ์ดสำเร็จ' : 'พลังไม่ถึง';
+  const h = VGKit.sv('<g transform="translate(1306 112) scale(.735)"><path d="M40 0H400V96H0Z" fill="#07080b" fill-opacity=".9"/><path d="M42 0H400V9H36L30 22H22Z" fill="#e0222c"/><path d="M-4 96H400V88H60L50 96Z" fill="#e0222c"/>' + I.shield(48, 20, 54) + T(372, 78, 66, fmtP(dfn), { f: 'p', a: 'end', w: 9, c: 'url(#sil)' })
+    + '<path d="M8 150H400V250H60L20 218H8Z" fill="#07080b" fill-opacity=".9"/><path d="M8 144H400v7H8ZM60 246H400v7H66Z" fill="#dfe2e7"/>' + I.sword(52, 176, 50) + T(372, 230, 66, fmtP(b.atk), { f: 'p', a: 'end', w: 9, c: 'url(#yel)' })
+    + '<path d="M190 146v-26l58 -32 58 32v26Z" fill="#ff7a14" fill-opacity=".92"/><path d="M206 134l42 -22 42 22M206 146l42 -22 42 22" stroke="#ffd23c" stroke-width="6" fill="none"/>'
+    + '<path d="M70 258H400V304H92Z" fill="#07080b" fill-opacity=".88"/>' + T(100, 290, 24, line, { f: 'm', i: 0, w: 4 }) + I.crit(326, 281, 30) + T(352, 295, 40, a.crit, { f: 'p', i: 0, w: 7, c: '#ffe838' }) + '</g>');
+  if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; el.setAttribute('role', 'status'); el.setAttribute('aria-label', 'โจมตี ' + b.atk + ' รับ ' + dfn + ' ' + line); }
 }
+/* the target an attack would go to right now: the one pointed at, else the vanguard */
+function aimed(sn, d) { const o = d.options.filter(x => x.a === 'attack' && x.iid === S.src); const x = o.find(q => q.target === S.aim) || o.find(q => (sn.cards[q.target] || {}).zone === 'VC') || o[0]; return x ? x.target : null; }
+/* rings round attacker, booster and target, and the lines and arrows from one to the other, lying on the board */
 function renderBattle(sn, pl) {
-  const fx = $('#fx'); const L = LAY[S.lay]; const b = sn.battle;
-  fx.setAttribute('viewBox', '0 0 ' + L.W + ' ' + L.H);
-  if (!b || !pl[b.attacker] || !pl[b.target]) { if (fx.dataset.k) { const g = fx.querySelector('.bt'); if (g) g.remove(); fx.dataset.k = ''; } return; }
-  const a = pl[b.attacker], t = pl[b.target]; const hit = b.atk >= b.dfn; const key = b.attacker + '>' + b.target + '@' + S.viewer + S.lay;
-  const dx = t.x - a.x, dy = t.y - a.y; const len = Math.hypot(dx, dy) || 1; const ux = dx / len, uy = dy / len;
-  const x1 = a.x + ux * 46 * a.k, y1 = a.y + uy * 46 * a.k, x2 = t.x - ux * 52 * t.k, y2 = t.y - uy * 52 * t.k;
-  const mx = (x1 + x2) / 2 - uy * 26, my = (y1 + y2) / 2 + ux * 26 - 18;
-  const vs = fmtP(b.atk) + (hit ? '  ▶  ' : '  ✕  ') + fmtP(b.dfn);
-  if (fx.dataset.k === key) { const tx = fx.querySelector('.vs text'); if (tx && tx.textContent !== vs) { tx.textContent = vs; fx.querySelector('.vs').setAttribute('class', 'vs' + (hit ? ' hit' : ' safe')); } return; }
-  const old = fx.querySelector('.bt'); if (old) old.remove();
-  const path = 'M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + 'Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1);
-  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'bt');
-  g.innerHTML = '<path class="beam glow" d="' + path + '" pathLength="100"/><path class="beam core" d="' + path + '" pathLength="100"/>'
-    + '<g class="ret" transform="translate(' + t.x.toFixed(1) + ',' + t.y.toFixed(1) + ') scale(' + t.k.toFixed(2) + ')"><circle r="62"/><circle r="44"/><path d="M-78 0h26M52 0h26M0-78v26M0 52v26"/></g>'
-    + '<g class="vs' + (hit ? ' hit' : ' safe') + '" transform="translate(' + ((x1 + x2) / 2).toFixed(1) + ',' + ((y1 + y2) / 2 - 8).toFixed(1) + ')"><rect x="-104" y="-19" width="208" height="38" rx="19"/><text x="0" y="7" text-anchor="middle">' + vs + '</text></g>';
-  fx.appendChild(g); fx.dataset.k = key;
+  const el = $('#atk'); const L = LAY[S.lay]; const b = sn.battle; const d = pendingForMe(); let at = null;
+  if (b && pl[b.attacker] && pl[b.target]) at = { f: b.attacker, b: b.booster, t: b.target, g: sn.players[0].GC.length + sn.players[1].GC.length > 0 };
+  else if (d && d.kind === 'attack' && S.src && pl[S.src]) at = { f: S.src, b: null, t: aimed(sn, d) };
+  const key = at ? [at.f, at.b, at.t, at.g, S.viewer, S.lay, pl[at.f].bx].join() : ''; if (S.atkKey === key) return; S.atkKey = key; el.classList.remove('off');
+  if (!at || !pl[at.f].flat) { el.innerHTML = ''; return; }
+  const K = L.bk || 0.85; const F = VGKit.FX; let h = '';
+  const ring = (p, R, c, sd, rev) => { const w = R * 1.1 * 2 * K; return '<img class="sp' + (rev ? ' r' : '') + '" alt="" src="' + VGKit.simg('fr' + R + c, [-R * 1.1, -R * 1.1, R * 2.2, R * 2.2].join(' '), () => F.ring(R, c, sd, 20)) + '" style="left:' + (p.bx - w / 2) + 'px;top:' + (p.by - w / 2) + 'px;width:' + w + 'px">'; };
+  const spike = (p, c) => { const R = 135, w = R * 2 * K; return '<img alt="" src="' + VGKit.simg('sp' + c, [-R, -R, R * 2, R * 2].join(' '), () => F.spike(88, c)) + '" style="left:' + (p.bx - w / 2) + 'px;top:' + (p.by - w / 2) + 'px;width:' + w + 'px">'; };
+  const f = pl[at.f], t = at.t && pl[at.t], bo = at.b && pl[at.b];
+  h += spike(f, '#ff9ad6') + ring(f, 130, '#ff8ad0', 2, 1); if (bo) h += ring(bo, 96, '#ffe34d', 6); if (t) h += spike(t, '#ff3b30') + ring(t, 130, '#ff4a3a', 4);
+  if (t) {
+    const dx = t.bx - f.bx, dy = t.by - f.by, len = Math.hypot(dx, dy), ang = Math.atan2(dx, -dy) * 180 / Math.PI; const lw = 150 * K;
+    h += '<div class="aim" style="left:' + f.bx + 'px;top:' + f.by + 'px;transform:rotate(' + ang.toFixed(2) + 'deg)"><img alt="" src="' + VGKit.simg('bd' + Math.round(len), '-75 ' + -len / K + ' 150 ' + len / K, () => F.bundle(len / K)) + '" style="left:' + -lw / 2 + 'px;top:' + -len + 'px;width:' + lw + 'px;height:' + len + 'px">';
+    if (!at.g) [[0.36, 40, 0.75], [0.495, 38, 0.38], [0.62, 36, 0]].forEach(([u, w, dl], i) => { const s = w * 2.3 * K; h += '<img class="ch" alt="" style="animation-delay:' + (-dl) + 's;left:' + -s / 2 + 'px;top:' + (-len * u - s * 0.45) + 'px;width:' + s + 'px" src="' + VGKit.simg('ch' + w, [-w * 1.15, -w * 0.25, w * 2.3, w * 1.4].join(' '), () => '<defs><linearGradient id="or2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb52a"/><stop offset="1" stop-color="#ff7a0a"/></linearGradient></defs>' + F.chev(0, w, 1)) + '">'; });
+    h += '</div>';
+  }
+  el.innerHTML = h; el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 / S.speed, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
+const PH_BIG = { mulligan: 'READY', stand: 'STAND', draw: 'DRAW', ride: 'RIDE', main: 'MAIN', battle: 'BATTLE', end: 'END' };
 function renderPhase(sn) {
-  const h = '<div class="turn"><small>เทิร์น</small><b>' + sn.turnNo + '</b><span>' + esc(sn.players[sn.active].name) + '</span></div><ol>' + PHASES.map(([k, lb]) => '<li class="' + (sn.phase === k ? 'on' : '') + '">' + lb + '</li>').join('') + '</ol>';
+  const T = VGKit.TT; const mine = sn.active === S.viewer || !sn.turnNo; const word = PH_BIG[sn.phase] || String(sn.phase || '').toUpperCase(); const c = mine ? '#ff1478' : '#5a7396', dk = mine ? '#4a1c50' : '#222a38', ln = mine ? '#b064b8' : '#7f92b0'; const wd = Math.max(372, 52 + word.length * 55 - 10);
+  const h = VGKit.sv('<defs><filter id="phb" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="16"/></filter><filter id="phb2" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="6"/></filter></defs><path d="M-30 18H372L348 74H-30Z" fill="' + dk + '" fill-opacity=".86"/><path d="M-30 34H60l14 14H180M380 30H240l-12 12M-30 62H30" stroke="' + ln + '" stroke-width="2" fill="none" opacity=".6"/><path d="M-30 84H' + (wd - 72) + 'L' + (wd - 12) + ' 100V150L' + (wd - 122) + ' 176H-30Z" fill="' + c + '" filter="url(#phb)"/><path d="M-30 172H30l14 -14H190l12 -11H' + (wd + 52) + '" stroke="' + c + '" stroke-width="13" fill="none" filter="url(#phb2)"/><path d="M-30 172H30l14 -14H190l12 -11H' + (wd + 52) + 'M-30 160H18l8 -9" stroke="#fff" stroke-width="4.5" fill="none"/><circle cx="' + (wd + 54) + '" cy="147" r="7" fill="#fff"/>'
+    + (sn.turnNo ? (mine ? T(96, 46, 25, 'YOUR', { i: 0, w: 4 }) + T(128, 68, 25, 'TURN', { i: 0, w: 4 }) : T(46, 46, 25, 'OPPONENT', { i: 0, w: 4 }) + T(128, 68, 25, 'TURN', { i: 0, w: 4 })) + T(206, 67, 58, sn.turnNo, { f: 't', i: 0, w: 8, c: 'url(#sil)' }) : T(96, 60, 27, 'STAND BY', { i: 0, w: 4 })) + T(52, 142, 82, word, { f: 'h', w: 12, c: 'url(#sil)', sp: -1 }));
   const e = $('#phase'); if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; }
+  const no = sn.phase === 'battle' && S.game && S.game.battleNo ? S.game.battleNo : 0; const n = no ? VGKit.sv('<path d="M-30 0H262l-20 40H-30Z" fill="#6a7078" fill-opacity=".62"/>' + T(30, 27, 24, 'โจมตีครั้งที่', { f: 'm', w: 6 }) + T(196, 37, 48, no, { f: 't', i: 0, w: 8, c: 'url(#sil)' })) : '';
+  const q = $('#atkno'); if (q.dataset.h !== n) { q.innerHTML = n; q.dataset.h = n; }
 }
-/* the soul lies under the vanguard where it cannot be clicked: a button at the corner of the vanguard circle opens it */
+/* the soul lies under the vanguard where it cannot be clicked: the flame at the corner of the vanguard shows how many and opens it */
 function renderSoulBtn(sn) {
-  const L = LAY[S.lay]; let h = '';
-  for (const p of [0, 1]) { const n = sn.players[p].soul.length; if (!n) continue; const v = L.circles.V; const q = scrOf(p, [v[0] + L.cd / 2 + 4, v[1] + L.cd / 2 - 20], 5); h += '<button type="button" data-z="soul" data-p="' + p + '" title="ดูการ์ดในโซล" aria-label="ดูการ์ดในโซล ' + n + ' ใบ" style="left:' + q[0].toFixed(0) + 'px;top:' + q[1].toFixed(0) + 'px">โซล <b>' + n + '</b></button>'; }
+  const L = LAY[S.lay]; let h = ''; const K = (L.bk || 0.82) * 0.86;
+  for (const p of [0, 1]) { const n = sn.players[p].soul.length; if (!n) continue; const v = L.circles.V; const me = p === S.viewer; const q = scrOf(p, me ? [v[0] + 60, v[1] - 66] : [v[0] + 60, v[1] - 64], 5); h += '<button type="button" data-z="soul" data-p="' + p + '" title="ดูการ์ดในโซล" aria-label="ดูการ์ดในโซล ' + n + ' ใบ" style="left:' + q[0].toFixed(0) + 'px;top:' + q[1].toFixed(0) + 'px">' + VGKit.sv(VGKit.I.soul(0, 0, n, (K * q[2]).toFixed(3))) + '</button>'; }
   const e = $('#soulb'); if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; }
 }
 function renderSwaps() {
   const d = pendingForMe(); const L = LAY[S.lay]; let h = '';
   if (d && d.kind === 'main' && !S.picker) d.options.forEach((o, i) => {
     if (o.a !== 'move') return;
-    if (o.row) { const a = L.circles[o.row[0]], b = L.circles[o.row[1]]; const q = scrOf(d.player, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (o.row[0] === 'FL' ? L.cd / 2 + 14 : 0)], 4); h += '<button type="button" data-i="' + i + '" title="สลับตำแหน่งในแถวเดียวกัน" aria-label="สลับตำแหน่งในแถวเดียวกัน" style="left:' + q[0].toFixed(0) + 'px;top:' + q[1].toFixed(0) + 'px">⇆</button>'; return; }
+    if (o.row) { const a = L.circles[o.row[0]], b = L.circles[o.row[1]]; const q = scrOf(d.player, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + (o.row[0] === 'FL' ? L.cd / 2 + 14 : 0)], 4); h += '<button type="button" data-i="' + i + '" title="สลับตำแหน่งในแถวเดียวกัน" aria-label="สลับตำแหน่งในแถวเดียวกัน" style="left:' + q[0].toFixed(0) + 'px;top:' + q[1].toFixed(0) + 'px">' + VGKit.li('swapx', 22) + '</button>'; return; }
     const f = L.circles[o.col === 'L' ? 'FL' : 'FR'], bk = L.circles[o.col === 'L' ? 'BL' : 'BR'];
-    const q = scrOf(d.player, [f[0] + (o.col === 'L' ? -1 : 1) * (L.cd / 2 + 22), (f[1] + bk[1]) / 2], 4);
-    h += '<button type="button" data-i="' + i + '" title="สลับแถวหน้า/หลัง" aria-label="สลับแถวหน้าและแถวหลัง" style="left:' + q[0].toFixed(0) + 'px;top:' + q[1].toFixed(0) + 'px">⇅</button>';
+    const q = scrOf(d.player, [f[0] + (o.col === 'L' ? -1 : 1) * (L.cd / 2 + 16), (f[1] + bk[1]) / 2], 4);
+    h += '<button type="button" data-i="' + i + '" title="สลับแถวหน้ากับแถวหลัง" aria-label="สลับแถวหน้ากับแถวหลัง" style="left:' + q[0].toFixed(0) + 'px;top:' + q[1].toFixed(0) + 'px">' + VGKit.li('swap', 22) + '</button>';
   });
   const e = $('#swaps'); if (e.dataset.h !== h) { e.innerHTML = h; e.dataset.h = h; }
 }
 function shieldOf(iid) { return S.game.guardShield(S.game.cards[iid]); }
 function guardBad(d) { return !!S.game.guardBadSel(d, [...S.picks]); }
+/* rules that limit this guard; the numbers themselves are in the panel at the right */
+function guardRule(d) { return d.handMin > 1 ? 'จากมือต้องคอล' + (d.handNs ? 'การ์ดที่ไม่ใช่เซนทิเนล' : '') + 'ครั้งละ ' + d.handMin + ' ใบขึ้นไป' + (d.handDg ? ' เกรดไม่ซ้ำกัน' : '') : ''; }
 function guardInfo(d) {
   let add = 0; for (const i of S.picks) add += shieldOf(d.options[i].iid);
-  const total = d.dfn + add; const hit = d.atk >= total;
-  const lim = d.handMin > 1 ? ' · <b>จากมือต้องคอล' + (d.handNs ? 'การ์ดที่ไม่ใช่เซนทิเนล' : '') + 'ครั้งละ ' + d.handMin + ' ใบขึ้นไป' + (d.handDg ? ' เกรดไม่ซ้ำกัน' : '') + '</b>' : '';
-  return lim.slice(3) + (lim ? ' · ' : '') + 'โจมตี <b>' + fmtP(d.atk) + '</b> · ป้องกัน <b>' + fmtP(total) + '</b>' + (add ? ' (ชิลด์ที่เลือก +' + add + ')' : '') + ' → ' + (hit ? 'ยังโดน ต้องการชิลด์อีก <b>' + (d.atk - total + 5000 - ((d.atk - total) % 5000)) + '</b>' : '<b>กันได้</b>');
+  const total = d.dfn + add; const hit = d.atk >= total; const lim = guardRule(d);
+  return (lim ? '<b>' + lim + '</b> ' : '') + 'โจมตี <b>' + fmtP(d.atk) + '</b> ป้องกัน <b>' + fmtP(total) + '</b>' + (add ? ' (โล่ที่เลือก +' + add + ')' : '') + ' ' + (hit ? 'ยังโดน ต้องใช้โล่อีก <b>' + (d.atk - total + 5000 - ((d.atk - total) % 5000)) + '</b>' : '<b>การ์ดสำเร็จ</b>');
 }
 function renderPrompt() {
   const el = $('#prompt'); const g = S.game; if (!g) return;
-  const d = g.pending; let t = '', s = '', btn = [];
+  const d = g.pending; let t = '', s = '', btn = [], key = 'Space', man = '';
   const B = (label, attr, cls) => '<button type="button" class="btn ' + (cls || '') + '" ' + attr + '>' + esc(label) + '</button>';
   if (g.over) { t = 'จบไฟท์'; }
-  else if (S.busy || !d) { t = '…'; }
-  else if (!canAnswer(d)) { t = S.mode === 'online' ? (S.sending ? 'กำลังส่ง…' : 'รอ ' + g.players[d.player].name + '…') : 'บอทกำลังคิด…'; }
+  else if (S.busy || !d) { t = ''; }
+  else if (!canAnswer(d)) { t = S.mode === 'online' ? (S.sending ? 'กำลังส่ง' : 'รอ ' + g.players[d.player].name) : 'บอทกำลังคิด'; }
   else if (S.picker) { t = d.title || ''; s = 'เลือกในหน้าต่างที่เปิดอยู่'; btn.push(B('เปิดหน้าต่างเลือกการ์ด', 'data-do="reopen"', 'pri')); }
   else {
-    const who = S.mode === 'solo' ? '[' + g.players[d.player].name + '] ' : '';
-    t = who + (d.title || '');
     const n = S.picks.size;
     switch (d.kind) {
       case 'main': {
-        s = S.src ? 'คลิกเซอร์เคิลที่เรืองแสงเพื่อคอล (คอลทับยูนิทเดิมได้)' : 'คลิกการ์ดในมือแล้วคลิกเซอร์เคิลเพื่อคอล · ⇅ สลับแถว';
+        const c = S.src != null && S.snap.cards[S.src]; t = c ? (d.options.some(o => o.a === 'call' && o.iid === S.src) ? 'เลือกช่องที่จะคอล' : 'ใช้การ์ดใบนี้') : 'เลือกการ์ดที่จะใช้';
         d.options.forEach((o, i) => {
-          if (o.a === 'act') btn.push(B('ACT · ' + dshort(C[S.snap.cards[o.iid].no]) + ': ' + o.label, 'data-i="' + i + '"', 'act sm'));
+          if (o.a === 'act') btn.push(B(dshort(C[S.snap.cards[o.iid].no]) + ': ' + o.label, 'data-i="' + i + '"', 'act sm'));
           if (o.a === 'order' && o.iid === S.src) btn.push(B('เพลย์ออเดอร์นี้', 'data-i="' + i + '"', 'act'));
           if (o.a === 'varm' && o.iid === S.src) btn.push(B('อาร์มให้แวนการ์ด (Völundr)', 'data-i="' + i + '"', 'act'));
-          if (o.a === 'next') btn.push(B(g.turnNo === 1 ? 'จบเทิร์น' : 'เข้าแบทเทิลเฟส', 'data-i="' + i + '"', 'pri'));
+          if (o.a === 'next') btn.push(B(g.turnNo === 1 ? 'จบเทิร์น' : 'เข้าแบทเทิล', 'data-i="' + i + '"', 'pri'));
         });
         break;
       }
-      case 'attack': s = S.src ? 'คลิกเป้าหมายที่เรืองแสงสีแดง' : 'คลิกยูนิทแถวหน้าของคุณ แล้วคลิกเป้าหมาย'; d.options.forEach((o, i) => { if (o.a === 'end') btn.push(B('จบเทิร์น', 'data-i="' + i + '"', 'pri')); }); break;
-      case 'ride': s = 'คลิกการ์ดที่เรืองแสง (มือหรือไรด์เด็ค)'; d.options.forEach((o, i) => { if (o.a === 'skip') btn.push(B('ไม่ไรด์', 'data-i="' + i + '"')); else if (o.a === 'rideDeck') btn.push(B('ไรด์จากไรด์เด็ค: ' + dn(C[S.snap.cards[o.iid].no]), 'data-i="' + i + '"', 'pri')); }); break;
-      case 'guard': s = guardInfo(d); btn.push(B(n ? 'การ์ด (' + n + ' ใบ)' : 'ไม่การ์ด', 'data-do="confirm"' + (guardBad(d) ? ' disabled' : ''), 'pri')); break;
-      case 'mulligan': s = 'คลิกการ์ดในมือที่ต้องการเปลี่ยน'; btn.push(B(n ? 'เปลี่ยน ' + n + ' ใบ' : 'ไม่เปลี่ยน', 'data-do="confirm"', 'pri')); break;
-      case 'cards': s = d.min === d.max ? 'เลือก ' + d.min + ' ใบ' : 'เลือก ' + d.min + '–' + d.max + ' ใบ'; if (!(d.min === 1 && d.max === 1)) btn.push(B(n ? 'ยืนยัน (' + n + ')' : (d.min === 0 ? 'ไม่เลือก' : 'ยืนยัน'), 'data-do="confirm"' + (n < d.min || n > d.max ? ' disabled' : ''), 'pri')); break;
-      case 'circle': s = 'คลิกเซอร์เคิลที่เรืองแสง (คอลทับยูนิทเดิมได้)'; if (d.min === 0) btn.push(B('ข้าม', 'data-do="skip"')); break;
-      default: s = d.sub || ''; { const pi = d.prefer ? Math.max(0, d.options.findIndex(o => o.id === d.prefer)) : 0; d.options.forEach((o, i) => btn.push(B(o.label, 'data-i="' + i + '"', i === pi ? 'pri' : ''))); }   // d.prefer: the recommended answer is the highlighted one
+      case 'attack': {   // with an attacker chosen the main button attacks the vanguard; ending the turn is then a choice of its own, so Space can never end it by accident
+        t = S.src ? 'เลือกเป้าหมาย' : d.options.some(o => o.a === 'attack') ? 'เลือกยูนิทที่จะโจมตี' : 'ไม่มียูนิทที่โจมตีได้'; const vt = S.src ? d.options.findIndex(o => o.a === 'attack' && o.iid === S.src && (S.snap.cards[o.target] || {}).zone === 'VC') : -1;
+        if (vt >= 0) btn.push(B('โจมตี', 'data-i="' + vt + '"', 'pri'));
+        d.options.forEach((o, i) => { if (o.a === 'end') btn.push(B('จบเทิร์น', 'data-i="' + i + '" data-end="1"', vt >= 0 ? '' : 'pri')); }); break;
+      }
+      case 'ride': t = 'เลือกการ์ดที่จะไรด์'; d.options.forEach((o, i) => { if (o.a === 'skip') btn.push(B('ข้ามไรด์', 'data-i="' + i + '"')); else if (o.a === 'rideDeck') btn.push(B('ไรด์จากไรด์เด็ค', 'data-i="' + i + '" title="' + esc(dn(C[S.snap.cards[o.iid].no])) + '"', 'pri')); }); if (!btn.some(x => x.includes(' pri"'))) btn = btn.map(x => x.replace('class="btn "', 'class="btn pri"')); break;
+      case 'guard': t = 'เลือกการ์ดที่จะกัน'; s = guardRule(d); btn.push(B(n ? 'การ์ด ' + n + ' ใบ' : 'ไม่การ์ด', 'data-do="confirm"' + (guardBad(d) ? ' disabled' : ''), 'pri')); break;
+      case 'mulligan': t = 'เลือกการ์ดที่จะเปลี่ยน'; btn.push(B(n ? 'เปลี่ยน ' + n + ' ใบ' : 'ไม่เปลี่ยน', 'data-do="confirm"', 'pri')); break;
+      case 'cards': t = d.min === d.max ? 'เลือก ' + d.min + ' ใบ' : 'เลือก ' + d.min + ' ถึง ' + d.max + ' ใบ'; s = d.title || ''; if (!(d.min === 1 && d.max === 1)) btn.push(B(n ? 'ยืนยัน ' + n + ' ใบ' : (d.min === 0 ? 'ไม่เลือก' : 'ยืนยัน'), 'data-do="confirm"' + (n < d.min || n > d.max ? ' disabled' : ''), 'pri')); break;
+      case 'circle': t = 'เลือกช่องที่จะคอล'; s = d.title || ''; if (d.min === 0) btn.push(B('ข้าม', 'data-do="skip"')); break;
+      default: t = d.title || ''; s = d.sub || ''; { const pi = d.prefer ? Math.max(0, d.options.findIndex(o => o.id === d.prefer)) : 0; d.options.forEach((o, i) => btn.push(B(o.label, 'data-i="' + i + '"', i === pi ? 'pri' : ''))); }   // d.prefer: the recommended answer is the highlighted one
     }
+    if (S.mode === 'solo' && t) t = g.players[d.player].name + ' ' + t;
   }
-  if (d && d.man && !g.over && !S.busy && canAnswer(d) && !S.picker) btn.push(B('✋ ทำเอง', 'data-do="manual" title="ทำตามข้อความการ์ดด้วยมือ สำหรับสกิลที่ยังไม่ออโต้"', 'sm man'));
+  if (d && d.man && !g.over && !S.busy && canAnswer(d) && !S.picker) man = '<button type="button" class="btn sm man" data-do="manual" title="ทำตามข้อความการ์ดด้วยมือ สำหรับสกิลที่ยังไม่ออโต้">' + VGKit.key('M') + 'ทำเอง</button>';
   const live = !!pendingForMe();
-  // a decision about a skill (use it? which option?) is shown as a large panel over the board; the card it belongs to glows
+  // a decision about a skill (use it? which option?) is asked in a panel over the board; the card it belongs to glows
   const ask = live && !S.picker && !!d && !['main', 'attack', 'ride', 'guard', 'mulligan', 'cards', 'circle'].includes(d.kind);
   el.className = (live ? 'live' : '') + (ask ? ' ask' : '');
-  for (const k in S.els) S.els[k].classList.toggle('asking', ask && d.iid != null && +k === d.iid);
+  S.asking = ask && d.iid != null ? d.iid : null; for (const k in S.els) S.els[k].classList.toggle('asking', +k === S.asking);
   t = shownText(t); s = shownText(s);
-  const h = '<div class="pt">' + esc(t) + '</div>' + (s ? '<div class="ps">' + (d && d.kind === 'guard' && live && !S.picker ? s : esc(s)) + '</div>' : '') + (btn.length ? '<div class="pb">' + btn.join('') + '</div>' : '');
+  const h = '<div class="pc"><p class="pt">' + esc(t) + '</p>' + (s ? '<p class="ps">' + esc(s) + '</p>' : '') + (btn.length ? '<div class="pb">' + btn.join('') + '</div>' : '') + '</div>' + man;
   if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
-  const pri = live && !S.picker ? el.querySelector('.btn.pri:not([disabled])') : null; const cta = $('#cta');
-  el.classList.toggle('cta-on', !!pri && !ask && S.lay === 'land' && !S.docked);   // the big button shows the main answer; the box does not repeat it
-  cta.hidden = !pri || ask; if (pri) cta.textContent = pri.textContent;
+  const pri = live && !S.picker ? el.querySelector('.btn.pri') : null; const cta = $('#cta');
+  cta.hidden = !pri || ask; if (pri) { const x = VGKit.key(key) + '<span>' + esc(pri.textContent) + '</span>'; if (cta.dataset.h !== x) { cta.innerHTML = x; cta.dataset.h = x; } cta.disabled = pri.disabled; }
+  const m = el.querySelector('.man'); if (m) m.style.right = ($('#mUndo').hidden ? 0 : $('#mUndo').offsetWidth + 4) + 'px';
 }
 
 /* ================= detail panel ================= */
@@ -751,52 +841,174 @@ function showDetail(no, iid) {
   $('#detail').innerHTML = S.lay === 'port' ? '<div class="dcol">' + head + text + more + '</div>' : '<div class="dtop"><div class="dprev">' + staticCard(no, true) + '</div><div class="dinfo">' + head + '</div></div>' + text + more;
   $('#detail').dataset.no = no; $('#detail').dataset.iid = iid || '';
 }
-/* ================= card window: click a card → a large window with its face, numbers and skills ================= */
+/* ================= reading a card: a page of its own, the same one in a fight and while building a deck ================= */
 const CW = { no: null, iid: null, foot: null };
-function openCard(no, iid, o) {
-  const q = detailParts(no, iid); if (!q) return; const d = q.d; const m = $('#cardwin'); const was = !m.hidden;
-  CW.no = no; CW.iid = iid || null; CW.foot = (o && o.foot) || null; CW.act = (o && o.act) || null; CW.back = was ? CW.back : document.activeElement;
-  const where = q.c ? ({ VC: 'แวนการ์ด', RC: 'เรียร์การ์ด', GC: 'การ์เดี้ยน', hand: 'ในมือ', drop: 'ดรอปโซน', soul: 'โซล', damage: 'ดาเมจโซน', bind: 'ไบนด์โซน', order: 'ออเดอร์โซน', deck: 'เด็ค', ride: 'ไรด์เด็ค', crest: 'เครสต์', removed: 'นอกเกม', dress: 'originalDress', gauge: 'เกจ', prison: 'ถูกขังในพริซัน', gzone: 'G โซน', memory: 'เมมโมรี่', mbox: 'Monster BOX', heart: 'ฮาร์ท (ใต้ G ยูนิท)', arms: 'อาร์มอยู่บน VC', music: 'มิวสิกบน RC แถวหลังกลาง', trigger: 'กำลังเช็ค' }[q.c.zone] || '') : '';
-  m.innerHTML = '<div class="cw" role="dialog" aria-modal="true" aria-label="' + esc(dn(d)) + '">'
-    + '<button type="button" class="cw-x" data-cwclose="1" aria-label="ปิด">✕</button>'
-    + '<div class="cw-face">' + staticCard(no, true) + (where ? '<span class="cw-where">' + where + (q.c && q.c.owner != null && S.snap ? ' · ' + esc(S.snap.players[q.c.owner].name) : '') + '</span>' : '') + '</div>'
-    + '<div class="cw-body"><p class="cw-eye">' + esc(q.sub) + '</p><h2>' + esc(dn(d)) + tagOf(d) + '</h2>' + (dj(d) ? '<p class="cw-jp">' + esc(dj(d)) + '</p>' : '')
-    + '<div class="cw-stats">' + q.chips.map(x => '<b>' + esc(x) + '</b>').join('') + q.now + '</div>'
-    + '<div class="cw-text">' + q.text + '</div>'
-    + '<div class="cw-foot">' + (CW.foot ? CW.foot(no) : '')
-    + (q.c && q.c.zone === 'VC' && S.snap ? '<button type="button" class="btn" data-cwzone="soul" data-p="' + q.c.owner + '"' + (S.snap.players[q.c.owner].soul.length ? '' : ' disabled') + '>ดูโซล (' + S.snap.players[q.c.owner].soul.length + ' ใบ)</button>' : '')
-    + (q.c && q.c.dress && q.c.dress.length ? '<button type="button" class="btn" data-cwzone="dress">ดู originalDress (' + q.c.dress.length + ' ใบ)</button>' : '')
-    + '<button type="button" class="btn pri" data-cwclose="1">ปิด</button></div></div></div>';
-  m.hidden = false; if (!was) Sfx.open();
-  const x = m.querySelector('.cw-x'); if (x) x.focus();
+const ZONE_TH = { VC: 'แวนการ์ด', RC: 'เรียร์การ์ด', GC: 'การ์เดี้ยน', hand: 'ในมือ', drop: 'ดรอปโซน', soul: 'โซล', damage: 'ดาเมจโซน', bind: 'ไบนด์โซน', order: 'ออเดอร์โซน', deck: 'เด็ค', ride: 'ไรด์เด็ค', crest: 'เครสต์', removed: 'นอกเกม', dress: 'originalDress', gauge: 'เกจ', prison: 'ถูกขังในพริซัน', gzone: 'G โซน', memory: 'เมมโมรี่', mbox: 'Monster BOX', heart: 'ฮาร์ท (ใต้ G ยูนิท)', arms: 'อาร์มอยู่บน VC', music: 'มิวสิกบน RC แถวหลังกลาง', trigger: 'กำลังเช็ค' };
+/* where a skill works, in words */
+function whereTH(z) {
+  if (!z) return ''; const one = x => { x = x.trim(); const m = /^(VC|RC|GC)\b\s*(.*)$/.exec(x); return m ? ({ VC: 'แวนการ์ด', RC: 'เรียร์การ์ด', GC: 'การ์เดี้ยน' }[m[1]] + (m[2] ? ' ' + m[2] : '')) : { 'ดรอป': 'ดรอปโซน', 'มือ': 'ในมือ' }[x] || x; };
+  return z.split('/').map(one).join(' หรือ ');
 }
-function closeCard() { const m = $('#cardwin'); if (m.hidden) return; m.hidden = true; m.innerHTML = ''; Sfx.close(); const b = CW.back; CW.back = null; CW.foot = null; CW.act = null; if (b && b.focus && document.contains(b)) b.focus(); }
-/* ================= effects ================= */
+/* results worth seeing first: numbers added, cards drawn, token names. Only marks words that are there; never changes them */
+function boldText(t) {
+  return esc(t).replace(/(?:พลัง|คริติคอล|ไดรฟ์|ชิลด์)(?:\/(?:พลัง|คริติคอล|ไดรฟ์|ชิลด์))*\s?[+\u2212-]\s?\d[\d,]*M?/g, '<b>$&</b>').replace(/จั่ว(?:การ์ด)?\s?\d+\s?ใบ/g, '<b>$&</b>').replace(/([A-Z][\w'’-]*(?: [A-Z][\w'’-]*)*)(?= โทเคน)/g, '<b>$1</b>');
+}
+const COSTS = [[/^เคาน์เตอร์บลาสต์ (\d+)$/, 'CB'], [/^โซลบลาสต์ (\d+)$/, 'SB'], [/^เอเนอร์จีบลาสต์ (\d+)$/, 'EB'], [/^ทิ้งการ์ด (\d+) ใบ จากมือ$/, 'DISC'], [/^เรสต์ยูนิทนี้$/, 'REST']];
+function costHTML(t) {
+  const parts = t.split(/ \+ | · /).map(x => x.trim()); let known = false;
+  const h = parts.map(x => { for (const [re, k] of COSTS) { const m = re.exec(x); if (m) { known = true; const n = +(m[1] || 1); return VGKit.COST[k].repeat(k === 'REST' ? 1 : Math.min(n, 5)) + '<span>' + esc(x) + '</span>'; } } return '<span>' + esc(x) + '</span>'; });
+  return { h: h.join('<i class="pl">+</i>'), known };
+}
+/* one line of card text → its kind, place, limit, moment, cost and effect; whatever cannot be told apart for certain stays together in the effect */
+function skillParts(t) {
+  const m = /^(AUTO|ACT|CONT)\s*(?:\(([^)]*)\))?\s*([^:]*):\s*([\s\S]*)$/.exec(t); if (!m) return null;
+  const o = { kind: m[1], where: whereTH(m[2]), limit: m[3].trim().replace(/^1\/เทิร์น$/, 'เทิร์นละ 1 ครั้ง').replace(/^1\/ไฟท์$/, 'ไฟท์ละ 1 ครั้ง'), when: '', cost: '', body: m[4].trim() };
+  let c = /^([\s\S]*?)\[([^\[\]]+)\]\s*→\s*([\s\S]+)$/.exec(o.body); let pre = null;
+  if (c && !/→/.test(c[1])) { pre = c[1].trim(); if (/^เมื่อ/.test(pre) && !/[,;]/.test(pre) && pre.length < 110 && !/ (จ่าย|จะ)/.test(pre)) o.when = pre; else if (pre) return o; o.cost = c[2]; o.body = c[3]; return o; }
+  c = /^(เมื่อ[^→\[\],;]{3,100}?)\s+((?:เคาน์เตอร์บลาสต์|โซลบลาสต์|เอเนอร์จีบลาสต์) \d+(?: \+ (?:เคาน์เตอร์บลาสต์|โซลบลาสต์|เอเนอร์จีบลาสต์) \d+)*)\s*→\s*([\s\S]+)$/.exec(o.body); if (c && !/ (จ่าย|จะ)/.test(c[1])) { o.when = c[1]; o.cost = c[2]; o.body = c[3]; return o; }
+  c = /^([^→\[\]]{3,80}?)\s*→\s*([\s\S]+)$/.exec(o.body); if (c && costHTML(c[1]).h && c[1].split(/ \+ | · /).every(x => COSTS.some(([re]) => re.test(x.trim())))) { o.cost = c[1]; o.body = c[2]; }
+  return o;
+}
+/* names are two lines at most: the first in silver, the part after the comma in gold; the size follows the longer line */
+let measure = null;
+function nameSVG(n) {
+  const i = n.indexOf(', '); let a = i > 0 ? n.slice(0, i) : n, b = i > 0 ? n.slice(i + 2) : ''; const M = measure || (measure = document.createElement('canvas').getContext('2d')); M.font = 'italic 800 60px PH, MT, "Yu Gothic UI", Meiryo, sans-serif'; const w = x => M.measureText(x).width - 1.2 * x.length;
+  if (!b && w(a) > 700) { const sp = a.split(/([ \u3000])/); let best = null; for (let k = 1; k < sp.length; k += 2) { const l = sp.slice(0, k).join(''), r = sp.slice(k + 1).join(''); const mx = Math.max(w(l), w(r)); if (r && (!best || mx < best[0])) best = [mx, l, r]; } if (best) { a = best[1]; b = best[2]; } }
+  const s = Math.min(60, 60 * 604 / Math.max(w(a), b ? w(b) : 0)); const T = (y, t, c) => VGKit.TT(0, y, s.toFixed(1), esc(t), { f: 'h', w: s / 6, c: 'url(#' + c + ')', sp: -1 });
+  return VGKit.sv(b ? T(58, a, 'sil') + T(58 + Math.max(46, s * 1.07), b, 'yel') : T(84, a, 'sil'));
+}
+function skillPanels(d, iid) {
+  const g = S.game; const pd = pendingForMe(); const lines = d.text || []; const gc = iid && g ? g.cards[iid] : null; const inFight = !!(gc && S.snap && S.snap.cards[iid]);
+  // the skill that is being asked about, and the ACT skills that can be used right now; lines and skills are matched only when their numbers agree
+  const abs = d.ab || d.abilities || []; const nth = {}; const count = k => lines.filter(t => t.startsWith(k)).length; const lineOf = idx => { const ab = gc && idx != null && typeof idx === 'number' ? abs[idx] : null; if (!ab) return null; const K = String(ab.type).toUpperCase(); const same = abs.filter(x => x.type === ab.type); return same.length === count(K) ? K + same.indexOf(ab) : null; };
+  const live = pd && pd.iid === iid && pd.idx != null ? lineOf(pd.idx) : null; const use = {}; if (pd && pd.kind === 'main' && !S.picker) pd.options.forEach((o, i) => { if (o.a === 'act' && o.iid === iid) { const l = lineOf(o.idx); if (l) use[l] = i; else (use.rest = use.rest || []).push([i, o.label]); } });
+  let h = lines.map(t => {
+    const p = skillParts(t); if (!p) { const m = /^([^:]{2,30}):\s*([\s\S]+)$/.exec(t); return '<div class="bx6 sk6 oth">' + VGKit.frame() + '<div class="kd" aria-hidden="true"></div><div class="wh big">' + esc(m ? m[1] : 'ข้อความ') + '</div><p>' + boldText(m ? m[2] : t) + '</p></div>'; }
+    const key = p.kind + (nth[p.kind] = nth[p.kind] == null ? 0 : nth[p.kind] + 1); const on = key === live || use[key] != null; const cost = p.cost ? costHTML(p.cost).h : '';
+    const late = p.kind === 'ACT' && inFight && use[key] == null && S.snap.phase !== 'main' ? '<span class="st">ใช้ได้เฉพาะเมนเฟส</span>' : '';
+    return '<div class="bx6 sk6 ' + p.kind.toLowerCase() + (on ? ' on' : '') + '">' + VGKit.frame() + '<div class="kd">' + VGKit.sv(VGKit.TT(0, on ? 46 : 36, on ? 50 : 40, p.kind, { f: 'h', w: 8, c: on ? 'url(#yel)' : 'url(#sil)', sp: -1 })) + '<span class="vh">' + p.kind + '</span></div>'
+      + '<div class="wh">' + esc(p.where) + (p.limit ? (p.where ? '<br>' : '') + esc(p.limit) : '') + '</div>'
+      + (p.when ? '<div class="tm">' + esc(p.when) + '</div>' : '') + (cost || late ? '<div class="cost">' + cost + late + '</div>' : '') + '<p>' + boldText(p.body) + '</p>'
+      + (key === live ? '<div class="now">กำลังรอคำตอบของสกิลนี้</div>' : '') + (use[key] != null ? '<button type="button" class="pl6 yel use" data-cwuse="' + use[key] + '">ใช้สกิลนี้</button>' : '') + '</div>';
+  }).join('');
+  if (use.rest) h += '<div class="bx6 sk6 act on">' + VGKit.frame() + '<div class="wh big">ใช้ได้ตอนนี้</div>' + use.rest.map(([i, l]) => '<button type="button" class="pl6 yel use" data-cwuse="' + i + '">' + esc(l || 'ใช้สกิลนี้') + '</button>').join(' ') + '</div>';
+  return h || '<div class="bx6 sk6 oth">' + VGKit.frame() + '<div class="wh big">ข้อความ</div><p>ไม่มีสกิล</p></div>';
+}
+/* units on both fields in reading order, for "previous" and "next" */
+function fieldUnits() { const sn = S.snap; if (!sn || !S.game) return []; const out = []; for (const p of [S.viewer, 1 - S.viewer]) for (const k of ['V', 'V2', 'FL', 'FR', 'BL', 'BC', 'BR']) { const i = sn.players[p].circles[k]; if (i && sn.cards[i] && faceVisible(sn.cards[i])) out.push(i); } return out; }
+function cwStep(n) { const L = fieldUnits(); if (!L.length) return; const i = L.indexOf(CW.iid); const j = L[(i < 0 ? (n > 0 ? 0 : L.length - 1) : (i + n + L.length) % L.length)]; Sfx.play('flick'); openCard(S.snap.cards[j].no, j); }
+function openCard(no, iid, o) {
+  const q = detailParts(no, iid); if (!q) return; const d = q.d; const m = $('#cardwin'); const was = !m.hidden; const T = VGKit.TT, I = VGKit.I;
+  CW.no = no; CW.iid = iid || null; CW.foot = (o && o.foot) || null; CW.act = (o && o.act) || null; CW.back = was ? CW.back : document.activeElement;
+  const c = q.c; const onF = c && FIELDZ[c.zone]; const unit = d.type === 'unit' || d.type === 'token'; const pw = c && c.zone === 'GC' ? null : onF && c.power !== undefined ? c.power : unit ? d.power : null; const cr = onF && c.crit != null ? c.crit : unit ? (d.crit == null ? 1 : d.crit) : null;
+  const where = c ? (ZONE_TH[c.zone] || '') + (c.owner != null && S.snap && S.snap.players[c.owner] ? 'ของ' + (S.snap.players[c.owner].name === 'คุณ' ? '' : ' ') + S.snap.players[c.owner].name : '') : '';
+  let now = ''; if (c && c.zone === 'GC') now = I.shield(96, 22, 74) + T(196, 96, 104, fmtP(c.shield), { f: 'p', i: 0, w: 14, c: '#dff0ff' }); else if (pw != null) { const w = String(fmtP(pw)).length * 51; const x = 300 - (150 + w) / 2; now = '<g transform="translate(' + x.toFixed(0) + ' 14)">' + I.crit(0, 58, 58) + T(34, 86, 64, cr, { f: 'p', i: 0, c: '#ffc81e', w: 10 }) + I.sword(74, 24, 60) + T(150, 96, 112, fmtP(pw), { f: 'p', i: 0, c: onF && c.power < d.power ? '#ff9d8a' : '#ffe838', w: 15, sp: 1 }) + '</g>'; }
+  const stats = []; if (d.grade != null) stats.push(['เกรด', c && c.grade != null && onF ? c.grade : d.grade]); if (unit) { stats.push(['คริติคอล', cr]); if (d.shield != null && !(d.drive >= 2)) stats.push(['ชิลด์', d.shield, 1]); if (d.drive) stats.push(['ไดรฟ์', c && onF && c.drive != null ? c.drive : d.drive]); }
+  const units = c && onF ? fieldUnits() : []; const soul = c && c.zone === 'VC' && S.snap ? S.snap.players[c.owner].soul.length : -1; const kk = (label, key, attr, off) => '<button type="button" class="kk" ' + attr + (off ? ' disabled' : '') + '>' + label + VGKit.key(key) + '</button>';
+  const chips = q.chips.filter(x => !/^(G\d|พลัง|ชิลด์|ทวินไดรฟ์|ทริปเปิลไดรฟ์)/.test(x)); const note = q.dress + (d.auto && !(d.text || []).length ? '' : cardExtra(d));
+  m.innerHTML = '<div class="pg cw" tabindex="-1" role="dialog" aria-modal="true" aria-label="' + esc(dn(d)) + '" style="background-image:url(&quot;' + VGKit.art('bg/read') + '&quot;)">'
+    + '<div class="cw-face">' + VGKit.wheel('gold', 338) + staticCard(no, true) + '</div><div class="cw-now">' + VGKit.sv(now) + '</div>' + (where ? '<div class="cw-where">' + esc(where) + '</div>' : '')
+    + '<header class="cw-head"><h2>' + esc(dn(d)) + '</h2><div class="cw-name" aria-hidden="true">' + nameSVG(dn(d)) + '</div>'
+    + '<div class="cw-stats">' + stats.map(([l, v, sm]) => '<span>' + VGKit.sv(T(40, 56, sm ? 38 : 62, v, { f: 'p', i: 0, a: 'middle', w: 9, c: '#ffe838' })) + '<i>' + l + '</i></span>').join('') + '</div>'
+    + '<div class="cw-sub">' + [d.nation, d.nation2, d.race, d.worlds && d.worlds.map(VG.worldName).join(' / ')].filter(Boolean).map(x => '<span>' + esc(x) + '</span>').join('') + chips.map(x => '<b>' + esc(x) + '</b>').join('') + tagOf(d) + '</div></header>'
+    + '<div class="cw-text" tabindex="0">' + skillPanels(d, iid) + '<div class="cw-notes">' + note + '<p>' + (dj(d) ? esc(dj(d)) + ' ' : '') + '<span class="no">' + esc(d.no.startsWith('TOKEN') ? 'โทเคน' : dno(d)) + '</span>' + (d.no.startsWith('TOKEN') ? '' : ' ' + cardLinks(d)) + '</p></div></div>'
+    + '<div class="cw-foot">' + (units.length > 1 ? kk('ก่อนหน้า', 'A', 'data-cwstep="-1"') + kk('ถัดไป', 'D', 'data-cwstep="1"') : '')
+    + (soul >= 0 ? kk('ดูโซล ' + soul + ' ใบ', 'S', 'data-cwzone="soul" data-p="' + c.owner + '"', !soul) : '')
+    + (c && c.dress && c.dress.length ? '<button type="button" class="kk" data-cwzone="dress">ดู originalDress ' + c.dress.length + ' ใบ</button>' : '') + (CW.foot ? CW.foot(no) : '')
+    + '<span class="sp"></span><button type="button" class="pl6 cw-x" data-cwclose="1">' + (S.game ? 'กลับสนาม' : 'กลับ') + VGKit.key('Esc') + '</button></div></div>';
+  m.hidden = false; pageFit(); if (!was) { Sfx.open(); if (!lowMotion()) { const M = VGKit.M; const mv = (sel, x, d0) => { const e = m.querySelector(sel); if (e) e.animate(M.frames(0.7, 24, t => ({ translate: ((1 - M.spring(t - d0, .85, 9)) * x).toFixed(1) + 'px 0', opacity: VGKit.clamp((t - d0) / .15) })), { duration: 700, fill: 'backwards' }); }; mv('.cw-face', -260, 0); mv('.cw-head', 300, 0.04); mv('.cw-text', 300, 0.1); } }
+  m.querySelector('.cw').focus({ preventScroll: true });
+}
+function closeCard() { const m = $('#cardwin'); if (m.hidden) return; m.hidden = true; m.innerHTML = ''; Sfx.close(); const b = CW.back; CW.back = null; CW.foot = null; CW.act = null; if (b && b.focus && document.contains(b)) b.focus({ preventScroll: true }); }
+/* ================= effects =================
+   Rings, circuit lines and bits are painted on one canvas over the field; it runs only while something is on it. Card, camera and lettering movements are element animations (transform and opacity only). Nothing here is waited for by the rules, the bot or an online room. */
+const FXC = {
+  on: [], cv: null, raf: 0, q: 1, x: 0, y: 0,
+  size(L) { const c = this.cv = $('#fxc'); this.x = S.ex; this.y = S.ey; const w = L.W + 2 * S.ex, h = L.H + 2 * S.ey; this.q = Math.min(1, S.k * Math.min(1.25, window.devicePixelRatio || 1)); c.style.left = -S.ex + 'px'; c.style.top = -S.ey + 'px'; c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = Math.round(w * this.q); c.height = Math.round(h * this.q); },
+  clear() { this.on = []; },
+  add(o) { o.t0 = performance.now() + (o.delay || 0) * 1000 / S.speed; this.on.push(o); if (this.on.length > 14) this.on.shift(); if (!this.raf) this.raf = requestAnimationFrame(() => this.tick()); },
+  tick() {
+    const c = this.cv.getContext('2d'); const now = performance.now(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.cv.width, this.cv.height); this.on = this.on.filter(o => (now - o.t0) * S.speed / 1000 < o.sec);
+    for (const o of this.on) { const t = (now - o.t0) * S.speed / 1000; if (t < 0) continue; c.setTransform(this.q, 0, 0, this.q * (o.sy || 1), (o.x + this.x) * this.q, (o.y + this.y) * this.q); o.draw(c, t); }
+    this.raf = this.on.length ? requestAnimationFrame(() => this.tick()) : 0;
+  },
+  P: {},
+  ring(c, R, col, sd, a) {   // six layers turning against each other; shapes are made once at radius 100
+    const L = this.P[sd] || (this.P[sd] = (() => { const r = VGKit.rnd(sd * 31 + 5); return [[1, .93, 9, 1], [.905, .885, 60, -1], [.86, .76, 6, -.6], [.735, .715, 90, 1.4], [.68, .62, 4, 1.8], [.59, .575, 36, -2]].map(([p, q, n, v]) => { const w = 360 / n, g = n > 20 ? w * .28 : 2.4; let d = ''; for (let i = 0; i < n; i++) { if (n < 20 && r() < .16) continue; const j = n < 20 && r() < .5 ? .03 : 0; d += VGKit.seg(100 * (p - j), 100 * q, i * w + g, (i + 1) * w - g); } return { p: new Path2D(d), n, v }; }); })());
+    const A = c.globalAlpha, k = R / 100; L.forEach((l, i) => { c.save(); c.rotate((a * l.v + i * 17) * Math.PI / 180); c.scale(k, k); c.globalAlpha = A * (i === 0 || i === 4 ? .9 : i === 2 ? .42 : .8); c.fillStyle = i % 2 ? '#fff' : col; c.fill(l.p); if (l.n < 20) { c.globalAlpha = A * .8; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, R / 160) / k; c.stroke(l.p); } c.restore(); }); c.globalAlpha = A;
+  },
+  lines(r0, r1, sd, n) {
+    const r = VGKit.rnd(sd * 17 + 3); const out = [];
+    for (let i = 0; i < n; i++) { const A = (360 / n * i + r() * 8) * Math.PI / 180, m = 3 + Math.floor(r() * 3), L = (r1 - r0) * (.45 + .55 * r()), s = r() < .5 ? -1 : 1, b = L * (.3 + .3 * r()), kk = 20 + r() * 46;
+      for (let j = 0; j < m; j++) { const y = (j - (m - 1) / 2) * 8, e = L - j % 2 * 18; const x1 = r0 + b - y * .41 * s; out.push({ A, w: j % 2, pt: [[r0, y], [x1, y], [x1 + kk, y + kk * s], [r0 + e, y + kk * s]], len: b + kk * 1.41 + (e - b - kk) }); } }
+    return out;
+  },
+  burst(c, L, col, k) { c.lineWidth = 3; for (const l of L) { const u = l.len * .62; c.save(); c.rotate(l.A); c.strokeStyle = l.w ? '#fff' : col; c.setLineDash([u, 9999]); c.lineDashOffset = -k * u; c.beginPath(); l.pt.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); if (k > .55) { const e = l.pt[3]; c.setLineDash([]); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.beginPath(); c.arc(e[0] + 5, e[1], 5, 0, 7); c.stroke(); c.lineWidth = 3; } c.restore(); } },
+  bits(c, R, col, sd, k, n) { const r = VGKit.rnd(sd * 7 + 2); const A = c.globalAlpha; for (let i = 0; i < n; i++) { const a = r() * 6.28, d = R * (.35 + .75 * r()) * k, w = 4 + r() * 12, h = w * (r() < .5 ? .35 : 1); c.fillStyle = r() < .4 ? '#fff' : col; c.globalAlpha = A * (1 - .7 * k * r()); c.fillRect(Math.cos(a) * d - w / 2, Math.sin(a) * d - w / 2, w, h); } c.globalAlpha = A; },
+};
+const smooth = x => { x = VGKit.clamp(x); return x * x * (3 - 2 * x); };
+/* a ring with circuit lines running out of it: a card has landed, a skill works, something changed in this place. k = size */
+function wave(x, y, col, k, o) {
+  o = o || {}; k = k || 1; const E = VGKit.M.easeOut; const L = o.soft || lowMotion() ? null : FXC.lines(50 * k, 420 * k, 31, 16);
+  FXC.add({ x, y, sy: o.flat === false ? 1 : 0.77, sec: 0.9, delay: o.delay, draw(c, t) { c.globalAlpha = 1 - smooth((t - .3) / .58); if (L) { FXC.burst(c, L, col, -.95 + 1.75 * E(t / .85, 2.6)); FXC.bits(c, 260 * k, col, 8, E(t / .8), 30); } FXC.ring(c, (60 + 150 * E(t / .6)) * k, col, 5, t * 80); c.globalAlpha = 1; } });
+}
+function landing(p, owner, ms, zone) { const me = owner === S.viewer; wave(p.x, p.y, zone === 'VC' ? (me ? '#ff7ad0' : '#ff8a6a') : me ? '#58d0ff' : '#ffa07a', (LAY[S.lay].bk ? 1 : 0.6) * (p.k || 1), { delay: ms * 0.9 / 1000 * S.speed }); }
+/* the attack reaches its target: draw back, drive in, stop, spring home; the camera leans in, then light, lines and the big word */
+const HIT_AT = 0.66;
+function strike(e) {
+  const f = S.pl[e.attacker], t = S.pl[e.target]; const L = LAY[S.lay], M = VGKit.M; const sp = S.speed; const sn = e.snap; if (!t) return;
+  const later = (sec, fn) => { const g = S.game; setTimeout(() => { if (S.game === g) fn(); }, sec * 1000 / sp); };
+  if (f && f.flat && t.flat && S.els[e.attacker]) {
+    const mx = e.hit ? .8 : .42, sec = 1.5, n = 60; const at = k => b3(L, f.bx + (t.bx - f.bx) * k, f.by + (t.by - f.by) * k, f.h + 16 * Math.max(0, k)); const o3 = b3(L, f.bx, f.by, f.h), o2 = prj(L, o3);
+    const opt = { duration: sec * 1000 / sp }; const el = S.els[e.attacker]; el.style.zIndex = 700;
+    el.animate(M.frames(sec, n, s => { const q = at(M.lunge(s, mx)); return { translate: (q[0] - o3[0]).toFixed(1) + 'px ' + (q[1] - o3[1]).toFixed(1) + 'px ' + (q[2] - o3[2]).toFixed(1) + 'px' }; }), opt).onfinish = () => { el.style.zIndex = f.z; };
+    const fr = M.frames(sec, n, s => { const q = prj(L, at(M.lunge(s, mx))); return { translate: (q[0] - o2[0]).toFixed(1) + 'px ' + (q[1] - o2[1]).toFixed(1) + 'px' }; });
+    for (const k of ['c', 'g']) if (S.tags[k + e.attacker]) S.tags[k + e.attacker].animate(fr, opt);
+    const c = sn.cards[e.attacker]; if (c && c.zone === 'VC') { const b = document.querySelector('#soulb button[data-p="' + c.owner + '"]'); if (b) b.animate(fr, opt); }
+  }
+  const calm = lowMotion() || sp >= 6; const amp = e.hit ? 17 : 8;
+  if (!calm) { const cam = $('#cam'); cam.style.transformOrigin = t.x + 'px ' + t.y + 'px'; cam.animate(M.frames(2.06, 124, s => { const q = M.shake(s - HIT_AT, amp); return { transform: 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) scale(' + (1 + M.camera(s - HIT_AT)).toFixed(4) + ')' }; }), { duration: 2060 / sp }); }
+  later(HIT_AT, () => {
+    $('#atk').classList.add('off'); if (!calm) $('#flash').animate(M.frames(0.4, 12, s => ({ opacity: (e.hit ? .8 : .35) * Math.exp(-s * 9) })), { duration: 400 / sp });
+    const col = e.hit ? '#ff6a4a' : '#6ab8ff'; const K = L.bk ? 1 : 0.5; const Ln = lowMotion() ? null : FXC.lines(60 * K, (e.hit ? 1000 : 640) * K, 21, 24); const E = M.easeOut;
+    FXC.add({ x: t.x, y: t.y, sec: 1.2, draw(c, s) { c.globalAlpha = 1 - smooth((s - .42) / .75); if (Ln) { FXC.burst(c, Ln, col, -.95 + 1.85 * E(s / 1.1, 2.8)); FXC.bits(c, 620 * K, e.hit ? '#ffb08a' : '#c8e8ff', 22, E(s / .9), 60); } FXC.ring(c, (90 + (e.hit ? 400 : 210) * E(s / .7)) * K, col, 23, s * 90); c.globalAlpha = 1; } });
+    const T = VGKit.TT; const tc = sn.cards[e.target], ac = sn.cards[e.attacker]; const gs = sn.players[0].GC.concat(sn.players[1].GC); const sh = gs.reduce((s, i) => s + ((sn.cards[i] || {}).shield || 0), 0);
+    const x = Math.min(t.x + 100 * K, L.W * K - 620 * K + 300), y = Math.max(140, t.y + 60 * K);
+    if (e.hit && tc && tc.zone === 'VC') bigText(x, y, T(0, 0, 96, 'DAMAGE', { f: 'h', w: 15, c: '#ff4a3a', k: '#2a0402' }) + T(478, 4, 120, ac ? ac.crit : 1, { f: 'p', i: 0, w: 16, c: '#ffe838' }));
+    else if (e.hit) bigText(x, y, T(0, 0, 96, 'HIT', { f: 'h', w: 15, c: '#ff4a3a', k: '#2a0402' }));
+    else if (gs.length) bigText(x, y, T(0, 0, 104, 'GUARD', { f: 'h', w: 15, c: '#a8dcff', k: '#062a5c' }) + (sh ? T(6, 48, 30, 'โล่ +' + fmtP(sh), { f: 'm', w: 8 }) : ''));
+    else bigText(x, y, T(0, 0, 60, 'โจมตีไม่โดน', { f: 'm', b: 600, w: 12, c: '#a8dcff', k: '#062a5c' }));
+  });
+}
+function bigText(x, y, svg) {
+  const e = document.createElement('div'); e.className = 'bigt'; const k = LAY[S.lay].bk ? 1 : 0.45; e.style.left = x + 'px'; e.style.top = y + 'px'; e.innerHTML = VGKit.sv(svg); $('#pops').appendChild(e);
+  e.animate(VGKit.M.frames(1.4, 40, t => ({ transform: 'rotate(-5deg) scale(' + (k * (1.5 - .5 * VGKit.M.easeOut(t / .18))).toFixed(3) + ')', opacity: 1 - VGKit.clamp((t - 1.1) / .3) })), { duration: 1400 / S.speed, fill: 'forwards' }).onfinish = () => e.remove();
+}
+const POPC = { bad: '#ff8a7a', ok: '#8ff0b8', skl: '#ffd24a' };
 function pop(x, y, text, cls) {
-  const e = document.createElement('div'); e.className = 'pop ' + (cls || ''); e.textContent = text; e.style.left = x + 'px'; e.style.top = y + 'px';
-  $('#hud').appendChild(e); setTimeout(() => e.remove(), 1150);
+  const e = document.createElement('div'); cls = cls || ''; e.className = 'pop ' + cls; const c = POPC[cls.split(' ')[0]] || '#ffe838'; const num = /^[+\-\d]+$/.test(text); const s = (/big/.test(cls) ? 52 : 34) * (LAY[S.lay].bk ? 1 : 0.7);
+  e.innerHTML = VGKit.sv(VGKit.TT(0, 0, s, esc(text), { f: num ? 'p' : 'h', a: 'middle', w: s * .24, c, i: num ? 0 : 1 })); e.style.left = x + 'px'; e.style.top = y + 'px'; $('#pops').appendChild(e); const M = VGKit.M;
+  e.animate(M.frames(1.15, 24, t => ({ transform: 'translateY(' + (-34 * M.easeOut(t / 1.1)).toFixed(1) + 'px) scale(' + (1.45 - .45 * M.easeOut(t / .2)).toFixed(3) + ')', opacity: VGKit.clamp(t / .06) * (1 - VGKit.clamp((t - .8) / .35)) })), { duration: 1150 / Math.min(S.speed, 2.5), fill: 'forwards' }).onfinish = () => e.remove();
 }
 function popAt(iid, text, cls, dy) { const p = S.pl[iid]; if (p) pop(p.x, p.y + (dy || -40) * (p.k || 1), text, cls); }
-/* a slanted band sweeping across the table with a title: turn start, ride, trigger, battle */
+/* a slanted band across the middle: in fast, soft stop, out fast. It never takes a click and nothing waits for it */
+const BAN = { me: '#ff1478', opp: '#5a7396', gold: '#ffb52e', 't-crit': '#ffb52e', 't-draw': '#ff6a50', 't-front': '#4aa4ff', 't-heal': '#4ed89a', 't-over': '#a07aff', small: '#4aa4ff' };
 function cutin(title, sub, cls, ms) {
-  const e = $('#cutin'); e.className = '';
-  e.innerHTML = '<div class="ci-band"></div><div class="ci-t"><b>' + esc(title) + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>';
-  e.style.setProperty('--ms', Math.max(260, Math.round((ms || 1000) / S.speed)) + 'ms');
-  void e.offsetWidth; e.className = 'show ' + (cls || '');
+  const e = $('#cutin'); const c = BAN[String(cls || 'me').split(' ').find(x => BAN[x])] || BAN.me; const T = VGKit.TT; const M = VGKit.M; const life = Math.max(1000, Math.min(1600, (ms || 1000) * 1.45)) / S.speed; const W = Math.max(1, Math.min(1, 20 / Math.max(1, String(title).length))); const s = Math.min(170, 1500 / Math.max(6, String(title).length) * 1.45 * W);
+  e.innerHTML = '<div class="bn"><img class="rg" alt="" src="' + VGKit.simg('bn' + c, '-330 -330 660 660', () => VGKit.FX.ring(300, c, 8, 20)) + '"><div class="bb">' + VGKit.sv('<path d="M-900 330H2500V560H-900Z" fill="#030406" fill-opacity=".93"/><path d="M-900 482H2500V536H-900Z" fill="' + c + '" opacity=".55"/><path d="M-900 508H2500V536H-900Z" fill="' + c + '" opacity=".6"/><path d="M-900 536H420l22 -20H1020l18 -16H2500M-900 548H400" stroke="#fff" stroke-width="6" fill="none"/><path d="M-900 330H2500M-900 342H700l14 12H1100" stroke="' + c + '" stroke-width="4" fill="none"/>' + T(800, 492 - (170 - s) * .3, s, title, { f: 'h', a: 'middle', w: s * .12, c: 'url(#sil)' }) + (sub ? T(800, 602, 34, sub, { f: 'm', a: 'middle', w: 8 }) : '')) + '</div></div>';
+  const x = 1750 + S.ex * 2; const low = lowMotion();
+  e.querySelector('.bb').animate(M.frames(1, 48, u => { const [k, o] = M.banner(u); return { transform: 'translateX(' + (low ? 0 : k * x).toFixed(0) + 'px) rotate(-4deg)', opacity: o }; }), { duration: life, fill: 'forwards' });
+  e.querySelector('.rg').animate(M.frames(1, 24, u => ({ transform: 'rotate(' + (u * 80).toFixed(1) + 'deg)', opacity: .75 * VGKit.clamp(u / .15) * (1 - VGKit.clamp((u - .72) / .28)) })), { duration: life, fill: 'forwards' });
+  clearTimeout(cutin.t); cutin.t = setTimeout(() => { e.innerHTML = ''; }, life + 60);
 }
 function banner(text, sub) { cutin(text, sub, 'gold', 1000); }
-function sprite(cls, x, y, ms, k) {
-  const e = document.createElement('div'); e.className = 'sp ' + cls; e.style.left = x + 'px'; e.style.top = y + 'px'; if (k) e.style.setProperty('--k', k);
-  $('#hud').appendChild(e); setTimeout(() => e.remove(), ms || 700); return e;
-}
-function skillToast(p, name) {
-  const L = LAY[S.lay]; const at = p === S.viewer ? L.plate : L.oppPlate;
-  const e = document.createElement('div'); e.className = 'sk' + (p === S.viewer ? ' me' : ' opp'); e.innerHTML = '<small>SKILL</small>' + esc(name);
-  e.style.left = at[0] + 'px'; e.style.top = (at[1] + (p === S.viewer ? -40 : 74)) + 'px';
-  $('#hud').appendChild(e); setTimeout(() => e.remove(), 1300);
+/* which skill is working: a panel that slides in at the lower right */
+function skillToast(p, name, zone, label) {
+  document.querySelectorAll('#hud .sk').forEach(x => x.remove()); const e = document.createElement('div'); e.className = 'sk' + (p === S.viewer ? '' : ' opp');
+  e.innerHTML = (zone === 'VC' ? 'สกิลแวนการ์ดทำงาน' : 'สกิลทำงาน') + '<small>' + esc(name) + (label ? '<br>' + esc(label) : '') + '</small>'; $('#hud').appendChild(e); const M = VGKit.M;
+  e.animate(M.frames(1.7, 40, t => ({ transform: 'translateX(' + ((1 - M.easeOut(t / .2)) * 560 + M.easeOut((t - 1.5) / .2, 1) * 60).toFixed(0) + 'px)', opacity: 1 - VGKit.clamp((t - 1.5) / .2) })), { duration: 1700 / Math.min(S.speed, 2.5), fill: 'forwards' }).onfinish = () => e.remove();
 }
 function mark(iid, cls, ms) { const el = S.els[iid]; if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
-function quake() { const st = $('#scene'); st.classList.remove('quake'); void st.offsetWidth; st.classList.add('quake'); setTimeout(() => st.classList.remove('quake'), 420); }
 /* with Japanese names on: names of this fight's cards inside log lines and questions are swapped as well (longest first) */
 function shownText(t) {
   if (!VG.showJp || !t || !S.game) return t; if (!S.game.jpMap) { const m = new Map(); for (const k in S.game.cards) { const d = C[S.game.cards[k].no]; if (d && d.jname && d.jname !== d.name) m.set(d.name, d.jname); } S.game.jpMap = [...m].sort((a, b) => b[0].length - a[0].length); }
@@ -806,9 +1018,9 @@ function logLine(text, cls) { text = shownText(text); const l = $('#log'); const
 function dur(e) {
   let d;
   switch (e.t) {
-    case 'move': d = e.reason === 'draw' ? (S.snap && S.snap.turnNo === 0 ? 70 : 200) : e.reason === 'guardEnd' ? 70 : /Check$/.test(e.reason) ? 110 : e.reason === 'mulligan' ? 90 : e.reason === 'ride' && e.to === 'VC' ? 620 : e.to === 'damage' ? 420 : 280; break;
+    case 'move': d = e.reason === 'draw' ? (S.snap && S.snap.turnNo === 0 ? 70 : 220) : e.reason === 'guardEnd' ? 70 : /Check$/.test(e.reason) ? 110 : e.reason === 'mulligan' ? 90 : e.reason === 'ride' && e.to === 'VC' ? 750 : e.to === 'RC' && e.from !== 'RC' ? 560 : e.to === 'GC' ? 320 : e.to === 'damage' ? 460 : 280; break;
     case 'check': d = e.trigger ? 1350 : 780; break;
-    case 'attack': d = 700; break; case 'result': d = 820; break; case 'ability': d = 760; break; case 'stand': d = e.iid != null && S.snap && S.snap.phase !== 'stand' ? 260 : 50; break;
+    case 'attack': d = 650; break; case 'result': d = 1500; break; case 'ability': d = 760; break; case 'stand': d = e.iid != null && S.snap && S.snap.phase !== 'stand' ? 260 : 50; break;
     case 'phase': d = e.phase === 'stand' || e.phase === 'draw' || e.phase === 'mulligan' ? 140 : e.phase === 'battle' ? 520 : 300; break;
     case 'turn': d = 1050; break; case 'mod': d = 240; break; case 'cost': case 'energy': d = 220; break;
     case 'marker': d = 420; break;
@@ -817,58 +1029,55 @@ function dur(e) {
   }
   return d / S.speed;
 }
+const PH_TH = { ride: 'ไรด์เฟส', main: 'เมนเฟส', battle: 'แบทเทิลเฟส' };
+const whoseTurn = (sn, p) => (S.mode !== 'solo' && p === S.viewer ? 'เทิร์นของคุณ' : 'เทิร์นของ ' + sn.players[p].name);
 function fx(e) {
-  const L = LAY[S.lay]; const sn = e.snap; const side = p => (p === S.viewer ? 'me' : 'opp');
+  const L = LAY[S.lay]; const sn = e.snap; const side = p => (p === S.viewer ? 'me' : 'opp'); const K = L.bk ? 1 : 0.6;
+  const at = (q, col, k, o) => wave(q[0], q[1], col, (k || 1) * K * (q[2] || 1), o); const card = (iid, col, k) => { const p = S.pl[iid]; if (p) wave(p.x, p.y, col, (k || .7) * K * (p.k || 1), { soft: true }); };
   switch (e.t) {
-    case 'turn': cutin('TURN ' + e.n, sn.players[e.p].name, side(e.p), 1000); logLine('— เทิร์น ' + e.n + ' · ' + sn.players[e.p].name + ' —', 't'); break;
-    case 'standup': cutin('STAND UP', 'VANGUARD!', 'gold', 1050); break;
-    case 'phase': if (e.phase === 'battle' && sn.turnNo > 1) cutin('BATTLE', 'PHASE', side(e.p) + ' small', 560); break;
-    case 'persona': cutin('PERSONA RIDE', 'จั่ว 1 ใบ · แถวหน้า +10000', 'gold', 1100); { const q = scrOf(e.p, L.circles.V, 4); sprite('ring gold', q[0], q[1], 900, q[2]); sprite('pillar gold', q[0], q[1], 900, q[2]); sprite('sparks gold', q[0], q[1], 700, q[2]); sprite('flashall gold', 0, 0, 480); } break;
+    case 'turn': cutin('TURN ' + e.n, whoseTurn(sn, e.p), side(e.p), 1000); logLine('เทิร์น ' + e.n + ' ' + sn.players[e.p].name, 't'); break;
+    case 'standup': cutin('FIGHT!', 'เริ่มไฟท์', 'me', 1100); break;
+    case 'phase': if (PH_TH[e.phase] && sn.turnNo > 0 && !(e.phase === 'battle' && sn.turnNo === 1)) cutin(PH_BIG[e.phase], PH_TH[e.phase] + ' ' + whoseTurn(sn, e.p), side(e.p), 1100); break;
+    case 'persona': cutin('PERSONA RIDE', 'จั่ว 1 ใบ แถวหน้าพลัง +10000', 'gold', 1100); at(scrOf(e.p, L.circles.V, 4), '#ffd75a', 1.4); break;
     case 'move': {
-      if (e.reason === 'ride' && e.to === 'VC') { const q = scrOf(e.p, L.circles.V, 4); sprite('ring ' + side(e.p), q[0], q[1], 800, q[2]); sprite('pillar ' + side(e.p), q[0], q[1], 800, q[2]); sprite('glyph ' + side(e.p), q[0], q[1], 850, q[2]); sprite('sparks ' + side(e.p), q[0], q[1], 600, q[2]); const c = sn.cards[e.iid]; if (c && sn.turnNo > 0) cutin('RIDE', dn(C[c.no]), side(e.p) + ' small', 640); }
-      else if (e.to === 'RC' && e.from !== 'RC' && e.from !== 'VC') { const p = S.pl[e.iid]; if (p) { sprite('shock sm ' + side(e.p), p.x, p.y, 460, p.k); sprite('ring sm ' + side(e.p), p.x, p.y, 520, p.k); mark(e.iid, 'landed', 420); } }
-      else if (e.from === 'RC' && e.fromPos && L.circles[e.fromPos] && (e.to === 'drop' || e.to === 'gone' || e.to === 'bind') && e.reason !== 'ride') { const q = scrOf(e.p, L.circles[e.fromPos], 4); sprite('xslash', q[0], q[1], 520, q[2]); sprite('shock sm opp', q[0], q[1], 460, q[2]); pop(q[0], q[1] - 34 * q[2], e.to === 'bind' ? 'BIND' : 'RETIRE', 'bad'); }
-      else if (e.from === 'RC' && e.fromPos && L.circles[e.fromPos] && e.to === 'hand') { const q = scrOf(e.p, L.circles[e.fromPos], 4); sprite('ring sm ' + side(e.p), q[0], q[1], 520, q[2]); pop(q[0], q[1] - 30 * q[2], 'RETURN'); }
-      else if (e.to === 'damage') { sprite('dmgflash ' + side(e.p), 0, 0, 520); quake(); const D = L.damage; const q = scrOf(e.p, [D.x, D.y + D.step * 2], 4); sprite('shock opp', q[0], q[1], 600, q[2]); pop(q[0], q[1] - 50 * q[2], 'DAMAGE', 'bad big'); }
-      else if (e.from === 'damage' && e.to === 'drop') { const D = L.damage; const q = scrOf(e.p, [D.x, D.y + D.step * 2], 4); sprite('healfx', q[0], q[1], 900, q[2]); pop(q[0], q[1] - 40 * q[2], 'HEAL', 'ok big'); }
+      if (e.from === 'RC' && e.fromPos && L.circles[e.fromPos] && (e.to === 'drop' || e.to === 'gone' || e.to === 'bind') && e.reason !== 'ride') { const q = scrOf(e.p, L.circles[e.fromPos], 4); at(q, '#ff8a7a', .7, { soft: true }); pop(q[0], q[1] - 34 * q[2], e.to === 'bind' ? 'BIND' : 'RETIRE', 'bad'); }
+      else if (e.from === 'RC' && e.fromPos && L.circles[e.fromPos] && e.to === 'hand') { const q = scrOf(e.p, L.circles[e.fromPos], 4); at(q, '#58d0ff', .7, { soft: true }); pop(q[0], q[1] - 30 * q[2], 'RETURN'); }
+      else if (e.to === 'damage' || (e.from === 'damage' && e.to === 'drop')) { const heal = e.from === 'damage'; const D = L.damage; const q = scrOf(e.p, D.box ? [D.box[0], D.box[1]] : [D.x, D.y + D.step * 2], 4); at(q, heal ? '#66dca2' : '#ff6a4a', .8, { soft: true }); if (heal) pop(q[0], q[1] - 40 * q[2], 'HEAL', 'ok big'); }
       break;
     }
     case 'check': {
-      pop(L.trigger[0], L.trigger[1] - 126, e.kind === 'drive' ? 'DRIVE CHECK' : 'DAMAGE CHECK', e.kind === 'drive' ? '' : 'bad');
-      if (e.trigger) { sprite('burst t-' + e.trigger, L.trigger[0], L.trigger[1], 1300); sprite('flashall t-' + e.trigger, 0, 0, 520); cutin(TRIG[e.trigger] + ' TRIGGER', dn(C[e.no]), 'trg t-' + e.trigger, 1150); }
+      pop(L.trigger[0], L.trigger[1] - 126 * L.trigger[2] / 1.34, e.kind === 'drive' ? 'DRIVE CHECK' : 'DAMAGE CHECK', e.kind === 'drive' ? '' : 'bad');
+      if (e.trigger) { wave(L.trigger[0], L.trigger[1], BAN['t-' + e.trigger] || '#fff', 1.2 * K, { flat: false }); cutin(TRIG[e.trigger] + ' TRIGGER', dn(C[e.no]), 't-' + e.trigger, 1150); }
       showDetail(e.no); break;
     }
-    case 'attack': { mark(e.attacker, 'lunge', 520); const p = S.pl[e.attacker]; if (p) { sprite('glyph opp', p.x, p.y, 620, p.k); sprite('sparks opp', p.x, p.y, 480, p.k * 0.8); } if (e.booster) { mark(e.booster, 'flash', 520); const b = S.pl[e.booster]; if (b) sprite('buff gold', b.x, b.y, 650, b.k); popAt(e.booster, 'BOOST', '', -20); } break; }
-    case 'result': {
-      const p = S.pl[e.target];
-      const tc = sn.cards[e.target]; const onVG = tc && tc.zone === 'VC';
-      if (e.hit) { mark(e.target, 'struck', 560); if (p) { sprite('slash', p.x, p.y, 460, p.k); sprite('shock opp', p.x, p.y, 620, p.k); sprite('sparks opp', p.x, p.y, 560, p.k * (onVG ? 1.25 : 1)); } popAt(e.target, 'HIT!', 'bad big'); if (onVG) { quake(); sprite('flashall opp', 0, 0, 380); } }
-      else { if (p) { sprite('guardfx', p.x, p.y, 680, p.k * 1.25); sprite('ring sm me', p.x, p.y, 520, p.k); } popAt(e.target, 'GUARD', 'ok big'); }
-      break;
-    }
-    case 'ability': { mark(e.iid, 'flash', 750); const c = sn.cards[e.iid]; const p = S.pl[e.iid]; if (p) { sprite('glyph gold', p.x, p.y, 850, p.k * 1.1); sprite('sparks gold', p.x, p.y, 600, p.k); pop(p.x, p.y - 62 * (p.k || 1), 'SKILL', 'skl'); } if (c) { showDetail(e.no, e.iid); skillToast(e.p, dn(C[e.no])); } break; }
-    case 'stand': { const c = e.iid != null ? sn.cards[e.iid] : null; if (c && !c.rest && sn.phase !== 'stand') { const p = S.pl[e.iid]; if (p) { sprite('ring sm gold', p.x, p.y, 520, p.k); sprite('buff gold', p.x, p.y, 650, p.k); } popAt(e.iid, 'STAND', 'ok', -24); } break; }
-    case 'mod': { const m = e.mod; const a = []; if (m.power) a.push((m.power >= 100000000 ? '+100M' : (m.power > 0 ? '+' : '') + m.power)); if (m.crit) a.push('★' + (m.crit > 0 ? '+' : '') + m.crit); if (m.shield && !m.power) a.push('ชิลด์ ' + (m.shield > 0 ? '+' : '') + m.shield); if (m.drive) a.push('ไดรฟ์ ' + (m.drive > 0 ? '+' : '') + m.drive); if (a.length) { popAt(e.iid, a.join(' '), m.power < 0 ? 'bad' : '', -30); const p = S.pl[e.iid]; if (p) sprite('buff ' + (m.power < 0 ? 'opp down' : m.crit ? 'gold' : 'me'), p.x, p.y, 650, p.k); } break; }
-    case 'energy': { const at = e.p === S.viewer ? L.plate : L.oppPlate; pop(at[0] + 150, at[1] + 10, 'EN ' + (e.n > 0 ? '+' : '') + e.n, e.n > 0 ? 'ok' : ''); break; }
-    case 'cost': { const D = L.damage; const q = e.kind === 'SB' ? scrOf(e.p, L.circles.V, 4) : scrOf(e.p, [D.x, D.y + D.step * 2], 4); pop(q[0], q[1], e.kind + ' ' + e.n, e.kind === 'CC' ? 'ok' : ''); break; }
+    case 'attack': S.result = null; break;
+    case 'result': { const k = e.attacker + ':' + S.game.battleNo; const again = S.result && S.result.k === k; S.result = { k, hit: e.hit || (again && S.result.hit) }; renderClash(sn); if (!again) strike(e); break; }
+    case 'ability': { mark(e.iid, 'hl', 750); card(e.iid, '#ffd75a', .8); const c = sn.cards[e.iid]; if (c) { showDetail(e.no, e.iid); const ab = e.idx != null && S.game && S.game.cards[e.iid] ? S.game.getAb(S.game.cards[e.iid], e.idx) : null; skillToast(e.p, dn(C[e.no]), c.zone, ab && ab.label); } break; }
+    case 'stand': { const c = e.iid != null ? sn.cards[e.iid] : null; if (c && !c.rest && sn.phase !== 'stand') { card(e.iid, '#ffe34d', .7); popAt(e.iid, 'STAND', 'ok', -24); } break; }
+    case 'mod': { const m = e.mod; const a = []; if (m.power) a.push((m.power >= 100000000 ? '+100M' : (m.power > 0 ? '+' : '') + m.power)); if (m.crit) a.push('CRITICAL ' + (m.crit > 0 ? '+' : '') + m.crit); if (m.shield && !m.power) a.push('SHIELD ' + (m.shield > 0 ? '+' : '') + m.shield); if (m.drive) a.push('DRIVE ' + (m.drive > 0 ? '+' : '') + m.drive); if (a.length) { popAt(e.iid, a.join('  '), m.power < 0 ? 'bad' : '', -30); card(e.iid, m.power < 0 ? '#ff6a4a' : m.crit ? '#ffb52e' : '#58d0ff', .6); } break; }
+    case 'energy': { const xy = L.crestBox ? [L.crestBox[0], L.crestBox[1]] : L.crest; const q = scrOf(e.p, xy, 4); pop(q[0], q[1] - 30, 'ENERGY ' + (e.n > 0 ? '+' : '') + e.n, e.n > 0 ? 'ok' : ''); break; }
+    case 'cost': { const D = L.damage; const q = e.kind === 'SB' ? scrOf(e.p, L.circles.V, 4) : scrOf(e.p, D.box ? [D.box[0], D.box[1]] : [D.x, D.y + D.step * 2], 4); pop(q[0], q[1], ({ CB: 'COUNTER BLAST ', SB: 'SOUL BLAST ', CC: 'COUNTER CHARGE ', SC: 'SOUL CHARGE ' }[e.kind] || e.kind + ' ') + e.n, e.kind === 'CC' ? 'ok' : ''); break; }
     case 'lock': popAt(e.iid, 'LOCK', 'bad'); break;
     case 'state': cutin(e.name.toUpperCase(), sn.players[e.p].name, side(e.p), 900); break;
-    case 'reveal': if (sn.cards[e.iid]) { showDetail(sn.cards[e.iid].no); cutin('REVEAL', dn(C[sn.cards[e.iid].no]), 'small', 700); } break;
+    case 'reveal': if (sn.cards[e.iid]) showDetail(sn.cards[e.iid].no); break;
     case 'shuffle': { const q = scrOf(e.p, L.deck, 20); pop(q[0], q[1] - 40, 'SHUFFLE'); break; }
-    case 'marker': { const xy = L.circles[e.k]; if (xy) { const q = scrOf(e.p, xy, 4); sprite('ring sm gold', q[0], q[1], 620, q[2]); sprite('glyph gold', q[0], q[1], 700, q[2]); pop(q[0], q[1] - 40 * q[2], e.n > 0 ? 'MARKER' : 'MARKER −', e.n > 0 ? 'ok' : ''); } break; }
+    case 'marker': { const xy = L.circles[e.k]; if (xy) { const q = scrOf(e.p, xy, 4); at(q, '#ffd75a', .7, { soft: true }); pop(q[0], q[1] - 40 * q[2], e.n > 0 ? 'MARKER' : 'MARKER -1', e.n > 0 ? 'ok' : ''); } break; }
   }
 }
 /* cards turned over by a skill (revealed from the deck, or looked at by their owner) are shown together in one strip, so the player sees what came up */
 function showCards(title, nos, who) {
   const box = $('#revealBar'); if (!box || !nos.length) return;
   clearTimeout(S.revT);
-  box.innerHTML = '<div class="rv-h"><b>' + esc(title) + '</b><span>' + esc(who) + ' · ' + nos.length + ' ใบ</span><button type="button" class="rv-x" aria-label="ปิด">✕</button></div><div class="rv-row">' + nos.map(no => '<span class="rv-c" data-no="' + esc(no) + '">' + staticCard(no, true) + '<i>' + esc(dn(C[no])) + '</i></span>').join('') + '</div>';
+  box.innerHTML = '<div class="rv-h"><b>' + esc(title) + '</b><span>' + esc(who) + ' · ' + nos.length + ' ใบ</span><button type="button" class="rv-x" aria-label="ปิด">' + VGKit.li('close', 18) + '</button></div><div class="rv-row">' + nos.map(no => '<span class="rv-c" data-no="' + esc(no) + '">' + staticCard(no, true) + '<i>' + esc(dn(C[no])) + '</i></span>').join('') + '</div>';
   box.hidden = false; box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
   S.revT = setTimeout(() => { box.hidden = true; }, Math.max(3200, 900 * nos.length) / Math.min(S.speed, 2));
 }
+/* while a card is being read or the fight is paused nothing goes on, except in an online room */
+const holding = () => S.mode !== 'online' && (!$('#cardwin').hidden || !$('#pause').hidden);
 async function play(events) {
+  const g = S.game;
   for (let k = 0; k < events.length; k++) {
-    const e = events[k];
+    const e = events[k]; while (holding() && S.game === g) await sleep(90); if (S.game !== g) return;
     if (e.t === 'log') { logLine(e.text, e.p === undefined ? '' : 'p' + e.p); continue; }
     if (!e.snap) continue;
     if (e.t === 'reveal') {   // a run of reveals (logs between them included) becomes one strip
@@ -876,13 +1085,13 @@ async function play(events) {
       for (; j < events.length; j++) { const x = events[j]; if (x.t === 'log') { logLine(x.text, x.p === undefined ? '' : 'p' + x.p); continue; } if (x.t === 'reveal' && x.p === e.p) { grp.push(x); continue; } break; }
       k = j - 1; const last = grp[grp.length - 1]; S.snap = last.snap; render();
       const nos = grp.map(x => x.snap.cards[x.iid] && x.snap.cards[x.iid].no).filter(Boolean);
-      if (nos.length) { showDetail(nos[nos.length - 1]); showCards('การ์ดที่เปิดเผย', nos, last.snap.players[e.p].name); cutin('REVEAL', nos.length > 1 ? nos.length + ' ใบ' : dn(C[nos[0]]), 'small', 700); }
+      if (nos.length) { showDetail(nos[nos.length - 1]); showCards('การ์ดที่เปิดเผย', nos, last.snap.players[e.p].name); }
       snd(e); await sleep((700 + 120 * nos.length) / S.speed); continue;
     }
     if (e.t === 'look') { S.snap = e.snap; render(); const mine = S.mode !== 'online' || e.own === S.seat; const nos = (e.iids || []).map(i => e.snap.cards[i] && e.snap.cards[i].no).filter(Boolean); if (mine && nos.length) showCards('ดูการ์ดบนสุดของเด็ค', nos, e.snap.players[e.own].name); else if (nos.length) logLine(e.snap.players[e.p].name + ' ดูการ์ดบนสุดของเด็ค ' + nos.length + ' ใบ', 'p' + e.p); await sleep(250 / S.speed); continue; }
     S.snap = e.snap;
     if (S.mode === 'solo' && S.view === 'auto' && e.t === 'turn' && S.viewer !== e.p) { S.viewer = e.p; buildZones(); }
-    render(); fx(e); snd(e);
+    render(); fx(e); if (e.t === 'result') setTimeout(() => snd(e), HIT_AT * 1000 / S.speed); else snd(e);
     await sleep(dur(e));
   }
 }
@@ -912,7 +1121,7 @@ async function run() {
         if (d.player === S.seat) S.sending = false;
         continue;
       }
-      if (S.mode === 'bot' && d.player !== S.seat) { S.busy = false; render(); S.busy = true; await sleep(480 / S.speed); if (S.game !== g) return; g.answer(VG.bot(g, S.level)); save(); continue; }
+      if (S.mode === 'bot' && d.player !== S.seat) { S.busy = false; render(); S.busy = true; await sleep(480 / S.speed); while (holding() && S.game === g) await sleep(90); if (S.game !== g) return; g.answer(VG.bot(g, S.level)); save(); continue; }
       break;
     }
   } finally { S.running = false; S.busy = false; }
@@ -942,10 +1151,11 @@ function submit(sel) {
 }
 function save() {
   if (S.mode === 'online' || !S.meta) return;
-  store.set('vg.save', Object.assign({}, S.meta, { history: S.game.history }));
+  store.set('vg.save', Object.assign({}, S.meta, { history: S.game.history, turn: S.game.turnNo }));
 }
 function newLocal(o) {
   S.mode = o.mode; S.seat = o.mode === 'bot' ? 0 : 0; if (o.level && VG.BOT_LEVELS.includes(o.level)) S.level = o.level; S.meta = { mode: o.mode, level: S.level, decks: o.decks.slice(), names: o.names, first: o.first, seed: o.seed };
+  store.set('vg.last', { mode: o.mode, decks: o.decks.slice(), level: S.level });
   S.cfg = { seed: o.seed, first: o.first, players: [{ name: o.names[0], deck: VG.DECKS[o.decks[0]] }, { name: o.names[1], deck: VG.DECKS[o.decks[1]] }] };
   let g = null;
   if (o.history && o.history.length) { try { g = VG.Game.replay(S.cfg, o.history); g.snapOn = true; g.events.length = 0; } catch (e) { g = null; store.del('vg.save'); } }
@@ -953,16 +1163,16 @@ function newLocal(o) {
   openTable(g);
 }
 function openTable(g) {
-  S.game = g; S.running = false; S.busy = false; S.sending = false; S.src = null; S.picks = new Set(); S.picker = null; S.view = 'auto'; $('#mFlip').textContent = 'มุมมอง: ตามเทิร์น';
+  S.game = g; S.running = false; S.busy = false; S.sending = false; S.src = null; S.picks = new Set(); S.picker = null; S.view = 'auto'; S.slot = { 0: {}, 1: {} }; S.aim = S.over = null; S.result = null; FXC.clear(); $('#pops').innerHTML = ''; $('#cutin').innerHTML = ''; $('#mFlip').textContent = 'มุมมอง: ตามเทิร์น';
   for (const k in S.els) S.els[k].remove(); S.els = {};
-  $('#log').innerHTML = '<h3>บันทึกเกม</h3>'; $('#detail').innerHTML = '<div class="empty">ชี้หรือแตะการ์ดเพื่อดูรายละเอียด</div>';
-  $('#endov').hidden = true; closePicker(); S.man = null;
+  $('#log').innerHTML = ''; $('#detail').innerHTML = '';
+  $('#endov').hidden = true; closePicker(); S.man = null; $('#pause').hidden = true; if (!$('#cardwin').hidden) closeCard();
   $('#lobby').hidden = true; $('#table').hidden = false;
   $('#mUndo').hidden = S.mode === 'online'; $('#mFlip').hidden = S.mode !== 'solo';
   S.viewer = S.mode === 'solo' ? (g.events.length ? g.first : g.active) : S.seat;
   // first frame: everything where the first snapshot says it is
   const first = g.events.find(e => e.snap); S.snap = first ? first.snap : g.snapshot();
-  S.lay = null; fit(); autoWarm(g);
+  applyMat(); pageFit(); S.lay = null; fit(); autoWarm(g);
   run();
 }
 function undo() {
@@ -970,13 +1180,13 @@ function undo() {
   const h = S.game.history.slice(); if (!h.length) return;
   let g;
   for (;;) { h.pop(); g = VG.Game.replay(S.cfg, h); if (S.mode !== 'bot' || !h.length || (g.pending && g.pending.player === S.seat)) break; }
-  g.snapOn = true; g.events.length = 0; S.game = g; S.snap = g.snapshot(); S.src = null; S.picks = new Set(); closePicker(); S.man = null; $('#endov').hidden = true;
+  g.snapOn = true; g.events.length = 0; S.game = g; S.snap = g.snapshot(); S.src = null; S.aim = null; S.result = null; FXC.clear(); S.picks = new Set(); closePicker(); S.man = null; $('#endov').hidden = true;
   if (S.mode === 'solo' && S.view === 'auto' && S.viewer !== g.active) { S.viewer = g.active; buildZones(); }
-  logLine('↩ ย้อนกลับ 1 การตัดสินใจ', 't'); save(); render(); present();
+  logLine('ย้อนกลับ 1 การตัดสินใจ', 't'); save(); render(); present();
 }
 function exitTable() {
   if (S.mode === 'online') Net.leave();
-  S.game = null; closePicker(); S.man = null; $('#endov').hidden = true; $('#table').hidden = true; $('#lobby').hidden = false; renderLobby();
+  S.game = null; closePicker(); S.man = null; $('#endov').hidden = true; $('#table').hidden = true; $('#pause').hidden = true; if (!$('#cardwin').hidden) closeCard(); clearTimeout(S.revT); $('#revealBar').hidden = true; $('#lobby').hidden = false; Home.show(S.mode === 'online' ? 'online' : 'home'); renderLobby(); applyMat();
 }
 function showEnd() {
   const g = S.game; const o = g.over; const m = $('#endov');
@@ -1113,7 +1323,7 @@ function cardAct(iid, c) {
   const o = d.options; const find = f => o.findIndex(f);
   if (d.kind === 'main') {
     if (S.src && S.src !== iid && c.zone === 'RC' && c.owner === d.player) { const i = find(x => x.a === 'call' && x.iid === S.src && x.circle === c.pos); if (i >= 0) { submit([i]); return true; } }
-    if (o.some(x => (x.a === 'call' || x.a === 'order' || x.a === 'varm') && x.iid === iid)) { S.src = S.src === iid ? null : iid; Sfx.play(S.src ? 'select' : 'unselect'); render(); return true; }
+    if (o.some(x => (x.a === 'call' || x.a === 'order' || x.a === 'varm') && x.iid === iid)) { S.src = S.src === iid ? null : iid; S.aim = null; Sfx.play(S.src ? 'select' : 'unselect'); render(); return true; }
     { const acts = o.map((x, i) => (x.a === 'act' && x.iid === iid ? i : -1)).filter(i => i >= 0); if (acts.length === 1) { submit([acts[0]]); return true; } if (acts.length > 1) { const pr = $('#prompt'); pr.classList.remove('flash'); void pr.offsetWidth; pr.classList.add('flash'); Sfx.play('select'); return true; } }
     if (pile()) return true;
     if (S.src) { S.src = null; Sfx.play('unselect'); render(); return true; }
@@ -1122,7 +1332,7 @@ function cardAct(iid, c) {
   }
   if (d.kind === 'attack') {
     if (S.src) { const i = find(x => x.a === 'attack' && x.iid === S.src && x.target === iid); if (i >= 0) { submit([i]); return true; } }
-    if (o.some(x => x.a === 'attack' && x.iid === iid)) { S.src = S.src === iid ? null : iid; Sfx.play(S.src ? 'select' : 'unselect'); render(); return true; }
+    if (o.some(x => x.a === 'attack' && x.iid === iid)) { S.src = S.src === iid ? null : iid; S.aim = null; Sfx.play(S.src ? 'select' : 'unselect'); render(); return true; }
     if (S.src) { S.src = null; Sfx.play('unselect'); render(); return true; }
     return pile();
   }
@@ -1136,23 +1346,62 @@ function onCircle(p, k) {
   if (d.kind === 'main' && S.src) { const i = d.options.findIndex(x => x.a === 'call' && x.iid === S.src && x.circle === k); if (i >= 0) submit([i]); }
   else if (d.kind === 'circle') { const i = d.options.findIndex(x => x.circle === k); if (i >= 0) submit([i]); }
 }
+/* "use it": what a double click does. The two single clicks before it have already picked the card up and put it down again, so this only acts when no answer was given in between */
+function cardUse(iid) {
+  const d = pendingForMe(); const c = S.snap && S.snap.cards[iid]; if (!d || !c || S.picker || !S.game || S.game.history.length !== S.h0) return; const o = d.options;
+  if (d.kind === 'main') {
+    let i = o.findIndex(x => (x.a === 'order' || x.a === 'varm') && x.iid === iid); if (i >= 0) return submit([i]);
+    const calls = o.map((x, k) => ({ k, x })).filter(q => q.x.a === 'call' && q.x.iid === iid); if (!calls.length) return;
+    const P = S.snap.players[d.player].circles; const order = (C[c.no].grade || 0) >= 2 ? ['FR', 'FL', 'BC', 'BR', 'BL'] : ['BC', 'BR', 'BL', 'FR', 'FL']; const free = order.map(k => calls.find(q => q.x.circle === k && !P[k])).find(Boolean);
+    if (free) return submit([free.k]); S.src = iid; render(); return;   // every circle is taken: leave it picked up, the player chooses
+  }
+  if (d.kind === 'attack') { const i = o.findIndex(x => x.a === 'attack' && x.iid === iid && (S.snap.cards[x.target] || {}).zone === 'VC'); if (i >= 0) submit([i]); return; }
+  if (d.kind === 'mulligan' || d.kind === 'guard' || d.kind === 'cards') { const i = o.findIndex(x => x.iid === iid); if (i >= 0 && !S.picks.has(i)) pickToggle(i); }
+}
+/* the card the V key reads: the one picked up, the one under the pointer, or our vanguard */
+function readWhich() { const sn = S.snap; if (!sn) return null; for (const i of [S.src, S.over]) { const c = i != null && sn.cards[i]; if (c && (faceVisible(c) || c.zone === 'damage')) return i; } return sn.players[S.viewer].circles.V; }
+function readKey() { const i = readWhich(); if (i && S.snap.cards[i]) openCard(S.snap.cards[i].no, +i); }
+function pauseOpen(on) { const p = $('#pause'); if (!on) { if (!p.hidden) { p.hidden = true; Sfx.close(); } return; } p.hidden = false; pageFit(); matButtons(); Sfx.open(); const l = $('#log'); l.scrollTop = l.scrollHeight; $('#pzGo').focus({ preventScroll: true }); }
+/* everything on the table works with the mouse alone; these keys do the same things. Letters go by their place on the keyboard, so a Thai layout works too */
+function tableKey(e) {
+  if ($('#table').hidden || e.ctrlKey || e.metaKey || e.altKey || !$('#acct').hidden) return; const f = document.activeElement; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName)) return;
+  const pk = !$('#picker').hidden, end = !$('#endov').hidden, pz = !$('#pause').hidden;
+  if (e.key === 'Escape') {
+    e.preventDefault(); if (end) return; if (pz) return pauseOpen(false);
+    if (pk) { const m = $('#picker'); if (m.classList.contains('peek')) return m.classList.remove('peek'); const x = m.querySelector('[data-close]'); if (x) return x.click(); return m.classList.add('peek'); }
+    if (S.src != null || S.picks.size) { S.src = null; S.aim = null; S.picks = new Set(); Sfx.play('unselect'); return render(); }
+    return pauseOpen(true);
+  }
+  if (pz || end) return;
+  if (e.key === 'Enter' || e.key === ' ') { if (f && f.tagName === 'BUTTON' && f.offsetParent) return; const b = S.picker || S.man ? $('#picker .btn.pri') : $('#prompt .btn.pri'); if (b && !b.disabled) { e.preventDefault(); b.click(); } return; }
+  if (pk || e.repeat) return;
+  if (e.code === 'KeyV') return readKey(); if (e.code === 'KeyZ') { const b = $('#mUndo'); if (!b.hidden) b.click(); return; }
+  if (e.code === 'KeyM') { const b = $('#prompt [data-do="manual"]'); if (b) b.click(); return; }
+  if (e.code === 'KeyE') { const d = pendingForMe(); if (d && (d.kind === 'main' || d.kind === 'attack')) { const i = d.options.findIndex(o => o.a === 'next' || o.a === 'end'); if (i >= 0) submit([i]); } }
+}
+function cardKey(e) {
+  if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); return closeCard(); } if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const m = $('#cardwin'); if (e.code === 'KeyA' || e.code === 'KeyD') { const b = m.querySelector('[data-cwstep="' + (e.code === 'KeyA' ? -1 : 1) + '"]'); if (b) b.click(); e.stopPropagation(); } else if (e.code === 'KeyS') { const b = m.querySelector('[data-cwzone="soul"]'); if (b && !b.disabled) b.click(); e.stopPropagation(); } else if (/^Key/.test(e.code)) e.stopPropagation();
+}
 function wire() {
   $('#cards').addEventListener('click', e => { const el = e.target.closest('.card'); if (!el) return; if (S.lpFired) { S.lpFired = false; return; } onCard(+el.dataset.iid); });
   // reading a card that also has an action (a hand card you could call, a unit that could attack): right-click, or press and hold
   const readEl = el => { if (!S.snap) return false; const c = S.snap.cards[el.dataset.iid]; if (!c || !(faceVisible(c) || c.zone === 'damage')) return false; openCard(c.no, +el.dataset.iid); return true; };
   $('#cards').addEventListener('contextmenu', e => { const el = e.target.closest('.card'); if (el && readEl(el)) e.preventDefault(); });
+  $('#cards').addEventListener('dblclick', e => { const el = e.target.closest('.card'); if (el && $('#cardwin').hidden) cardUse(+el.dataset.iid); });
+  $('#cards').addEventListener('pointerdown', () => { const n = performance.now(); if (n - (S.dt || 0) > 520 && S.game) S.h0 = S.game.history.length; S.dt = n; }, true);
   { let t = null, sx = 0, sy = 0; const stop = () => { clearTimeout(t); t = null; };
     $('#cards').addEventListener('pointerdown', e => { const el = e.target.closest('.card'); stop(); S.lpFired = false; if (!el || e.button !== 0) return; sx = e.clientX; sy = e.clientY; t = setTimeout(() => { t = null; if (readEl(el)) S.lpFired = true; }, 480); });
     $('#cards').addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - sx, e.clientY - sy) > 9) stop(); });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('#cards').addEventListener(ev, stop); }
-  $('#peek').addEventListener('click', () => { const c = S.snap && S.snap.cards[S.src]; if (c) openCard(c.no, S.src); });
-  $('#detail').addEventListener('click', e => { if (e.target.closest('a, input, label')) return; const el = $('#detail'); if (el.dataset.no) openCard(el.dataset.no, +el.dataset.iid || null); });
-  $('#cardwin').addEventListener('click', e => { if (e.target.closest('a')) return; if (e.target === $('#cardwin') || e.target.closest('[data-cwclose]')) return closeCard();
+  $('#cardwin').addEventListener('click', e => { if (e.target.closest('a')) return; if (e.target.closest('[data-cwclose]')) return closeCard();
+    { const st = e.target.closest('[data-cwstep]'); if (st) return cwStep(+st.dataset.cwstep); const us = e.target.closest('[data-cwuse]'); if (us) { closeCard(); submit([+us.dataset.cwuse]); return; } }
     { const z = e.target.closest('[data-cwzone]'); if (z && !z.disabled) { const iid = CW.iid; const c = S.snap && S.snap.cards[iid]; closeCard(); if (z.dataset.cwzone === 'soul') viewZone(+z.dataset.p, 'soul'); else if (c && c.dress) openPicker(null, { title: 'originalDress ของ ' + dn(C[c.no]), iids: c.dress.slice() }); return; } }
     const b = e.target.closest('[data-cwact]'); if (b && !b.disabled && CW.act) CW.act(b); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#cardwin').hidden) { e.stopPropagation(); closeCard(); } }, true);
+  document.addEventListener('keydown', e => { if (!$('#cardwin').hidden) cardKey(e); }, true);
   $('#picker').addEventListener('contextmenu', e => { const mc = e.target.closest('.mcard'); if (mc && mc.dataset.no) { e.preventDefault(); openCard(mc.dataset.no); } });
-  $('#cards').addEventListener('mouseover', e => { const el = e.target.closest('.card'); if (!el || !S.snap) return; const c = S.snap.cards[el.dataset.iid]; if (c && (faceVisible(c) || c.zone === 'damage')) showDetail(c.no, +el.dataset.iid); });
+  $('#cards').addEventListener('mouseover', e => { const el = e.target.closest('.card'); if (!el || !S.snap) return; const c = S.snap.cards[el.dataset.iid]; if (!c) return; S.over = +el.dataset.iid; if (faceVisible(c) || c.zone === 'damage') showDetail(c.no, S.over); if (S.src != null && S.game && S.game.pending && S.game.pending.kind === 'attack' && S.aim !== S.over && el.classList.contains('tgt')) { S.aim = S.over; renderBattle(S.snap, S.pl); renderClash(S.snap); } });
+  $('#cards').addEventListener('mouseleave', () => { S.over = null; });
   $('#zones').addEventListener('click', e => {
     const z = e.target.closest('[data-z]'); if (z) { const d = pendingForMe(); if (z.dataset.z === 'ride' && d && d.kind === 'ride' && +z.dataset.p === d.player) { const i = d.options.findIndex(x => x.a === 'rideDeck'); if (i >= 0) return submit([i]); } return viewZone(+z.dataset.p, z.dataset.z); }
     const c = e.target.closest('.circle'); if (c) onCircle(c.dataset.p, c.dataset.k);
@@ -1168,8 +1417,6 @@ function wire() {
     if (b.dataset.i !== undefined) submit([+b.dataset.i]);
   });
   $('#swaps').addEventListener('click', e => { const b = e.target.closest('button'); if (b) submit([+b.dataset.i]); });
-  $('#log').addEventListener('click', e => { if (!e.target.closest('h3')) return; const l = $('#log'); l.classList.toggle('min'); store.set('vg.logMin', l.classList.contains('min')); });
-  if (store.get('vg.logMin')) $('#log').classList.add('min');
   $('#soulb').addEventListener('click', e => { const b = e.target.closest('button'); if (b) viewZone(+b.dataset.p, 'soul'); });
   $('#plates').addEventListener('click', e => { const z = e.target.closest('[data-z]'); if (z) viewZone(+z.dataset.p, z.dataset.z); });
   $('#cta').addEventListener('click', () => { const b = $('#prompt .btn.pri'); if (b && !b.disabled) b.click(); });
@@ -1199,19 +1446,22 @@ function wire() {
     else if (b.dataset.end === 'undo') undo();
     else if (b.dataset.end === 'again') newLocal(Object.assign({}, S.meta, { seed: newSeed(), history: null }));
   });
-  $('#mUndo').addEventListener('click', undo);
+  $('#mUndo').addEventListener('click', undo); $('#mMenu').addEventListener('click', () => pauseOpen(true)); $('#pzGo').addEventListener('click', () => pauseOpen(false)); $('#readBtn').addEventListener('click', readKey);
+  $('#pause').addEventListener('click', e => { if (e.target.id === 'pause' || e.target.classList.contains('pg')) pauseOpen(false); });
+  // a button pressed with the mouse gives the keyboard back, so Space is the main button again
+  $('#table').addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail > 0 && document.activeElement === b && !b.closest('#pause')) b.blur(); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-matc]'); if (b) setMatColor(b.dataset.matc); });
+  $('#matNat').addEventListener('change', e => { store.set('vg.matnat', e.target.checked); applyMat(); });
+  $('#stillField').checked = store.get('vg.still') !== true; document.body.classList.toggle('still-field', store.get('vg.still') === true); $('#stillField').addEventListener('change', e => { store.set('vg.still', !e.target.checked); document.body.classList.toggle('still-field', !e.target.checked); });
   $('#mExit').addEventListener('click', exitTable);
   $('#mFlip').addEventListener('click', () => { S.view = S.view === 'auto' ? 0 : S.view === 0 ? 1 : 'auto'; $('#mFlip').textContent = 'มุมมอง: ' + (S.view === 'auto' ? 'ตามเทิร์น' : S.game.players[S.view].name + ' อยู่ล่าง'); const v = S.view === 'auto' ? S.snap.active : S.view; if (v !== S.viewer) { S.viewer = v; buildZones(); } render(); present(); });
   $('#mSpeed').addEventListener('click', () => { S.speed = S.speed === 1 ? 2.5 : S.speed === 2.5 ? 6 : 1; $('#mSpeed').textContent = 'ความเร็ว: ' + (S.speed === 1 ? 'ปกติ' : S.speed === 2.5 ? 'เร็ว' : 'เร็วมาก'); store.set('vg.speed', S.speed); });
-  $('#detail').addEventListener('click', () => { if (S.lay !== 'port') return; const no = $('#detail').dataset.no; if (!no) return; const d = C[no]; const m = $('#picker'); if (S.picker) return; m.innerHTML = '<div class="mbox"><h2>' + esc(d.name) + '</h2><p class="msub">' + statLine(d) + '</p><div class="dlist">' + (d.text || []).map(t => '<p>' + fmtText(t) + '</p>').join('') + '</div><div class="mfoot"><button type="button" class="btn pri" data-close="1">ปิด</button></div></div>'; m.hidden = false; });
-  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !$('#table').hidden && !/^(BUTTON|INPUT|SELECT)$/.test(document.activeElement.tagName)) { const b = (S.picker || S.man ? $('#picker .btn.pri') : $('#prompt .btn.pri')); if (b && !b.disabled) { e.preventDefault(); b.click(); } } });
-  window.addEventListener('resize', () => { if (!$('#table').hidden) fit(); });
+  document.addEventListener('keydown', tableKey);
+  window.addEventListener('resize', () => { pageFit(); if (!$('#table').hidden) fit(); });
   // lobby
-  $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.mode = b.dataset.mode; S.lbSwap = true; Sfx.pick(); renderLobby(); });
   $('#firstChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.first = b.dataset.first === 'rand' ? 'rand' : +b.dataset.first; renderLobby(); });
   $('#slots').addEventListener('change', e => { const m = /^deckSel(\d)$/.exec(e.target.id); if (m) { S.decks[+m[1]] = e.target.value; store.set('vg.decks', S.decks); S.lbSwap = +m[1] + 1; Sfx.pick(); renderLobby(); } });
   $('#slots').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) return deckViewer(S.decks[+b.dataset.view]); const ed = e.target.closest('[data-edit]'); if (ed) window.VGBuilder.open(S.decks[+ed.dataset.edit], +ed.dataset.edit); });
-  $('#newDeckBtn').addEventListener('click', () => window.VGBuilder.Decks.open());
   $('#goBtn').addEventListener('click', () => {
     Sfx.go(); Lobby.curtain();
     const names = S.mode === 'bot' ? ['คุณ', 'บอท'] : ['P1', 'P2'];
@@ -1885,13 +2135,19 @@ function showInvite(name, code) {
   box.innerHTML = '<b>' + esc(name) + '</b> ชวนคุณเข้าห้อง <code>' + code + '</code>' + (inGame ? '<span class="note">จบไฟท์นี้ก่อนแล้วกดเข้าห้องจากรายชื่อเพื่อน</span>' : '<button type="button" class="go" data-inv="' + code + '">เข้าห้อง</button>') + '<button type="button" class="ghost" data-inv="">ไม่ใช่ตอนนี้</button>';
   box.hidden = false; try { Sfx.pick(); } catch (e) { /* no sound */ } clearTimeout(showInvite.t); showInvite.t = setTimeout(() => { box.hidden = true; }, 60000);
 }
-function goOnline() { if (!$('#builder').hidden || !$('#mydecks').hidden) { $('#builder').hidden = true; $('#mydecks').hidden = true; $('#lobby').hidden = false; } S.mode = 'online'; renderLobby(); for (const b of document.querySelectorAll('#modeSeg [data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === 'online')); }
+function goOnline() { if (!$('#builder').hidden || !$('#mydecks').hidden) { $('#builder').hidden = true; $('#mydecks').hidden = true; $('#lobby').hidden = false; } S.mode = 'online'; Home.show('online'); renderLobby(); }
+/* the profile plate at the top right of the home page */
+function acctPlate() {
+  const b = $('#acctBtn'); if (!b || b.hidden) return; const no = topVanguard(S.decks[0]); b.classList.toggle('in', !!Acct.s);
+  if (Acct.s && Acct.wl === undefined) { Acct.wl = null; Acct.matches().then(ms => { Acct.wl = [ms.filter(x => x.result === 'win').length, ms.filter(x => x.result === 'loss').length]; acctPlate(); }).catch(() => { Acct.wl = null; }); } if (!Acct.s) Acct.wl = undefined;
+  const h = '<span class="av">' + (no ? staticCard(no, true) : '') + '</span><span class="nm">' + (Acct.s ? esc(Acct.me ? Acct.me.name : 'บัญชี') + (Acct.wl ? '<small>' + Acct.wl[0] + ' ชนะ ' + Acct.wl[1] + ' แพ้</small>' : '') : 'เข้าสู่ระบบ<small>หรือสมัครสมาชิก</small>') + '</span>' + VGKit.key('P');
+  if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+}
 /* ---- the account window ---- */
 function acctUI() {
   const b = $('#acctBtn'); if (!b) return;
   b.hidden = !LOCAL;
-  b.innerHTML = Acct.s ? '<i class="dot"></i>' + esc(Acct.me ? Acct.me.name : 'บัญชี') : 'เข้าสู่ระบบ / สมัคร';
-  b.classList.toggle('in', !!Acct.s);
+  acctPlate();
   const m = $('#acct'); const g = Acct.gate();
   document.documentElement.classList.toggle('vg-gate', g);
   if (g && m.hidden) { Acct.tab = Acct.tab === 'signup' || Acct.tab === 'forgot' ? Acct.tab : 'login'; m.hidden = false; }
@@ -2155,50 +2411,30 @@ const Lobby = {
     document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled || b.closest('#lobby') || b.dataset.sfxToggle !== undefined) return; Sfx.play(b.classList.contains('pri') || b.classList.contains('go') ? 'confirm' : 'click'); }, true);
     document.addEventListener('pointerdown', () => Sfx.arm(), { once: true, capture: true });
     const lob = $('#lobby');
-    lob.addEventListener('pointerover', e => { const b = e.target.closest('.lb-menu button, .go.big'); if (b && !b.contains(e.relatedTarget)) Sfx.hover(); });
-    lob.addEventListener('click', e => { const d = e.target.closest('[data-drawer]'); if (d) return this.drawer(d.dataset.drawer); if (e.target.closest('[data-dclose]')) this.drawer(null); });
-    $('#newDeckBtn').addEventListener('click', () => Sfx.open());
+    lob.addEventListener('pointerover', e => { const b = e.target.closest('.lb-menu button, .go6'); if (b && !b.contains(e.relatedTarget)) Sfx.hover(); });
+    lob.addEventListener('click', e => { if (e.target.closest('[data-dclose]')) this.drawer(null); });
     document.addEventListener('keydown', e => {
       if ($('#lobby').hidden) return;
       if (e.key === 'Escape' && !$('#drawer').hidden) { e.preventDefault(); return this.drawer(null); }
-      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && document.activeElement && document.activeElement.closest('.lb-menu')) { const L = [...document.querySelectorAll('.lb-menu button')]; const i = L.indexOf(document.activeElement); if (i >= 0) { e.preventDefault(); L[(i + (e.key === 'ArrowDown' ? 1 : L.length - 1)) % L.length].focus(); Sfx.hover(); } }
+      Home.key(e);
     });
-    this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    Home.build(); for (const b of document.querySelectorAll('#pzMat, #pzLog')) b.insertAdjacentHTML('afterbegin', VGKit.frame()); $('#pzWheel').innerHTML = VGKit.wheel('pink', 540); this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.opening(); this.tip();
   },
-  tips: ['ระหว่างเล่น กด ✋ ทำเอง ได้ทุกเมื่อที่เป็นตาคุณ เพื่อทำสกิลที่ยังไม่ออโต้ด้วยมือ', 'โหมดเล่นคนเดียวย้อนกลับได้ทีละการตัดสินใจ เหมาะกับการลองไลน์เล่นซ้ำๆ', 'กด ดูการ์ด ที่เด็คเพื่อดูว่าใบไหนออโต้ครบ ออโต้บางส่วน หรือยังต้องทำเอง', 'หน้าจัดเด็คค้นหาได้ทั้งชื่ออังกฤษ ชื่อญี่ปุ่น และเลขการ์ด', 'เพอร์โซน่าไรด์: ไรด์ใบชื่อเดียวกับแวนการ์ดเกรด 3 แถวหน้าพลัง +10000 และจั่ว 1 ใบ', 'จัดเด็คของตัวเองได้ที่ MY DECKS แล้วใช้ในห้องออนไลน์กับเพื่อนได้เลย'],
+  tips: ['ระหว่างเล่น กด ทำเอง ได้ทุกเมื่อที่เป็นตาคุณ เพื่อทำสกิลที่ยังไม่ออโต้ด้วยมือ', 'โหมดเล่นคนเดียวย้อนกลับได้ทีละการตัดสินใจ เหมาะกับการลองไลน์เล่นซ้ำๆ', 'กด ดูการ์ด ที่เด็คเพื่อดูว่าใบไหนออโต้ครบ ออโต้บางส่วน หรือยังต้องทำเอง', 'หน้าจัดเด็คค้นหาได้ทั้งชื่ออังกฤษ ชื่อญี่ปุ่น และเลขการ์ด', 'เพอร์โซน่าไรด์: ไรด์ใบชื่อเดียวกับแวนการ์ดเกรด 3 แถวหน้าพลัง +10000 และจั่ว 1 ใบ', 'จัดเด็คของตัวเองได้ที่ MY DECKS แล้วใช้ในห้องออนไลน์กับเพื่อนได้เลย'],
   tip() { const el = $('#lbTip'); if (!el) return; let i = Math.floor(Math.random() * this.tips.length); const show = () => { el.textContent = this.tips[i % this.tips.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; i++; }; show(); if (!this.still) setInterval(() => { if (!$('#lobby').hidden) show(); }, 7000); },
   /* side sheet: 'opt' (card pictures) / 'help' / null to close */
   drawer(name) {
     const d = $('#drawer'); if (!name) { if (!d.hidden) { d.hidden = true; Sfx.close(); const b = this.from; this.from = null; if (b) b.focus(); } return; }
     this.from = document.activeElement; d.querySelectorAll('.lb-dbody').forEach(el => { el.hidden = el.dataset.d !== name; });
-    $('#drawerT').textContent = name === 'opt' ? 'รูปการ์ด' : 'วิธีเล่น';
-    d.hidden = false; Sfx.open(); const c = d.querySelector('[data-dclose].lb-ico'); if (c) c.focus();
+    $('#drawerT').textContent = name === 'opt' ? 'ตั้งค่า' : 'วิธีเล่น';
+    d.hidden = false; matButtons(); Sfx.open(); const c = d.querySelector('[data-dclose].lb-ico'); if (c) c.focus();
   },
-  /* opening: the logo card lifts, then the menu and the two deck plates come in. With the animation library present it runs the sequence; otherwise the style sheet's own keyframes do. */
-  opening() {
-    const done = () => { document.body.classList.add('seen'); document.body.classList.remove('gs', 'gs-run'); };
-    if (this.still) return done();
-    setTimeout(() => {
-      const gs = window.gsap; if (!gs || $('#lobby').hidden) return setTimeout(done, 2300);
-      document.body.classList.add('gs', 'gs-run');
-      try {
-        const tl = gs.timeline({ defaults: { ease: 'power3.out' }, onComplete: () => { gs.set('#lbIntro, .lb-menu button, .lb-stage, .dk, .vs, .fc .card, .go.big, .lb-logo, .lb-tools', { clearProps: 'all' }); done(); } });
-        tl.to('#lbIntro .in', { scale: 0.86, opacity: 0, duration: 0.3, ease: 'power2.in' })
-          .to('#lbIntro', { clipPath: 'polygon(0 0, 100% 0, 100% 0, 0 0)', duration: 0.55, ease: 'power4.inOut' }, '-=0.08')
-          .from('.lb-logo', { x: -40, opacity: 0, duration: 0.5 }, '-=0.35').from('.lb-tools', { x: 40, opacity: 0, duration: 0.5 }, '<')
-          .from('.lb-menu button', { x: -70, opacity: 0, duration: 0.5, stagger: 0.06, ease: 'back.out(1.5)' }, '-=0.3')
-          .from('.lb-stage', { y: 34, opacity: 0, duration: 0.55 }, '-=0.55')
-          .from('.dk.p0', { x: -60, rotationY: 55, opacity: 0, duration: 0.6, transformPerspective: 900 }, '-=0.35').from('.dk.p1', { x: 60, rotationY: -55, opacity: 0, duration: 0.6, transformPerspective: 900 }, '<')
-          .from('.fc .card', { y: 90, opacity: 0, rotation: 24, duration: 0.5, stagger: 0.05, ease: 'back.out(1.6)' }, '-=0.35')
-          .from('.vs', { scale: 3.2, rotation: -24, opacity: 0, duration: 0.45, ease: 'elastic.out(1, 0.55)' }, '-=0.3')
-          .from('.go.big', { scale: 0.7, opacity: 0, duration: 0.4, ease: 'back.out(2.2)' }, '-=0.25');
-      } catch (e) { done(); }
-    }, 880);
-  },
+  /* opening: the page fades in from dark (style sheet); nothing has to be waited for */
+  opening() { const done = () => document.body.classList.add('seen'); if (this.still) return done(); setTimeout(done, 950); },
   /* a short curtain over the table when a fight starts (never takes a click) */
   curtain() {
-    if (this.still) return; const el = document.createElement('div'); el.className = 'curtain'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<i></i><i></i><b>STAND UP!</b>'; $('#app').appendChild(el); setTimeout(() => el.remove(), 1000);
+    if (this.still) return; const el = document.createElement('div'); el.className = 'curtain'; el.setAttribute('aria-hidden', 'true'); $('#app').appendChild(el); setTimeout(() => el.remove(), 1000);
   },
 };
 
@@ -2230,7 +2466,7 @@ function boot() {
     $('#backUrl').value = store.get('vg.backUrl') || ''; $('#backUrl').addEventListener('change', e => { store.set('vg.backUrl', e.target.value.trim()); findBack(); });
   }
   VG.showJp = store.get('vg.names') === 'jp'; $('#nameBtn').addEventListener('click', () => { VG.showJp = !VG.showJp; store.set('vg.names', VG.showJp ? 'jp' : 'en'); renderLobby(); });
-  wire(); renderLobby(); loadImages();
+  S.mode = Home.lastLocal(); applyMat(); pageFit(); wire(); Home.go(Home.items().findIndex(b => b.dataset.go === S.mode)); Home.show('home'); renderLobby(); loadImages();
   My.sync();
 }
 

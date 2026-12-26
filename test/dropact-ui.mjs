@@ -5,7 +5,7 @@ const html = fs.readFileSync(new URL('../dist/test.html', import.meta.url), 'utf
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 860 } });
 await ctx.route('http://vg.test/**', r => r.fulfill({ contentType: 'text/html', body: html }));
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e))); await pg.goto('http://vg.test/'); await pg.waitForTimeout(400);
-await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
 const ready = () => pg.waitForFunction(() => { const U = window.VGUI, g = U.S.game; return g && (g.over || (g.pending && !U.S.busy && !U.S.running)); }, null, { timeout: 30000 });
 for (let n = 0; n < 300; n++) { await ready(); const st = await pg.evaluate(() => { const g = window.VGUI.S.game; return { k: g.pending.kind, t: g.turnNo }; }); if (st.k === 'main' && st.t >= 3) break; await pg.evaluate(() => { const U = window.VGUI; U.submit(window.VG.bot(U.S.game)); }); }
 const p = await pg.evaluate(() => { const U = window.VGUI, g = U.S.game, p = g.pending.player; const no = window.VG.DB.rows.find(r => r.name === 'Adoring Dragon').no; for (let k = 0; k < 2; k++) { const c = g.newCard(no, p, 'drop'); } U.submit([-1, window.VG.MAN.op.shuf]); return p; });

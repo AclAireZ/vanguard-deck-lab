@@ -5,7 +5,7 @@ const name = process.argv[2] || 'fx'; const html = fs.readFileSync(new URL('../d
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 860 } });
 await ctx.route('http://vg.test/**', r => r.fulfill({ contentType: 'text/html', body: html }));
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e))); await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
-await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
 const ready = () => pg.waitForFunction(() => { const U = window.VGUI, g = U.S.game; return g && (g.over || (g.pending && !U.S.busy && !U.S.running)); }, null, { timeout: 30000 });
 let ask = false, atk = false;
 for (let n = 0; n < 500 && !(ask && atk); n++) {

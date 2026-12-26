@@ -7,7 +7,7 @@ await ctx.route('http://vg.test/**', r => r.fulfill({ contentType: 'text/html', 
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e))); await pg.goto('http://vg.test/'); await pg.waitForTimeout(1500);
 await pg.screenshot({ path: 'shots/' + name + '-lobby.png' });
 if (await pg.$('#myDecksBtn')) { await pg.click('#myDecksBtn'); await pg.waitForTimeout(400); await pg.screenshot({ path: 'shots/' + name + '-decks.png' }); const back = await pg.$('#dkBack'); if (back) await back.click(); await pg.waitForTimeout(300); }
-await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
 const ready = () => pg.waitForFunction(() => { const U = window.VGUI, g = U.S.game; return g && (g.over || (g.pending && !U.S.busy && !U.S.running)); }, null, { timeout: 30000 });
 let shot = 0;
 for (let n = 0; n < 400 && shot < 2; n++) {

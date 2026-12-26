@@ -9,7 +9,7 @@ await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
 await pg.mouse.click(5, 5);
 const all = await pg.evaluate(() => { const S = window.VGUI.Sfx; S.arm(); const names = Object.keys(S.S); let bad = []; for (const n of names) { try { S.last = {}; S.S[n].call(S); } catch (e) { bad.push(n + ': ' + e.message); } } return { n: names.length, bad, ctx: !!S.ctx, state: S.ctx && S.ctx.state, out: !!S.out, noise: !!S.nz }; });
 await pg.evaluate(() => { const S = window.VGUI.Sfx; window.__played = {}; const p = S.play.bind(S); S.play = name => { if (name) window.__played[name] = (window.__played[name] || 0) + 1; return p(name); }; });
-await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
 for (let n = 0; n < 6000; n++) {   // a long fight needs many answers; the end sound is part of the check
   const st = await pg.evaluate(() => { const U = window.VGUI, g = U.S.game; if (!g) return 'wait'; if (g.over) return 'over'; if (!g.pending || U.S.busy || U.S.running) return 'wait'; U.submit(window.VG.bot(g)); return 'go'; });
   if (st === 'over') break; if (st === 'wait') await pg.waitForTimeout(40);

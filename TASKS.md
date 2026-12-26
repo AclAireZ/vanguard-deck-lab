@@ -22,8 +22,12 @@ Brief and approved pictures: `docs/redesign/` on the owner's PC (gitignored: big
 Order (one commit each; section 8 of the brief):
 - [x] 1. Direction recorded, art-direction skill updated
 - [x] 2. Fonts, tokens, drawn parts and icons, card corners
-- [ ] 3. Field pictures, new `LAY.land`, `test/matcol.mjs`
-- [ ] 4. Battle, read-card page, home page + motion of 4.6 -> screenshots, then STOP for the owner's OK
+- [x] 3. Field pictures, new `LAY.land`, `test/matcol.mjs` (small zones appear only when used; own mat picture still works)
+- [x] 4. Battle, read-card page, home page + motion of 4.6 (committed together with 3: both live in the same new table code of `src/ui.js`). WAITING FOR THE OWNER'S OK before 5
+      - Code map: `Home` (wheel menu, set-up pages), `LAY.land`, `poseOf/glide` (card motion), `FXC` + `strike/landing/wave/bigText` (canvas effects), `openCard/skillParts/skillPanels` (read page), `tableKey/cardKey` (keys), `#pause` (menu, field colours, game log)
+      - `src/theme.css` = the new system; `src/style.css` = only pages not redrawn yet, remove its parts page by page in 5 (its `!important` lines go with them)
+      - Speed on the owner's PC, 1920x1080, real graphics card: home 136 fps, battle still 143, attacks 109. Headless tests draw without a graphics card: run at most 2 at a time or they time out; `sizes` one size per run (`node test/sizes.mjs 1920x1080`)
+      - Still old look until 5: set-up pages, deck viewer, my decks, builder, account, settings and how-to sheets, end of fight, drive-check and persona cut-ins
 - [ ] 5. After the OK: cut-ins, bot, my decks, builder, solo, online, profile, settings, how-to, end of fight
 - [ ] 6. Music and sounds (own commit, test that the page picks the right track)
 

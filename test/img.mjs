@@ -22,12 +22,12 @@ await pg.setInputFiles('#imgIn', [
 await pg.waitForFunction(() => /มีรูป 3 ไฟล์/.test(document.querySelector('#imgStat').textContent), null, { timeout: 8000 });
 const st1 = await pg.textContent('#imgStat');
 const m1 = await pg.evaluate(() => ({ a: !!window.VGUI.imgFor(window.VG.card('DZ-BT07/016EN')), b: !!window.VGUI.imgFor(window.VG.card(window.VG.DB.byName['Energy Generator'].no)), c: !!window.VGUI.imgFor(window.VG.card('DZ-BT07/018EN')) }));
-await pg.click('[data-view="0"]'); await pg.click('[data-dv="img"]');
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('[data-view="0"]'); await pg.click('[data-dv="img"]');
 const tab = await pg.textContent('#picker [data-dv="img"]'); const faces = await pg.evaluate(() => document.querySelectorAll('#picker .ilist .cf.has-img').length);
 await pg.reload(); await pg.waitForFunction(() => /มีรูป 3 ไฟล์/.test(document.querySelector('#imgStat').textContent), null, { timeout: 8000 });
-await pg.click('#goBtn'); await pg.waitForTimeout(1200);
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(1200);
 const onTable = await pg.evaluate(() => document.querySelectorAll('#cards .cf.has-img').length);
-await pg.click('#mExit'); await pg.click('#navOpt'); await pg.click('#imgClear'); await pg.waitForFunction(() => /ยังไม่มีรูป/.test(document.querySelector('#imgStat').textContent));
+await pg.click('#mMenu'); await pg.click('#mExit'); await pg.click('#navOpt'); await pg.click('#imgClear'); await pg.waitForFunction(() => /ยังไม่มีรูป/.test(document.querySelector('#imgStat').textContent));
 console.log(JSON.stringify({ st1, m1, tab, faces, onTable }));
 const ok = m1.a && m1.b && !m1.c && /2/.test(st1) && /2\/19/.test(tab) && faces === 2 && onTable >= 1 && !errs.length;
 if (errs.length) console.log('PAGE ERRORS', errs);

@@ -7,7 +7,7 @@ await ctx.route('http://vg.test/**', r => r.fulfill({ contentType: 'text/html', 
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
 await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
 const offered = await pg.evaluate(() => [...document.querySelectorAll('#deckSel0 option')].map(o => o.value + '|' + o.textContent));
-await pg.selectOption('#deckSel0', 'VARGA'); await pg.waitForTimeout(200);
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.selectOption('#deckSel0', 'VARGA'); await pg.waitForTimeout(200);
 const meta = await pg.evaluate(() => document.querySelector('.dk.p0 .meta') ? document.querySelector('.dk.p0 .meta').textContent : '');
 await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; window.__ab = {}; });
 let shot = false, turns = 0;

@@ -17,7 +17,7 @@ for (const [w, h, tag] of [[1440, 860, 'land'], [400, 820, 'port']]) {
   if (tag === 'port') await pg.click('#bdTabs [data-tab="deck"]');
   await pg.waitForTimeout(200); await pg.screenshot({ path: 'shots/' + name + '-' + tag + '-builder.png', fullPage: tag === 'port' });
   await pg.click('#bdBack'); await pg.waitForTimeout(200); if (!await pg.isVisible('#dkBack')) await pg.click('#bdBack'); await pg.click('#dkBack'); await pg.waitForTimeout(300);   // an unsaved deck asks for a second click; then back from My Decks
-  await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
+  await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; });
   for (let n = 0; n < 200; n++) {
     await pg.waitForFunction(() => { const U = window.VGUI, g = U.S.game; return g && g.pending && !U.S.busy && !U.S.running; }, null, { timeout: 20000 });
     const done = await pg.evaluate(() => { const U = window.VGUI, g = U.S.game; const d = g.pending; if (d.kind === 'main' && g.turnNo >= 4) return true; U.submit(window.VG.bot(g)); return false; });
@@ -34,7 +34,7 @@ for (const [w, h, tag] of [[1440, 860, 'land'], [400, 820, 'port']]) {
   // a hand card that can be called: click selects it; right-click reads it
   const hc = await pg.evaluate(() => { const g = window.VGUI.S.game; const o = g.pending.options.find(x => x.a === 'call'); return o ? o.iid : null; });
   if (hc) { await pg.click('#cards .card[data-iid="' + hc + '"]', { force: true }); await pg.waitForTimeout(150);
-    out[tag + 'Sel'] = await pg.evaluate(i => window.VGUI.S.src === i && document.querySelector('#cardwin').hidden && !document.querySelector('#peek').hidden, hc);
+    out[tag + 'Sel'] = await pg.evaluate(i => window.VGUI.S.src === i && document.querySelector('#cardwin').hidden && !document.querySelector('#readBtn').hidden, hc);
     await pg.click('#cards .card[data-iid="' + hc + '"]', { button: 'right', force: true }); await pg.waitForTimeout(300);
     out[tag + 'Right'] = await pg.evaluate(() => !document.querySelector('#cardwin').hidden); await pg.keyboard.press('Escape'); }
   // end screen

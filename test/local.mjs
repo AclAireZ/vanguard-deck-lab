@@ -43,7 +43,7 @@ await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType:
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
 await pg.addInitScript(() => { try { if (!localStorage.getItem('vg.sb')) localStorage.setItem('vg.sb', JSON.stringify({ off: true })); } catch (e) {} }); await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
 const lobby = await pg.evaluate(() => ({ online: !document.querySelector('#modeSeg [data-mode="online"]').hidden && document.querySelector('#roomPanel').hidden && !document.querySelector('#p2pPanel').hidden, box: !document.querySelector('#autoBox').hidden, base: document.querySelector('#imgBase').value, web: document.querySelector('#imgWeb').checked }));
-await pg.click('[data-view="0"]');                                   // deck viewer of the first deck: asks for every card's picture
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('[data-view="0"]');                                   // deck viewer of the first deck: asks for every card's picture
 await pg.waitForFunction(() => /หาไม่พบ \d+ ใบ/.test(document.querySelector('#autoStat').textContent) && !/หาไม่พบ 0 ใบ/.test(document.querySelector('#autoStat').textContent), null, { timeout: 15000 }); await pg.waitForTimeout(800);
 await pg.waitForFunction(() => document.querySelectorAll('#picker .wtext[data-done]').length > 3, null, { timeout: 8000 });
 const wtxt = await pg.evaluate(() => { const el = [...document.querySelectorAll('#picker .wtext[data-done]')].find(e => e.children.length); return el ? [...el.querySelectorAll('p')].map(p => p.textContent) : null; });
@@ -52,12 +52,12 @@ const got = await pg.evaluate(() => { const U = window.VGUI, V = window.VG; cons
 const back = await pg.evaluate(() => ({ cls: document.body.classList.contains('has-back'), v: getComputedStyle(document.documentElement).getPropertyValue('--cbimg') }));
 await pg.waitForTimeout(1800); await pg.reload(); await pg.waitForTimeout(300);
 const again = await pg.evaluate(() => { const U = window.VGUI, V = window.VG; return U.imgFor(V.card(V.DB.byName['WitchingVibrato, Lifel'].no)); });
-await pg.click('[data-view="0"]'); await pg.waitForTimeout(600);
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('[data-view="0"]'); await pg.waitForTimeout(600);
 await pg.click('#picker [data-close]'); await pg.click('#goBtn'); await pg.waitForTimeout(1500);
 const onTable = await pg.evaluate(() => document.querySelectorAll('#cards .cf.has-img').length);
-await pg.click('#mExit');
+await pg.click('#mMenu'); await pg.click('#mExit');
 // switching the web source off: nothing more is asked from the site
-const before = asked.web.length; const folderEarly = asked.folder.slice(); await pg.click('#navOpt'); await pg.uncheck('#imgWeb'); await pg.click('#drawer .lb-ico[data-dclose]'); await pg.click('[data-view="0"]'); await pg.waitForTimeout(1500);
+const before = asked.web.length; const folderEarly = asked.folder.slice(); await pg.click('#navOpt'); await pg.uncheck('#imgWeb'); await pg.click('#drawer .lb-ico[data-dclose]'); await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('[data-view="0"]'); await pg.waitForTimeout(1500);
 const off = await pg.evaluate(() => { const U = window.VGUI, V = window.VG; return { web: U.imgFor(V.card(V.DB.byName['WitchingVibrato, Lifel'].no)), folder: U.imgFor(V.card(V.DB.byName['PolyPhonicOverDrive, Artisaria'].no)) }; });
 const askedAfter = asked.web.length - before;
 const jpOdd = asked.jp.filter(p => { const m = /^\/wordpress\/wp-content\/images\/cardlist\/(.+)\.png$/.exec(p); return !m || !jimgs.has(m[1]); });   // only pictures the Japanese list really has are asked for

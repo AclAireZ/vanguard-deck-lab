@@ -7,7 +7,7 @@ const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { 
 await ctx.route('http://vg.test/**', r => r.fulfill({ contentType: 'text/html', body: html }));
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
 const begin = async () => { await pg.evaluate(() => localStorage.clear()); await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
-await pg.selectOption('#deckSel0', 'VARGA'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; }); };
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.selectOption('#deckSel0', 'VARGA'); await pg.click('#goBtn'); await pg.waitForTimeout(500); await pg.evaluate(() => { window.VGUI.S.speed = 6; }); };
 await pg.goto('http://vg.test/');
 const idle = async () => { for (let n = 0; n < 400; n++) { if (await pg.evaluate(() => { const U = window.VGUI, g = U.S.game; return !!(g && (g.over || (g.pending && !U.S.busy && !U.S.running))); })) return; await pg.waitForTimeout(30); } };
 /* answer with `fn(game, decision)` (page side) until it returns null */

@@ -10,7 +10,7 @@ await pg.goto('http://vg.test/'); await pg.waitForTimeout(400); assert.equal(awa
 const png = await pg.evaluate(() => { const c = document.createElement('canvas'); c.width = 600; c.height = 350; const x = c.getContext('2d'); x.fillStyle = '#245'; x.fillRect(0, 0, 600, 350); x.fillStyle = '#fc6'; x.font = '80px sans-serif'; x.fillText('MY MAT', 140, 200); return c.toDataURL('image/png').split(',')[1]; });
 await pg.setInputFiles('#matIn', { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await pg.waitForFunction(() => document.body.classList.contains('has-mat'));
 await pg.reload(); await pg.waitForFunction(() => document.body.classList.contains('has-mat'), null, { timeout: 8000 }); assert.equal(await has(), true);
-await pg.click('#goBtn'); await pg.waitForSelector('.mown.near'); await pg.waitForTimeout(900);
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForSelector('.mown.near'); await pg.waitForTimeout(900);
 assert.equal(await pg.evaluate(() => getComputedStyle(document.querySelector('.mown.near')).display), 'block'); await pg.screenshot({ path: 'shots/mat-own.png' });
 await pg.evaluate(() => document.querySelector('#matReset').click()); await pg.waitForFunction(() => !document.body.classList.contains('has-mat')); assert.deepEqual(errs, []);
 await b.close(); console.log('own mat picture ok');

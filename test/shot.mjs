@@ -10,7 +10,7 @@ async function shoot(w, h, tag, steps) {
   await pg.goto('http://vg.test/'); await pg.waitForTimeout(500);
   await pg.screenshot({ path: 'shots/' + name + '-' + tag + '-lobby.png', fullPage: false });
   await pg.evaluate(() => { window.VGUI.S.speed = 6; });
-  await pg.click('#goBtn'); await pg.waitForTimeout(1500);
+  await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(1500);
   // let the bot play both seats for a while to reach a mid-game board
   await pg.evaluate(async (steps) => { const U = window.VGUI; const S = U.S; for (let i = 0; i < steps; i++) { for (let k = 0; k < 400 && (S.running || S.busy); k++) await new Promise(r => setTimeout(r, 25)); const g = S.game; if (!g || !g.pending || g.over) break; if (g.pending.kind === 'attack' && g.turnNo >= 5 && i > steps - 30) break; U.submit(window.VG.bot(g)); } }, steps);
   await pg.waitForTimeout(1800);

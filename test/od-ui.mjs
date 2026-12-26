@@ -7,7 +7,7 @@ const b = await chromium.launch(); const ctx = await b.newContext({ viewport: la
 await ctx.route('http://vg.test/**', r => r.fulfill({ contentType: 'text/html', body: html }));
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(String(e)));
 await pg.goto('http://vg.test/'); await pg.waitForTimeout(300);
-await pg.click('#goBtn'); await pg.waitForTimeout(600);
+await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(600);
 const ready = () => pg.waitForFunction(() => { const U = window.VGUI, g = U.S.game; return g && g.pending && !U.S.busy && !U.S.running; }, null, { timeout: 20000 });
 for (let n = 0; n < 300; n++) {
   await ready();
