@@ -39,7 +39,8 @@ Order (one commit each; section 8 of the brief):
 - [x] 6. Music and sounds: files in `src/audio/` (built into the page as `VG_AUDIO`), `Music.scene()` decides the piece from what is on the screen, `SND` maps the game's sound names to files, the rest stays synthesised; two volumes + all off; test `music`
 
 - [x] 7a. Last old-look windows redrawn (picker, deck viewer, do it by hand), old style sheet removed
-- [ ] 7b. Full check of section 9 of the brief, then merge / push / release ONLY when the owner says so
+- [x] 7b. Full check of section 9 of the brief: all tests pass, 4 window sizes and 8 field colours looked at, 101-128 fps at 1920x1080. `mobupd` needs a build with `VG_VERSION=1.0.5`
+- [ ] 7c. Waiting for the owner: merge / push / release ONLY when the owner says so
 
 ## Done
 - [x] Rules engine, D-format flow, triggers, persona ride, energy, orders, tokens, lock
