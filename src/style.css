@@ -5,7 +5,6 @@
 /* ================= lobby ================= */
 /* A game title screen: a living backdrop (canvas: turning circles, drifting embers), the logo bar, a slanted main menu on the left and the match set-up "VS" stage on the right.
    Everything is the game's own drawing. Motion is CSS; when the optional animation library has loaded, the opening is choreographed by it instead (body.gs). */
-.lb-eyebrow { font-family: var(--f-display); font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--cyan); margin: 0; }
 .seg { display: flex; flex-direction: column; gap: 8px; }
 .warnnote { color: var(--gold); }
 .go.big { position: relative; overflow: hidden; display: inline-flex; flex-direction: column; align-items: center; gap: 0; padding: 12px 64px 12px 56px; font-size: 28px; line-height: 1.1; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); border-radius: 0; box-shadow: none; filter: drop-shadow(0 8px 22px rgba(244, 195, 86, .4)); }
@@ -16,13 +15,6 @@
 .go.big[disabled]::after { display: none; }
 #goRow { margin-top: 2px; }
 /* side sheet for the workshop pages */
-.lb-drawer { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: flex-end; }
-.lb-dback { position: absolute; inset: 0; background: rgba(3, 4, 12, .66); backdrop-filter: blur(3px); animation: lbFade .25s both; }
-.lb-dbox { position: relative; width: min(600px, 100%); height: 100%; display: flex; flex-direction: column; background: linear-gradient(180deg, #12173a, #090b1e); border-left: 2px solid var(--gold); box-shadow: -20px 0 60px rgba(0, 0, 0, .6); animation: lbInR .32s cubic-bezier(.2, .8, .2, 1) both; padding-top: env(safe-area-inset-top, 0px); }
-.lb-dbox > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
-.lb-dbox > header h2 { margin: 0; font: italic 700 22px/1.1 var(--f-display); letter-spacing: .05em; color: var(--gold); }
-.lb-dbody { flex: 1; overflow-y: auto; padding: 16px 18px calc(22px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 14px; min-height: 0; }
-.lb-dbody[hidden] { display: none; }
 /* opening card: the logo strikes in, then lifts away (never blocks a click) */
 /* curtain over the table when a fight starts */
 @keyframes lbInR { from { transform: translateX(60px); opacity: 0; } }
@@ -50,14 +42,8 @@
 .go[disabled] { opacity: .45; cursor: not-allowed; box-shadow: none; }
 .go.sm { font-size: 15px; padding: 9px 18px; font-style: normal; }
 .note { color: var(--dim); font-size: 13.5px; margin: 0; }
-.note b { color: var(--ink); font-weight: 600; }
-.note b.tagb { color: var(--violet); }
-.note b.tagm { color: var(--gold); }
-.note b.tagp { color: #ffa24d; }
-.note b.tags { color: var(--cyan); }
 .status { color: var(--cyan); font-size: 14px; min-height: 1.5em; }
 .status.err { color: var(--rose); }
-.panel { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: color-mix(in srgb, var(--mat) 70%, transparent); display: flex; flex-direction: column; gap: 12px; }
 .tagp { color: #ffa24d; border-color: color-mix(in srgb, #ffa24d 60%, transparent); }
 .tags { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 55%, transparent); }
 .tagm, .tagb, .tagp, .tags { font-family: var(--f-display); font-size: 11px; font-weight: 600; border-radius: 5px; padding: 0 5px; white-space: nowrap; border: 1px solid; }
@@ -155,9 +141,6 @@ p.manual a, p.betan a, .irow a { color: var(--cyan); }
 .mantog button { background: transparent; border: 0; padding: 5px 10px; font-size: 12px; color: var(--dim); font-family: var(--f-display); font-weight: 600; }
 .mantog button[aria-pressed="true"] { background: color-mix(in srgb, var(--cyan) 22%, transparent); color: var(--cyan); }
 /* local copy: address of the picture folder on the official card list */
-#autoBox { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
-#autoBox .txt { background: var(--mat); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 13px ui-monospace, Consolas, monospace; min-width: 0; margin-top: 6px; }
-#autoBox input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--gold); vertical-align: -3px; margin-right: 6px; }
 /* direct link panel (local copy) */
 /* the owner's own card-back picture */
 /* ================= stronger action effects (all drawn by the game itself) ================= */
@@ -224,59 +207,10 @@ p.manual a, p.betan a, .irow a { color: var(--cyan); }
 /* ---- V63 online rooms: room list, player name ---- */
 .vg-local .webonly { display: none !important; }
 /* ---- V64 accounts ---- */
-.acfr .dot { width: 8px; height: 8px; border-radius: 50%; background: #3be38a; box-shadow: 0 0 8px #3be38a; flex: none; }
-.acbox { width: min(640px, 100%); }
-.achead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.achead h2 { margin: 0; font-family: var(--f-display); font-style: italic; letter-spacing: .03em; }
-.acbody { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; }
-.acf { display: flex; flex-direction: column; gap: 10px; }
-.acf label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
-.acf input { font: inherit; font-size: 15px; color: inherit; background: rgba(0, 0, 0, .32); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
-.acf .go, .acf .ghost { align-self: flex-start; }
-.acf.inline { flex-direction: row; align-items: flex-end; flex-wrap: wrap; }
-.acf.inline label { flex: 1 1 200px; }
-.acme { display: flex; align-items: center; gap: 14px; }
-.acav { width: 56px; height: 56px; border-radius: 14px 3px 14px 3px; display: grid; place-items: center; font-family: var(--f-display); font-size: 28px; font-weight: 700; color: #1a1205; background: linear-gradient(160deg, #fff3c4, var(--gold) 60%, #b9791d); }
-.acn { font-size: 20px; }
-.actag { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px dashed color-mix(in srgb, var(--gold) 50%, var(--line)); border-radius: 12px; }
-.actag code { font-family: var(--f-display); font-size: 26px; font-weight: 700; letter-spacing: .2em; color: var(--gold); }
-.ach { margin: 4px 0 0; font-size: 14px; font-family: var(--f-display); letter-spacing: .04em; }
-.acfr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(10, 16, 40, .5); }
-.acfr:not(.on) .dot { background: #555c7a; box-shadow: none; }
-.acfr-t { display: flex; flex-direction: column; min-width: 0; }
-.acfr-t b, .acfr-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.acfr-t span { font-size: 12px; color: var(--dim); }
-.acfr-a { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.acfr-a .sm, .acf .sm { padding: 5px 10px; font-size: 12.5px; }
-.acsts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.acst { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(10, 16, 40, .5); }
-.acst span { font-size: 12px; color: var(--dim); }
-.acst b { font-family: var(--f-display); font-size: 22px; font-variant-numeric: tabular-nums; }
-.acst small { color: var(--dim); }
-.actb { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.actb th, .actb td { text-align: left; padding: 5px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
-.actb th { color: var(--dim); font-weight: 600; }
-.actb tr.r-win b { color: #3be38a; }
-.actb tr.r-loss b { color: #ff6b7d; }
-#acStats { overflow-x: auto; display: flex; flex-direction: column; gap: 10px; }
-.invtoast { position: fixed; right: 16px; bottom: 16px; z-index: 2600; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 12px 14px; border: 1.5px solid var(--gold); border-radius: 14px 3px 14px 3px; background: linear-gradient(155deg, #251d06, #0c1029); box-shadow: 0 14px 50px rgba(0, 0, 0, .6); }
-.invtoast code { font-family: var(--f-display); font-weight: 700; letter-spacing: .12em; color: var(--gold); }
 @media (max-width: 520px) {
-  .acsts { grid-template-columns: minmax(0, 1fr); }
 }
-.acbox .go { font-size: 15px; padding: 9px 20px; min-height: 0; }
-.acbox .go::after { display: none; }
-.modal.gate { background: radial-gradient(ellipse at 50% 30%, rgba(30, 24, 70, .9), rgba(4, 5, 14, .97) 70%); z-index: 3000; }
-.modal.gate .acbox { width: min(480px, 100%); }
-.modal.gate .achead h2 { font-size: 26px; }
-.modal.gate .achead h2 span { background: linear-gradient(180deg, #fff3c4 10%, var(--gold) 55%, #b9791d); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.acgate { margin: 0; }
 /* ---- V69 LINK FIGHT lobby ---- */
 .vg-local #onlineSec { display: none !important; }
-.backpick { display: flex; gap: 14px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(10, 14, 36, .6); }
-.backprev { flex: none; width: 54px; height: 76px; border-radius: 5px; background: linear-gradient(150deg, #20245a, #0a0c22); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
-.backprev.img { background: var(--cbimg) center / cover no-repeat, #000; }
-.backpick-t { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ntoast { position: fixed; left: 50%; bottom: 24px; z-index: 2700; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 12px 3px 12px 3px; border: 1px solid color-mix(in srgb, var(--gold) 60%, var(--line)); background: rgba(14, 16, 40, .96); color: #eef0ff; font-size: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .55); transition: opacity .2s, transform .2s; }
 .ntoast.on { opacity: 1; transform: translate(-50%, 0); }
 /* V74 phones: answer box + menu docked in real screen size (fit() places #dock), safe areas, finger-sized targets */
@@ -316,22 +250,14 @@ input, select, textarea { accent-color: var(--gold); }
 .chips button:last-child { border-radius: 0 var(--r) var(--r) 0; }
 .chips button:hover { color: var(--ink); background: var(--mat2); }
 .chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #14181e; font-weight: 600; position: relative; z-index: 1; }
-input[type="search"], input[type="text"], .acf input { background: #12161c !important; border: 1px solid var(--line); border-radius: var(--r) !important; color: var(--ink); }
-.note b { color: var(--ink); }
+input[type="search"], input[type="text"] { background: #12161c !important; border: 1px solid var(--line); border-radius: var(--r) !important; color: var(--ink); }
 /* ---------- title page ---------- */
 #onlineSec > h2 { margin-bottom: 8px; }
-.lb-dbox { background: var(--mat); border-left: 1px solid var(--line); box-shadow: -20px 0 50px rgba(0, 0, 0, .45); }
-.lb-dback { backdrop-filter: none; }
-.lb-dbox > header h2 { font: 600 21px var(--f-display); letter-spacing: 0; color: var(--ink); }
-.lb-dbody .lb-eyebrow { font: 600 17px var(--f-display); letter-spacing: 0; text-transform: none; color: var(--ink); }
-.lb-dbody .panel { border: 0; border-radius: 0; padding: 0 0 16px; background: none; border-bottom: 1px solid var(--line); }
-.lb-dbody .note { font-size: 14.5px; line-height: 1.65; max-width: 62ch; }
 /* ---------- online ---------- */
 /* ---------- deck pages ---------- */
 /* ---------- the table ---------- */
 /* the mat: matte black print, crimson vanguard circle, bronze rear-guard circles, green guardian circle, grey printed plates with the zone names */
 /* on the owner's own mat picture the drawn circles step back */
-.matprev { width: 104px; height: 60px; flex: none; border: 1px solid var(--line); border-radius: 6px; background: var(--matimg, none) center / cover no-repeat #0b0c0f; }
 /* yellow frame = usable now; blue frame = has an ACT skill to use */
 .mcard.act .card .in { box-shadow: 0 0 0 4px var(--gold), 0 6px 18px rgba(0, 0, 0, .5); animation: none; }
 /* panels round the table */
@@ -339,7 +265,6 @@ input[type="search"], input[type="text"], .acf input { background: #12161c !impo
 /* titles that sweep over the table, floating numbers */
 /* ---------- windows ---------- */
 .modal { background: rgba(6, 8, 11, .72); backdrop-filter: none; }
-.modal.gate { background: var(--bg); }
 .mbox, #endov .mbox { border: 1px solid var(--line); border-radius: 12px; background: var(--mat); box-shadow: 0 24px 70px rgba(0, 0, 0, .6); }
 .mbox::before, .mbox::after { display: none !important; }
 .mbox h2 { font-style: normal; border: 0; padding: 0; }
@@ -348,15 +273,10 @@ input[type="search"], input[type="text"], .acf input { background: #12161c !impo
 #endov h2.end-big, #endov .lose h2.end-big { font-style: normal; text-shadow: none; }
 #endov .end-eye { letter-spacing: 0; text-transform: none; font-size: 14px; }
 #endov .end-stats b { transform: none; font-style: normal; border: 0; background: var(--mat2); }
-.invtoast, .ntoast { border-radius: var(--r); background: var(--mat2); border-color: var(--line); }
-.achead h2, .modal.gate .achead h2 { font-style: normal; letter-spacing: 0; }
-.modal.gate .achead h2 span { background: none; color: var(--gold); }
-.acst, .acfr, .actag { background: var(--mat2); border: 0; border-radius: var(--r); }
-.acfr .dot { box-shadow: none; }
+.ntoast { border-radius: var(--r); background: var(--mat2); border-color: var(--line); }
 /* ---------- smaller windows and phones ---------- */
 @media (max-width: 860px) {
   .go.big { flex: 1; width: auto; font-size: 20px; }
 }
 /* ---------- details ---------- */
 #endov h2.end-big { font: 600 64px/1.3 var(--f-display); letter-spacing: 0; }
-.backpick { background: var(--mat2); border-radius: var(--r); }

@@ -95,72 +95,94 @@
       <button type="button" class="pl6 go6 yel" id="goBtn"><span>เริ่มไฟท์</span></button>
     </div>
   </div>
-  <div class="lb-drawer" id="drawer" hidden>
-    <div class="lb-dback" data-dclose="1"></div>
-    <aside class="lb-dbox" role="dialog" aria-modal="true" aria-labelledby="drawerT">
-      <header><h2 id="drawerT"></h2><button type="button" class="lb-ico" data-dclose="1" aria-label="ปิด">ปิด<kbd>Esc</kbd></button></header>
-      <div class="lb-dbody" data-d="opt">
-        <section class="panel">
-        <h2 class="lb-eyebrow">ภาพและเสียง</h2>
-        <div class="row"><button type="button" class="ghost" id="nameBtn" title="ภาษาที่ใช้แสดงชื่อการ์ด">ชื่อการ์ด: EN</button><button type="button" class="ghost" id="sfxBtn" data-sfx-toggle aria-pressed="true">เสียง</button></div>
-        </section>
-        <section class="panel">
-        <h2 class="lb-eyebrow">สีสนาม</h2>
-        <div class="mats" role="group" aria-label="สีสนาม"></div>
-        <p class="note"><label><input type="checkbox" id="matNat"> ใช้สีตามเนชั่นของเด็ค</label></p>
-        <p class="note"><label><input type="checkbox" id="stillField"> สนามขยับ (วงกลมช่องหมุนช้ามาก)</label></p>
-        </section>
-        <section class="panel">
-        <h2 class="lb-eyebrow">รูปการ์ดของคุณ</h2>
-        <p class="note">หน้าการ์ดในเกมเป็นลายที่วาดขึ้นเอง ไม่ได้ฝังรูปการ์ดจริง (ลิขสิทธิ์ของ Bushiroad) ถ้ามีไฟล์รูปในเครื่อง เลือกไฟล์หรือเลือกทั้งโฟลเดอร์ได้ ระบบจับคู่จากชื่อไฟล์ เช่น <b>dzbt07_016.png</b> หรือชื่อการ์ด รูปอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
-        <div class="row"><label class="ghost strong" for="imgIn">เลือกไฟล์รูป</label><label class="ghost" for="imgDir">เลือกทั้งโฟลเดอร์</label><button type="button" class="ghost" id="imgClear" hidden>ลบรูปทั้งหมด</button></div>
-        <input type="file" id="imgIn" accept="image/*" multiple hidden><input type="file" id="imgDir" webkitdirectory multiple hidden>
-        <p class="note" id="imgStat" role="status"></p>
-        <div id="autoBox" hidden>
-          <p class="note"><b>ฉบับในเครื่อง — รูปขึ้นเองจากเว็บทางการ:</b> ไม่ต้องเตรียมรูปในเครื่อง เกมโหลดรูปของการ์ดแต่ละใบตามลำดับ ① เว็บรายการการ์ดทางการฝั่งญี่ปุ่น ② เว็บทางการฝั่งอังกฤษ (ต้องต่อเน็ต) ③ สำรอง: โฟลเดอร์ <b>cards</b> ข้างไฟล์เกม สำหรับใบที่เว็บไม่มี ④ ถ้าไม่เจอ ใช้หน้าการ์ดที่วาดแทน ไฟล์เกมเองไม่มีรูปอยู่ข้างใน</p>
-          <p class="note"><label><input type="checkbox" id="imgJp"> ใช้รูปจากเว็บทางการ<b>ญี่ปุ่น</b>เป็นหลัก (การ์ดภาษาญี่ปุ่น · เฉพาะชุดที่ตรวจแล้วว่ารหัสการ์ดตรงกับฝั่งอังกฤษ คือบูสเตอร์หลักและชุดพิเศษบางชุด ชุดอื่นและการ์ดโปรโมใช้รูปฝั่งอังกฤษ)</label></p>
-          <p class="note"><label><input type="checkbox" id="imgWeb"> ใช้รูปจากเว็บทางการ<b>อังกฤษ</b>เมื่อฝั่งญี่ปุ่นไม่มีใบนั้น</label></p>
-          <p class="note"><label for="imgBase">ที่อยู่โฟลเดอร์รูปบนเว็บทางการอังกฤษ (ถ้ารูปไม่ขึ้น: เปิดหน้าการ์ดทางการ คลิกขวาที่รูป → คัดลอกที่อยู่รูปภาพ แล้ววางตรงนี้)</label><br><input type="text" id="imgBase" class="txt" style="width:100%" spellcheck="false"></p>
-          <div class="backpick"><div class="backprev" id="backPrev" aria-hidden="true"></div><div class="backpick-t"><b>หลังการ์ด</b><span class="note">เลือกรูปหลังการ์ดจากเครื่องของคุณได้ (เก็บไว้ในเครื่องนี้เท่านั้น ไม่ได้ส่งให้ใคร)</span><div class="row"><label class="btn" for="backIn">เลือกรูปหลังการ์ด…</label><input type="file" id="backIn" accept="image/*" hidden><button type="button" class="ghost" id="backReset">ใช้หลังการ์ดมาตรฐาน</button></div></div></div>
-          <p class="note"><label for="backUrl">ที่อยู่รูปหลังการ์ด (ไม่บังคับ — วางที่อยู่รูปที่ต้องการ หรือใส่ไฟล์ชื่อ <b>back.png</b> ในโฟลเดอร์ cards ถ้าเว้นว่างจะใช้หลังการ์ดที่วาดขึ้นสำหรับเกมนี้)</label><br><input type="text" id="backUrl" class="txt" style="width:100%" spellcheck="false" placeholder="https://…"></p>
-          <p class="note"><label><input type="checkbox" id="wikiOn"> แสดง<b>ข้อความการ์ดภาษาอังกฤษ</b>ในรายละเอียดการ์ด โดยโหลดสดจาก Cardfight!! Vanguard Wiki (ต้องต่อเน็ต · ไม่ได้เก็บไว้ในเกม)</label></p>
-          <div class="row"><button type="button" class="ghost" id="imgRetry">ลองหารูปใหม่</button></div>
-          <p class="note" id="autoStat" role="status"></p>
-          <div class="row" id="cacheRow" hidden><span class="note" id="cacheStat"></span><button type="button" class="ghost" id="cacheClear">ล้างรูปที่เก็บไว้</button></div>
+  <div id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerT" hidden><div class="pg">
+    <div class="dr-shade"></div><div class="dr-wh" id="drWh"></div>
+    <h2 class="vh" id="drawerT"></h2><div class="hd6" id="drHead" aria-hidden="true"></div>
+    <button type="button" class="back6 lb-ico" data-dclose="1">กลับ<kbd>Esc</kbd></button>
+    <div class="lb-dbody" data-d="opt">
+      <nav class="tb6" id="stTabs" aria-label="หมวดของการตั้งค่า"><button type="button" class="pl6" data-st="mat">สนาม</button><button type="button" class="pl6" data-st="img">รูปการ์ด</button><button type="button" class="pl6" data-st="snd">เสียงและความเร็ว</button><button type="button" class="pl6" data-st="name">ภาษาและชื่อการ์ด</button></nav>
+      <section class="st-p" data-sp="mat" aria-label="สนาม">
+        <div class="bx6 on" id="stView"><div class="st-v"><img alt="" id="stPic"><div id="stRing"></div><i class="st-own"></i></div></div>
+        <div id="stFan" aria-hidden="true"></div>
+        <div class="st-bar">
+          <div class="st-c"><div class="mats" role="group" aria-label="สีสนาม"></div><p>สีของสนาม เปลี่ยนให้เห็นทันที</p></div>
+          <div class="st-s"><label class="sw6"><span>สีตามเนชั่นของเด็ค</span><input type="checkbox" id="matNat"></label><label class="sw6"><span>สนามขยับ</span><input type="checkbox" id="stillField"></label><div class="sw6"><span>รูปสนามของตัวเอง<button type="button" class="tx6" id="matReset">ใช้ลายของเกม</button></span><label class="pl6" for="matIn" title="เก็บไว้ในเครื่องนี้เท่านั้น ไม่ได้ส่งให้ใคร">เลือกรูป</label><input type="file" id="matIn" class="vh" accept="image/*"></div></div>
+          <div class="st-b"><div class="backprev" id="backPrev" aria-hidden="true"></div><div><b>หลังการ์ดของฉัน</b><small>เห็นเฉพาะในเครื่องนี้</small><label class="pl6" for="backIn">เปลี่ยน</label><input type="file" id="backIn" class="vh" accept="image/*"><button type="button" class="tx6" id="backReset">ใช้แบบมาตรฐาน</button></div></div>
         </div>
-        <div class="backpick"><div class="matprev" aria-hidden="true"></div><div class="backpick-t"><b>รูปสนาม (เพลย์แมต)</b><span class="note">ใช้รูปเพลย์แมตของคุณเองเป็นพื้นสนามได้ รูปหนึ่งใบใช้กับสนามครึ่งละฝั่ง (เก็บไว้ในเครื่องนี้เท่านั้น ไม่ได้ส่งให้ใคร)</span><div class="row"><label class="btn" for="matIn">เลือกรูปสนาม…</label><input type="file" id="matIn" accept="image/*" hidden><button type="button" class="ghost" id="matReset">ใช้ลายของเกม</button></div></div></div>
-        <p class="note">หลังการ์ด: นำเข้าไฟล์รูปที่ตั้งชื่อว่า <b>back</b> (เช่น back.png) เกมจะใช้เป็นหลังการ์ดทุกใบ</p>
-        <p class="note">อยากรู้ว่าเด็คหนึ่งต้องใช้รูปใบไหน ชื่อไฟล์อะไร: กด <b>ดูการ์ด</b> ที่เด็ค แล้วเปิดแท็บ <b>รูปการ์ด</b> จะมีลิงก์ไปหน้าการ์ดทางการทีละใบ</p>
       </section>
-      </div>
-      <div class="lb-dbody" data-d="help">
-        <section class="panel">
-        <h2 class="lb-eyebrow">ปุ่มระหว่างไฟท์</h2>
-        <dl class="keys"><dt>คลิก</dt><dd>เลือกการ์ด เลือกช่อง เลือกเป้าหมาย</dd><dt>ดับเบิลคลิก</dt><dd>ใช้การ์ดทันที (คอลลงช่องว่าง เพลย์ออเดอร์ หรือโจมตีแวนการ์ด)</dd><dt>คลิกขวา หรือ <kbd>V</kbd></dt><dd>อ่านการ์ด</dd><dt><kbd>Space</kbd></dt><dd>ปุ่มหลักสีเหลืองขวาล่าง</dd><dt><kbd>E</kbd></dt><dd>จบเฟส</dd><dt><kbd>Z</kbd></dt><dd>ย้อนกลับ</dd><dt><kbd>M</kbd></dt><dd>ทำเอง</dd><dt><kbd>Esc</kbd></dt><dd>ยกเลิก หรือเปิดเมนู</dd></dl>
-        </section>
-        <section class="panel">
-        <h2 class="lb-eyebrow">สกิลออโต้</h2>
-        <p class="note"><b>ออโต้</b> = สกิลที่เขียนและตรวจด้วยมือ · <b class="tagb">ออโต้ β</b> = สกิลที่ระบบอ่านจากข้อความการ์ดเอง เล่นได้เลยแต่ยังไม่ได้ตรวจทีละใบ · <b class="tags">กึ่งออโต้</b> = เกมรู้จังหวะของสกิล ตรวจเงื่อนไขที่อ่านออก และหักคอสต์ให้ แล้วหยุดรอให้คุณทำเอฟเฟกต์เองด้วย  (บอทจะไม่ใช้สกิลแบบนี้) · <b class="tagp">ออโต้บางส่วน</b> = บางข้อของใบนั้นทำงานแล้ว ข้อที่เหลือต้องทำเอง · <b class="tagm">ยังไม่ออโต้</b> = ค่าพลัง ชิลด์ และไอคอนใช้ได้ ส่วนสกิลต้องทำเอง</p>
-        <p class="note"><b>อ่านการ์ด</b> — คลิกที่การ์ดเพื่อเปิดหน้าต่างอ่านสกิลแบบเต็ม · การ์ดที่คลิกแล้วเป็นการเล่น (เช่น การ์ดในมือที่คอลได้) ให้<b>คลิกขวา</b> หรือ<b>กดค้าง</b> หรือกดปุ่ม <b>V</b> · <b>เสียง</b> เปิดหรือปิดได้ในหน้าตั้งค่า หรือในเมนูระหว่างไฟท์ (Esc)</p>
-        <p class="note"><b> ทำเอง</b> — ทุกใบเล่นได้แม้สกิลยังไม่ออโต้: ระหว่างเมนเฟส แบทเทิลเฟส และตอนถูกโจมตี กดปุ่ม “ ทำเอง” เพื่อจั่ว ย้ายการ์ดข้ามโซน คอล/ไรด์จากเด็ค ปรับพลัง คริติคอล ฯลฯ ตามข้อความบนการ์ดด้วยมือ (บันทึกลงล็อกให้ทั้งสองฝั่งเห็น)</p>
-        <p class="note">การ์ดทั้งหมดอิง<b>รายการการ์ดญี่ปุ่น</b> (เลขและรูปตามเว็บทางการญี่ปุ่น) แสดง<b>ชื่อภาษาอังกฤษก่อน</b> ชื่อญี่ปุ่นอยู่บรรทัดรอง · ใบที่ยังไม่มีชื่ออังกฤษทางการใช้ชื่อแปลเอง (มีหมายเหตุในรายละเอียดการ์ด) · ใบที่ยังไม่ออโต้ครบมี<b>สรุปสกิล</b>ที่เขียนเองหรือลิงก์ไปอ่านข้อความเต็มที่เว็บทางการ/wiki · ใบที่ไม่มีในรายการภาษาอังกฤษ ระบบอ่านสกิลจากคำแปลใน wiki จะมีป้าย <b>ออโต้ β (จาก wiki)</b> ในรายละเอียดการ์ด — มีโอกาสคลาดเคลื่อนมากกว่าใบอื่น</p>
-        <p class="note webonly">เจอใบที่ทำงานไม่ตรงกับการ์ดจริง หรืออยากให้เด็คไหนออโต้ครบ ส่งชื่อการ์ดหรือรหัสเด็คให้ Claude ในแชตได้</p>
-      </section>
-        <section class="panel">
-        <h2 class="lb-eyebrow">จัดเด็ค · Deck Log</h2>
-        <p class="note">กด <b>+ จัดเด็คใหม่</b> เพื่อเลือกการ์ดจากฐานข้อมูล D Standard ทุกเนชั่น หรือ <b>คัดลอกไปแก้</b> จากเด็คพร้อมเล่น <span class="webonly">เด็คที่บันทึกจะตามบัญชีของคุณไปทุกเครื่องและ</span>ใช้ในห้องออนไลน์ได้</p>
-        <p class="note webonly">หน้านี้ดึงข้อมูลจาก Deck Log เองไม่ได้ ส่ง<b>รหัสเด็ค</b> (เช่น 1MCW2) ให้ Claude ในแชต แล้วเด็คจะถูกเพิ่มให้</p>
-      </section>
-        <section class="panel">
-        <h2 class="lb-eyebrow">ขอบเขตตอนนี้</h2>
-        <p class="note">กติกาที่ทำงานอัตโนมัติ: ไรด์เด็ค เพอร์โซน่าไรด์ เอเนอร์จี ทริกเกอร์ทั้ง 5 แบบ เซนทิเนล อินเตอร์เซปต์ ออเดอร์ทั้ง 3 แบบ โทเคน ล็อก World, Divine Skill, White/Black Wings, มาร์กเกอร์บนเซอร์เคิล (เช่น Dragontree) และ <b>overDress / X-overDress</b> (คอลการ์ดที่มี overDress ทับยูนิทที่กำหนด เกมจะถามว่าจะ overDress หรือคอลทับปกติ ใบที่ถูกทับจะซ้อนอยู่ใต้ยูนิทเป็น originalDress) และ <b>Persona Shield ทิกเก็ต</b> (ได้จากสกิลการ์ด อยู่ในมือเท่านั้น เพลย์ในการ์ดสเต็ปแบบบลิตซ์ออเดอร์ ในเทิร์นตัวเองไม่ถูกเลือกทิ้ง) · กลไกเฉพาะชุดที่ยังไม่รองรับ: Stride / G zone, Arms, Prison, มาร์กเกอร์และเกจของชุดไตเติล — การ์ดกลุ่มนั้นเป็นกึ่งออโต้หรือทำเอง</p>
-        <p class="note">ออนไลน์เป็นห้องสำหรับเล่นกับเพื่อน ข้อมูลเกมของทั้งสองฝั่งอยู่ในเครื่องของผู้เล่นทั้งคู่ จึงไม่เหมาะกับการแข่งจริงจัง</p>
-      </section>
-        <section class="panel"><h2 class="lb-eyebrow">เคล็ดลับ</h2><p class="note" id="lbTip"></p><p class="note" id="dbStat"></p></section>
-        <p class="note">เครื่องมือแฟนเมดสำหรับซ้อมส่วนตัว ไม่ได้เกี่ยวข้องกับหรือได้รับการรับรองจาก Bushiroad ชื่อการ์ดและค่าพลังอ้างอิงจากรายการการ์ดทางการ คำอธิบายสกิลเป็นการสรุปความเป็นภาษาไทย โปรดตรวจข้อความจริงบนการ์ดก่อนซื้อ</p>
-      </div>
-    </aside>
-  </div>
+      <section class="st-p bx6 on" data-sp="img" aria-label="รูปการ์ด"><div class="st-in" tabindex="0">
+        <h3 class="foil">รูปในเครื่องของคุณ</h3>
+        <p>เกมไม่ได้ฝังรูปการ์ดจริงไว้ เพราะเป็นลิขสิทธิ์ของ Bushiroad ถ้ามีไฟล์รูปในเครื่อง เลือกไฟล์หรือทั้งโฟลเดอร์ได้ เกมจับคู่จากชื่อไฟล์ เช่น <b>dzbt07_016.png</b> หรือชื่อการ์ด ไฟล์ที่ชื่อ <b>back</b> จะเป็นหลังการ์ด รูปอยู่ในเครื่องนี้เท่านั้น</p>
+        <div class="st-r"><label class="pl6" for="imgIn">เลือกไฟล์รูป</label><label class="pl6" for="imgDir">เลือกทั้งโฟลเดอร์</label><button type="button" class="pl6" id="imgClear" hidden>ลบรูปทั้งหมด</button></div>
+        <input type="file" id="imgIn" class="vh" accept="image/*" multiple><input type="file" id="imgDir" class="vh" webkitdirectory multiple>
+        <p id="imgStat" role="status"></p>
+        <p>อยากรู้ว่าเด็คหนึ่งต้องใช้รูปใบไหน ชื่อไฟล์อะไร ให้เปิดดูการ์ดในเด็ค แล้วเลือกแท็บรูปการ์ด</p>
+        <div id="autoBox" hidden>
+          <h3 class="foil">รูปจากเว็บทางการ</h3>
+          <p>เกมโหลดรูปของแต่ละใบให้เองเมื่อต่อเน็ต โดยหาจากเว็บทางการญี่ปุ่นก่อน แล้วจึงเว็บทางการอังกฤษ จากนั้นโฟลเดอร์ <b>cards</b> ข้างไฟล์เกม ถ้าไม่เจอเลยจะใช้หน้าการ์ดที่วาดแทน</p>
+          <label class="sw6"><span>เว็บทางการญี่ปุ่น<small>การ์ดภาษาญี่ปุ่น ใช้กับชุดที่ตรวจแล้วว่ารหัสการ์ดตรงกัน</small></span><input type="checkbox" id="imgJp"></label><label class="sw6"><span>เว็บทางการอังกฤษ<small>ใช้เมื่อฝั่งญี่ปุ่นไม่มีใบนั้น</small></span><input type="checkbox" id="imgWeb"></label>
+          <label class="st-f" for="imgBase">ที่อยู่โฟลเดอร์รูปบนเว็บทางการอังกฤษ<small>ถ้ารูปไม่ขึ้น เปิดหน้าการ์ดทางการ คลิกขวาที่รูป คัดลอกที่อยู่รูปภาพ แล้ววางตรงนี้</small></label><input type="text" id="imgBase" class="in6" spellcheck="false">
+          <label class="st-f" for="backUrl">ที่อยู่รูปหลังการ์ด<small>ไม่บังคับ เว้นว่างไว้จะใช้หลังการ์ดมาตรฐาน หรือใส่ไฟล์ชื่อ back.png ในโฟลเดอร์ cards</small></label><input type="text" id="backUrl" class="in6" spellcheck="false" placeholder="https://">
+          <div class="st-r"><button type="button" class="pl6" id="imgRetry">ลองหารูปใหม่</button><span id="cacheRow" hidden><button type="button" class="pl6" id="cacheClear">ล้างรูปที่เก็บไว้</button></span></div>
+          <p id="cacheStat"></p><p id="autoStat" role="status"></p>
+        </div>
+      </div></section>
+      <section class="st-p bx6 on" data-sp="snd" aria-label="เสียงและความเร็ว"><div class="st-in" tabindex="0">
+        <h3 class="foil">เสียง</h3>
+        <div class="st-r"><button type="button" class="pl6" id="sfxBtn" data-sfx-toggle aria-pressed="true">เสียงในเกม</button></div>
+        <h3 class="foil">ความเร็วของไฟท์</h3>
+        <div class="st-r" id="spSeg" role="group" aria-label="ความเร็วของไฟท์"><button type="button" class="pl6" data-sp6="1">ปกติ</button><button type="button" class="pl6" data-sp6="2.5">เร็ว</button><button type="button" class="pl6" data-sp6="6">เร็วมาก</button></div>
+        <p>เปลี่ยนระหว่างไฟท์ได้จากเมนู กด Esc</p>
+        <h3 class="foil">ที่มาของตัวอักษร</h3>
+        <p>Archivo, Goldman, Mitr, Overlock และ Oxanium ใช้ตามสัญญาอนุญาต SIL Open Font License</p>
+      </div></section>
+      <section class="st-p bx6 on" data-sp="name" aria-label="ภาษาและชื่อการ์ด"><div class="st-in" tabindex="0">
+        <h3 class="foil">ชื่อการ์ดที่แสดงก่อน</h3>
+        <div class="st-r" id="nameSeg" role="group" aria-label="ชื่อการ์ดที่แสดงก่อน"><button type="button" class="pl6" data-nm="en">อังกฤษ</button><button type="button" class="pl6" data-nm="jp">ญี่ปุ่น</button></div>
+        <div id="nameEx" aria-hidden="true"></div>
+        <div id="wikiBox" hidden><h3 class="foil">ข้อความบนการ์ด</h3>
+        <label class="sw6"><span>ข้อความภาษาอังกฤษในหน้าอ่านการ์ด<small>โหลดสดจาก Cardfight!! Vanguard Wiki เมื่อต่อเน็ต ไม่ได้เก็บไว้ในเกม</small></span><input type="checkbox" id="wikiOn"></label></div>
+      </div></section>
+    </div>
+    <div class="lb-dbody" data-d="help">
+      <div class="hp-shade"></div><div id="hpCards"></div>
+      <div class="bx6 on" id="hpBox"><h3 class="foil" id="hpT"></h3><div id="hpD"></div><p id="hpG"></p></div>
+      <div id="hpSteps" role="group" aria-label="ลำดับ"></div>
+      <section class="bx6 on hp-p" data-hp="man" hidden><div class="st-in" tabindex="0">
+        <h3 class="foil">ทำเอง</h3>
+        <p>ทุกใบเล่นได้แม้สกิลยังไม่ทำงานเอง ในเมนเฟส แบทเทิลเฟส และตอนถูกโจมตี กดปุ่ม <b>ทำเอง</b> หรือ <kbd>M</kbd> แล้วทำตามข้อความบนการ์ดด้วยมือ</p>
+        <ul><li>จั่ว ย้ายการ์ดข้ามโซน คอลหรือไรด์จากเด็ค</li><li>ปรับพลังและคริติคอล</li><li>ทุกอย่างที่ทำถูกบันทึกในบันทึกเกม ให้ทั้งสองฝั่งเห็น</li></ul>
+        <h3 class="foil">ป้ายบอกว่าสกิลทำงานเองแค่ไหน</h3>
+        <dl class="hp-dl"><dt>ออโต้</dt><dd>สกิลที่เขียนและตรวจด้วยมือ</dd><dt>ออโต้ β</dt><dd>สกิลที่ระบบอ่านจากข้อความการ์ดเอง เล่นได้เลย แต่ยังไม่ได้ตรวจทีละใบ</dd><dt>กึ่งออโต้</dt><dd>เกมรู้จังหวะของสกิล ตรวจเงื่อนไขที่อ่านออก และหักคอสต์ให้ แล้วหยุดรอให้คุณทำเอฟเฟกต์เอง บอทจะไม่ใช้สกิลแบบนี้</dd><dt>ออโต้บางส่วน</dt><dd>บางข้อของใบนั้นทำงานแล้ว ข้อที่เหลือต้องทำเอง</dd><dt>ยังไม่ออโต้</dt><dd>ค่าพลัง ชิลด์ และไอคอนใช้ได้ ส่วนสกิลต้องทำเอง</dd></dl>
+      </div></section>
+      <section class="bx6 on hp-p" data-hp="key" hidden><div class="st-in" tabindex="0">
+        <h3 class="foil">ปุ่มระหว่างไฟท์</h3>
+        <dl class="keys"><dt>คลิก</dt><dd>เลือกการ์ด เลือกช่อง เลือกเป้าหมาย</dd><dt>ดับเบิลคลิก</dt><dd>ใช้การ์ดทันที คือคอลลงช่องว่าง เพลย์ออเดอร์ หรือโจมตีแวนการ์ด</dd><dt>คลิกขวา หรือ <kbd>V</kbd></dt><dd>อ่านการ์ด</dd><dt><kbd>Space</kbd></dt><dd>ปุ่มหลักสีเหลืองขวาล่าง</dd><dt><kbd>E</kbd></dt><dd>จบเฟส</dd><dt><kbd>Z</kbd></dt><dd>ย้อนกลับ</dd><dt><kbd>M</kbd></dt><dd>ทำเอง</dd><dt><kbd>Esc</kbd></dt><dd>ยกเลิก หรือเปิดเมนู</dd></dl>
+        <h3 class="foil">อ่านการ์ด</h3>
+        <p>คลิกที่การ์ดเพื่อเปิดหน้าอ่านสกิลแบบเต็ม ถ้าคลิกแล้วเป็นการเล่น เช่นการ์ดในมือที่คอลได้ ให้คลิกขวา คลิกค้าง หรือกด <kbd>V</kbd></p>
+      </div></section>
+      <section class="bx6 on hp-p" data-hp="more" hidden><div class="st-in" tabindex="0">
+        <h3 class="foil">จัดเด็ค</h3>
+        <p>ในหน้าเด็คของฉัน กด <b>จัดเด็คใหม่</b> เพื่อเลือกจากการ์ดทุกเนชั่น หรือ <b>คัดลอก</b> เด็คพร้อมเล่นไปแก้ <span class="webonly">เด็คที่บันทึกจะตามบัญชีของคุณไปทุกเครื่อง และ</span>ใช้เล่นกับเพื่อนได้</p>
+        <p class="webonly">หน้านี้ดึงข้อมูลจาก Deck Log เองไม่ได้ ส่งรหัสเด็ค เช่น 1MCW2 ให้ Claude ในแชต แล้วเด็คจะถูกเพิ่มให้ เจอใบที่ทำงานไม่ตรงกับการ์ดจริงก็ส่งชื่อการ์ดมาได้</p>
+        <h3 class="foil">การ์ดในเกม</h3>
+        <p>การ์ดทั้งหมดอิงรายการการ์ดญี่ปุ่น ทั้งเลขและรูป แสดงชื่ออังกฤษก่อน ใบที่ยังไม่มีชื่ออังกฤษทางการใช้ชื่อแปลเองและมีหมายเหตุในหน้าอ่านการ์ด ใบที่ยังไม่ออโต้ครบมีสรุปสกิลที่เขียนเองหรือลิงก์ไปอ่านข้อความเต็ม ใบที่ระบบอ่านสกิลจากคำแปลใน wiki มีป้าย <b>ออโต้ β (จาก wiki)</b> และมีโอกาสคลาดเคลื่อนมากกว่าใบอื่น</p>
+        <p id="dbStat"></p>
+        <h3 class="foil">กติกาที่เกมทำให้เอง</h3>
+        <p>ไรด์เด็ค เพอร์โซน่าไรด์ เอเนอร์จี ทริกเกอร์ทั้ง 5 แบบ เซนทิเนล อินเตอร์เซปต์ ออเดอร์ทั้ง 3 แบบ โทเคน ล็อก World, Divine Skill, White Wings และ Black Wings, มาร์กเกอร์บนเซอร์เคิล เช่น Dragontree</p>
+        <p><b>overDress และ X-overDress</b> คอลทับยูนิทที่กำหนด เกมจะถามว่าจะ overDress หรือคอลทับปกติ ใบที่ถูกทับซ้อนอยู่ใต้ยูนิทเป็น originalDress</p>
+        <p><b>Persona Shield ทิกเก็ต</b> ได้จากสกิลการ์ด อยู่ในมือเท่านั้น เพลย์ในการ์ดสเต็ปแบบบลิตซ์ออเดอร์ และไม่ถูกเลือกทิ้งในเทิร์นตัวเอง</p>
+        <p>กลไกเฉพาะชุดที่เกมยังทำให้ไม่ครบจะมีป้ายกึ่งออโต้หรือยังไม่ออโต้ที่การ์ด ใช้ปุ่มทำเองได้</p>
+        <h3 class="foil">เล่นกับเพื่อน</h3>
+        <p>ห้องออนไลน์มีไว้เล่นกับเพื่อน ข้อมูลเกมของทั้งสองฝั่งอยู่ในเครื่องของผู้เล่นทั้งคู่ จึงไม่เหมาะกับการแข่งจริงจัง</p>
+        <h3 class="foil">เคล็ดลับ</h3><p id="lbTip"></p>
+        <h3 class="foil">เกี่ยวกับเกมนี้</h3>
+        <p>เครื่องมือแฟนเมดสำหรับซ้อมส่วนตัว ไม่ได้เกี่ยวข้องกับหรือได้รับการรับรองจาก Bushiroad ชื่อการ์ดและค่าพลังอ้างอิงจากรายการการ์ดทางการ คำอธิบายสกิลเป็นการสรุปความเป็นภาษาไทย โปรดตรวจข้อความจริงบนการ์ดก่อนซื้อ</p>
+      </div></section>
+      <nav id="hpTabs" aria-label="หัวข้อ"><button type="button" class="pl6" data-ht="base">พื้นฐาน</button><button type="button" class="pl6" data-ht="trig">ทริกเกอร์</button><button type="button" class="pl6" data-ht="man">ทำเอง</button><button type="button" class="pl6" data-ht="key">ปุ่มลัด</button><button type="button" class="pl6" data-ht="more">รู้ไว้ก่อนเล่น</button></nav>
+      <button type="button" class="pl6 yel go6" id="hpGo"><span>ลองในสนาม</span><kbd>Enter</kbd></button>
+    </div>
+  </div></div>
   <div id="lbIntro" aria-hidden="true"></div>
 </main>
 
@@ -240,7 +262,7 @@
   </div>
 </section>
 <div class="modal" id="picker" hidden></div>
-<div class="modal" id="acct" hidden></div>
+<div id="acct" hidden></div>
 <div class="invtoast" id="invToast" role="alert" hidden></div>
 <div class="modal" id="endov" hidden></div>
 <div class="modal" id="cardwin" hidden></div>

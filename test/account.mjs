@@ -23,7 +23,7 @@ async function open(name, ctx) {
   await pg.goto('http://127.0.0.1:9999/'); await pg.waitForTimeout(600); return pg;
 }
 const msg = pg => pg.textContent('#acctMsg').catch(() => '');
-const tab = async (pg, t) => { if (await pg.isHidden('#acct')) { if (await pg.isVisible('#acctBtn')) await pg.click('#acctBtn'); else await pg.evaluate(() => window.VGUI.acctOpen()); } await pg.click('[data-atab="' + t + '"]'); await pg.waitForTimeout(150); };
+const tab = async (pg, t) => { if (await pg.isHidden('#acct')) { if (await pg.isVisible('#acctBtn')) await pg.click('#acctBtn'); else await pg.evaluate(() => window.VGUI.acctOpen()); } const cur = () => pg.evaluate(() => window.VGUI.Acct.tab); if (await cur() !== t && !await pg.isVisible('[data-atab="' + t + '"]')) await pg.click('[data-atab="profile"]'); if (await cur() !== t && !await pg.isVisible('[data-atab="' + t + '"]')) await pg.keyboard.press('Escape'); if (await cur() !== t) await pg.click('[data-atab="' + t + '"]'); await pg.waitForTimeout(150); };
 async function signup(pg, name, email, pw) { await tab(pg, 'signup'); await pg.fill('[data-af="signup"] [name="name"]', name); await pg.fill('[data-af="signup"] [name="email"]', email); await pg.fill('[data-af="signup"] [name="pw"]', pw); await pg.fill('[data-af="signup"] [name="pw2"]', pw); await pg.click('[data-af="signup"] button[type="submit"]'); await pg.waitForFunction(() => window.VGUI.Acct.me, null, { timeout: 8000 }).catch(() => {}); }
 async function login(pg, email, pw) { await tab(pg, 'login'); await pg.fill('[data-af="login"] [name="email"]', email); await pg.fill('[data-af="login"] [name="pw"]', pw); await pg.click('[data-af="login"] button[type="submit"]'); await pg.waitForTimeout(700); }
 const closeAcct = pg => pg.evaluate(() => { const m = document.querySelector('#acct'); m.hidden = true; m.innerHTML = ''; });
@@ -34,7 +34,7 @@ await A.mouse.click(5, 5); await A.waitForTimeout(200); check(await A.isVisible(
 await signup(A, 'Aichi', 'aichi@test.dev', 'secret12');
 check((await A.textContent('#acctBtn')).includes('Aichi') && await A.isHidden('#acct'), 'sign up → logged in as Aichi, log-in window gone (' + await msg(A) + ')');
 await tab(A, 'profile');
-console.log('after signup:', await A.textContent('#acctBtn'), '|', await msg(A), '|', errs.join(';'), '|', await A.evaluate(() => document.querySelector('#acct').hidden + ' ' + (document.querySelector('#acct .mtabs') || {}).textContent));
+console.log('after signup:', await A.textContent('#acctBtn'), '|', await msg(A), '|', errs.join(';'), '|', await A.evaluate(() => document.querySelector('#acct').hidden + ' ' + (document.querySelector('#acR') || {}).textContent));
 const tagA = (await A.textContent('#acTag', { timeout: 5000 })).trim(); check(/^[A-Z0-9]{6}$/.test(tagA), 'friend code shown: ' + tagA);
 // a deck made while logged in goes to the account
 await A.evaluate(() => { const U = window.VGUI; const d = window.VG.DECKS['1MCW2']; U.My.save({ id: 'mytest1', name: 'Account Deck', ride: d.ride.slice(), main: d.main.map(e => ({ no: e.no, n: e.n })), g: [] }); });
@@ -65,8 +65,8 @@ await tab(A, 'friends'); await A.waitForTimeout(800);
 check(await A.isVisible('[data-fadd]'), 'Aichi sees Kai added them');
 await A.click('[data-fadd]'); await A.waitForTimeout(900);
 check(await A.evaluate(() => window.VGUI.Friends.list.length === 1 && window.VGUI.Friends.list[0].mutual), 'friends both ways');
-await A.waitForFunction(() => document.querySelector('.acfr.on'), null, { timeout: 15000 }).catch(() => {});
-check(await A.isVisible('.acfr.on'), 'Kai shows as online');
+await A.waitForFunction(() => document.querySelector('.acfr[data-online]'), null, { timeout: 15000 }).catch(() => {});
+check(await A.isVisible('.acfr[data-online]'), 'Kai shows as online');
 // invite → room → game
 await A.click('[data-finv]');
 await B.waitForSelector('#invToast:not([hidden])', { timeout: 30000 }).catch(() => {});
@@ -96,7 +96,7 @@ await A.evaluate(async () => { await fetch('http://127.0.0.1:9999/sb/__expire', 
 const ok2 = await A.evaluate(async () => { try { const m = await window.VGUI.Acct.matches(); return m.length; } catch (e) { return 'err ' + e.message; } });
 check(ok2 === 1, 'expired session renews itself (' + ok2 + ')');
 // rename
-await tab(A, 'profile'); await A.fill('[data-af="rename"] [name="name"]', 'Aichi S'); await A.click('[data-af="rename"] button[type="submit"]'); await A.waitForTimeout(500);
+await tab(A, 'profile'); await A.click('[data-act="ren"]'); await A.fill('[data-af="rename"] [name="name"]', 'Aichi S'); await A.click('[data-af="rename"] button[type="submit"]'); await A.waitForTimeout(500);
 check((await A.textContent('#acctBtn')).includes('Aichi S'), 'rename');
 check(!errs.length, 'no page errors ' + errs.slice(0, 3).join(' | '));
 await A.screenshot({ path: 'shots/account-profile.png' }); await tab(A, 'stats'); await A.waitForTimeout(600); await A.screenshot({ path: 'shots/account-stats.png' }); await tab(A, 'friends'); await A.waitForTimeout(600); await A.screenshot({ path: 'shots/account-friends.png' });

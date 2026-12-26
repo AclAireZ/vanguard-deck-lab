@@ -57,7 +57,7 @@ await pg.click('#picker [data-close]'); await pg.click('#goBtn'); await pg.waitF
 const onTable = await pg.evaluate(() => document.querySelectorAll('#cards .cf.has-img').length);
 await pg.click('#mMenu'); await pg.click('#mExit');
 // switching the web source off: nothing more is asked from the site
-const before = asked.web.length; const folderEarly = asked.folder.slice(); await pg.click('#navOpt'); await pg.uncheck('#imgWeb'); await pg.click('#drawer .lb-ico[data-dclose]'); await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('[data-view="0"]'); await pg.waitForTimeout(1500);
+const before = asked.web.length; const folderEarly = asked.folder.slice(); await pg.click('#navOpt'); await pg.click('[data-st="img"]'); await pg.uncheck('#imgWeb'); await pg.click('#drawer .lb-ico[data-dclose]'); await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('[data-view="0"]'); await pg.waitForTimeout(1500);
 const off = await pg.evaluate(() => { const U = window.VGUI, V = window.VG; return { web: U.imgFor(V.card(V.DB.byName['WitchingVibrato, Lifel'].no)), folder: U.imgFor(V.card(V.DB.byName['PolyPhonicOverDrive, Artisaria'].no)) }; });
 const askedAfter = asked.web.length - before;
 const jpOdd = asked.jp.filter(p => { const m = /^\/wordpress\/wp-content\/images\/cardlist\/(.+)\.png$/.exec(p); return !m || !jimgs.has(m[1]); });   // only pictures the Japanese list really has are asked for

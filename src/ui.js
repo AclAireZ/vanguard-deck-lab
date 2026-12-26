@@ -337,13 +337,13 @@ function renderLobby() {
   if (LOCAL) { if (online) Rooms.start(); else Rooms.stop(); const l = store.get('vg.qlLast'); const ok = online && l && /^[A-Z2-9]{6}$/.test(l.code || '') && Date.now() - (l.t || 0) < 12 * 3600e3; $('#qlBack').hidden = !ok; if (ok) $('#qlBack').textContent = 'กลับเข้าห้องล่าสุด ' + l.code; const nm = $('#qlName'), acc = !!(typeof Acct !== 'undefined' && Acct.me && Acct.me.name); if (acc) nm.value = Acct.me.name; nm.readOnly = acc; nm.title = acc ? 'เปลี่ยนชื่อได้ที่หน้าโปรไฟล์' : ''; }
   { const st = document.querySelector('.lb-stage'); if (st) st.classList.toggle('is-online', online); }
   $('#lvlSec').hidden = S.mode !== 'bot'; document.querySelectorAll('#lvlChips button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lvl === S.level))); $('#viewSec').hidden = S.mode !== 'solo'; document.querySelectorAll('#viewChips button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vw === 'auto') === (setView() === 'auto')))); { const f = S.mode === 'bot' ? ['สุ่ม', 'เรา', 'บอท'] : ['สุ่ม', 'ฝั่ง 1', 'ฝั่ง 2']; document.querySelectorAll('#firstChips button').forEach((b, i) => { if (b.textContent !== f[i]) b.textContent = f[i]; }); }
-  $('#firstSec').hidden = online; $('#onlineSec').hidden = !online; $('#p2pSec').hidden = !online; $('#goRow').hidden = online; if (typeof Acct !== 'undefined') acctPlate(); $('#lbBar').hidden = online; $('#nameBtn').textContent = 'ชื่อการ์ด: ' + (VG.showJp ? '日本語' : 'EN');
+  $('#firstSec').hidden = online; $('#onlineSec').hidden = !online; $('#p2pSec').hidden = !online; $('#goRow').hidden = online; if (typeof Acct !== 'undefined') acctPlate(); $('#lbBar').hidden = online;
   const sv = store.get('vg.save');
   Home.render(sv && VG.DECKS[sv.decks[0]] && VG.DECKS[sv.decks[1]] && sv.history && sv.history.length ? sv : null);
   const bad = labels.map((_, i) => VG.inspectDeck(VG.DECKS[S.decks[i]])).some(r => !r.playable);
   $('#goBtn').disabled = bad; $('#createBtn').disabled = bad; $('#joinBtn').disabled = bad;
   $('#goNote').textContent = bad ? 'เด็คที่เลือกยังเล่นไม่ได้: ต้องมีเกรด 0 ในไรด์เด็ค และเมนเด็คอย่างน้อย 20 ใบ' : '';
-  { const R = VG.DB.jp ? VG.DB.rows.filter(r => r.jno) : VG.DB.rows; const full = R.filter(r => r.auto && !r.part).length, semi = R.filter(r => r.semi).length, part = R.filter(r => r.part && !r.semi).length; const n = x => x.toLocaleString('en-US'); const pc = x => ' (' + Math.round(x / VG.DB.count * 100) + '%)'; $('#dbStat').textContent = VG.DB.count ? (VG.DB.jp ? 'การ์ดชุดญี่ปุ่น ' : 'การ์ด ') + n(VG.DB.count) + ' ใบ · ออโต้ครบ ' + n(full) + pc(full) + ' · กึ่งออโต้ ' + n(semi) + pc(semi) + ' · ออโต้บางส่วน ' + n(part) + pc(part) : ''; }
+  { const R = VG.DB.jp ? VG.DB.rows.filter(r => r.jno) : VG.DB.rows; const full = R.filter(r => r.auto && !r.part).length, semi = R.filter(r => r.semi).length, part = R.filter(r => r.part && !r.semi).length; const n = x => x.toLocaleString('en-US'); const pc = x => ' (' + Math.round(x / VG.DB.count * 100) + '%)'; $('#dbStat').textContent = VG.DB.count ? (VG.DB.jp ? 'การ์ดชุดญี่ปุ่น ' : 'การ์ด ') + n(VG.DB.count) + ' ใบ ออโต้ครบ ' + n(full) + pc(full) + ' กึ่งออโต้ ' + n(semi) + pc(semi) + ' ออโต้บางส่วน ' + n(part) + pc(part) : ''; }
   if (online && !LOCAL) Net.init().then(ok => { if (!ok) setStatus('โหมดออนไลน์ใช้ได้เมื่อเปิดหน้านี้ใน Claude ขณะลงชื่อเข้าใช้ และมีสิทธิ์แก้ไขหน้านี้', true); });
 }
 function myName() { if (typeof Acct !== 'undefined' && Acct.me && Acct.me.name) return Acct.me.name; const n = store.get('vg.name'); return typeof n === 'string' ? n.trim().slice(0, 16) : ''; }
@@ -485,9 +485,9 @@ function setMatColor(c) { if (!VGKit.FIELD[c]) return; store.set('vg.matc', c); 
 function matButtons() {
   for (const box of document.querySelectorAll('.mats')) {
     if (!box.children.length) box.innerHTML = Object.entries(VGKit.FIELD).map(([k, f]) => '<button type="button" data-matc="' + k + '" aria-pressed="false"><span>' + f.n + '</span></button>').join('');
-    for (const b of box.children) { b.setAttribute('aria-pressed', String(b.dataset.matc === matColor())); if (box.offsetParent && !b.style.backgroundImage) { b.style.backgroundImage = 'url("' + VGKit.art('field/' + b.dataset.matc) + '")'; b.style.backgroundPosition = '30% 57%'; } }
+    for (const b of box.children) { b.setAttribute('aria-pressed', String(b.dataset.matc === matColor())); if (box.offsetParent !== null && !b.style.backgroundImage) { b.style.backgroundImage = 'url("' + VGKit.art('field/' + b.dataset.matc) + '")'; } }
   }
-  const n = $('#matNat'); if (n) n.checked = store.get('vg.matnat') === true;
+  const n = $('#matNat'); if (n) n.checked = store.get('vg.matnat') === true; Opts.view();
 }
 function buildZones() {
   const L = LAY[S.lay]; const K = L.bk; let h = '';
@@ -1581,7 +1581,7 @@ function wire() {
   $('#stillField').checked = store.get('vg.still') !== true; document.body.classList.toggle('still-field', store.get('vg.still') === true); $('#stillField').addEventListener('change', e => { store.set('vg.still', !e.target.checked); document.body.classList.toggle('still-field', !e.target.checked); });
   $('#mExit').addEventListener('click', exitTable);
   $('#mFlip').addEventListener('click', () => { S.view = S.view === 'auto' ? 0 : S.view === 0 ? 1 : 'auto'; $('#mFlip').textContent = 'มุมมอง: ' + (S.view === 'auto' ? 'ตามเทิร์น' : S.game.players[S.view].name + ' อยู่ล่าง'); const v = S.view === 'auto' ? S.snap.active : S.view; if (v !== S.viewer) { S.viewer = v; buildZones(); } render(); present(); });
-  $('#mSpeed').addEventListener('click', () => { S.speed = S.speed === 1 ? 2.5 : S.speed === 2.5 ? 6 : 1; $('#mSpeed').textContent = 'ความเร็ว: ' + (S.speed === 1 ? 'ปกติ' : S.speed === 2.5 ? 'เร็ว' : 'เร็วมาก'); store.set('vg.speed', S.speed); });
+  $('#mSpeed').addEventListener('click', () => { Opts.speed(S.speed === 1 ? 2.5 : S.speed === 2.5 ? 6 : 1); store.set('vg.speed', S.speed); });
   document.addEventListener('keydown', tableKey);
   window.addEventListener('resize', () => { pageFit(); if (!$('#table').hidden) fit(); });
   // lobby
@@ -1627,8 +1627,8 @@ function knownKeys() {
 }
 function imgStatus(msg) {
   const keys = Object.keys(IMG); const known = knownKeys();
-  $('#imgStat').textContent = msg || (keys.length ? 'มีรูป ' + keys.length + ' ไฟล์ · จับคู่กับการ์ดได้ ' + keys.filter(k => known.has(k)).length + ' ใบ' : 'ยังไม่มีรูป');
-  if (LOCAL) { const a = $('#autoStat'); if (a) a.textContent = 'รูปที่หาเจออัตโนมัติรอบนี้: จากเว็บทางการญี่ปุ่น ' + ASTAT.jp + ' ใบ · จากเว็บทางการอังกฤษ ' + ASTAT.web + ' ใบ · จากโฟลเดอร์ cards ' + ASTAT.folder + ' ใบ · หาไม่พบ ' + ASTAT.none + ' ใบ (ใช้หน้าการ์ดที่วาดแทน)'; }
+  $('#imgStat').textContent = msg || (keys.length ? 'มีรูป ' + keys.length + ' ไฟล์ จับคู่กับการ์ดได้ ' + keys.filter(k => known.has(k)).length + ' ใบ' : 'ยังไม่มีรูป');
+  if (LOCAL) { const a = $('#autoStat'); if (a) a.textContent = 'รอบนี้เจอรูปจากเว็บทางการญี่ปุ่น ' + ASTAT.jp + ' ใบ เว็บทางการอังกฤษ ' + ASTAT.web + ' ใบ โฟลเดอร์ cards ' + ASTAT.folder + ' ใบ หาไม่พบ ' + ASTAT.none + ' ใบ'; }
   $('#imgClear').hidden = !keys.length;
 }
 /* faces already on screen are redrawn so new pictures show at once */
@@ -1663,7 +1663,7 @@ async function addImages(files) {
     if (++n % 12 === 0) imgStatus('กำลังนำเข้า ' + n + ' / ' + list.length + ' ไฟล์…');
   }
   imgStatus(); refreshFaces(); findBack(); findMat();
-  if (!hit && !(n === 1 && (IMG.back || IMG.cardback))) imgStatus('นำเข้า ' + n + ' ไฟล์ แต่ชื่อไฟล์ยังไม่ตรงกับการ์ดใบไหน — ดูชื่อไฟล์ที่ต้องใช้ได้ที่ปุ่ม "ดูการ์ด" → แท็บรูปการ์ด');
+  if (!hit && !(n === 1 && (IMG.back || IMG.cardback))) imgStatus('นำเข้า ' + n + ' ไฟล์ แต่ชื่อไฟล์ยังไม่ตรงกับการ์ดใบไหน ดูชื่อไฟล์ที่ต้องใช้ได้ตอนเปิดดูการ์ดในเด็ค แท็บรูปการ์ด');
 }
 async function clearImages() { for (const k of Object.keys(IMG)) { URL.revokeObjectURL(IMG[k]); delete IMG[k]; } IMGN = 0; try { await idb.clear(); } catch (e) { /* nothing stored */ } imgStatus(); refreshFaces(); findBack(); findMat(); }
 
@@ -2272,14 +2272,14 @@ const Presence = {
 function showInvite(name, code) {
   const box = $('#invToast'); if (!box) return;
   const inGame = !$('#table').hidden;
-  box.innerHTML = '<b>' + esc(name) + '</b> ชวนคุณเข้าห้อง <code>' + code + '</code>' + (inGame ? '<span class="note">จบไฟท์นี้ก่อนแล้วกดเข้าห้องจากรายชื่อเพื่อน</span>' : '<button type="button" class="go" data-inv="' + code + '">เข้าห้อง</button>') + '<button type="button" class="ghost" data-inv="">ไม่ใช่ตอนนี้</button>';
+  box.innerHTML = '<b>' + esc(name) + '</b> ชวนคุณเข้าห้อง <code>' + code + '</code>' + (inGame ? '<small>จบไฟท์นี้ก่อนแล้วกดเข้าห้องจากรายชื่อเพื่อน</small>' : '<button type="button" class="pl6 yel" data-inv="' + code + '">เข้าห้อง</button>') + '<button type="button" class="pl6" data-inv="">ไม่ใช่ตอนนี้</button>';
   box.hidden = false; try { Sfx.pick(); } catch (e) { /* no sound */ } clearTimeout(showInvite.t); showInvite.t = setTimeout(() => { box.hidden = true; }, 60000);
 }
 function goOnline() { if (!$('#builder').hidden || !$('#mydecks').hidden) { $('#builder').hidden = true; $('#mydecks').hidden = true; $('#lobby').hidden = false; } S.mode = 'online'; Home.show('online'); renderLobby(); }
 /* the profile plate at the top right of the home page */
 function acctPlate() {
   const b = $('#acctBtn'); if (!b || b.hidden) return; const no = topVanguard(S.decks[0]); b.classList.toggle('in', !!Acct.s);
-  if (Acct.s && Acct.wl === undefined) { Acct.wl = null; Acct.matches().then(ms => { Acct.wl = [ms.filter(x => x.result === 'win').length, ms.filter(x => x.result === 'loss').length]; acctPlate(); }).catch(() => { Acct.wl = null; }); } if (!Acct.s) Acct.wl = undefined;
+  if (Acct.s && Acct.wl === undefined) { Acct.wl = null; acctSum(); } if (!Acct.s) Acct.wl = undefined;
   const h = '<span class="av">' + (no ? staticCard(no, true) : '') + '</span><span class="nm">' + (Acct.s ? esc(Acct.me ? Acct.me.name : 'บัญชี') + (Acct.wl ? '<small>' + Acct.wl[0] + ' ชนะ ' + Acct.wl[1] + ' แพ้</small>' : '') : 'เข้าสู่ระบบ<small>หรือสมัครสมาชิก</small>') + '</span>' + VGKit.key('P');
   if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
 }
@@ -2295,81 +2295,114 @@ function acctUI() {
   m.classList.toggle('gate', g);
   acctDraw();
 }
-function acctOpen(tab) { Acct.tab = tab || (Acct.s ? 'profile' : 'login'); Acct.msg = ''; $('#acct').hidden = false; acctDraw(); if (Acct.tab === 'stats') acctStats(); if (Acct.s && Acct.tab === 'friends') Friends.load().catch(e => acctSay(e.message, true)); const f = $('#acct input'); if (f) f.focus(); }
+function acctOpen(tab) { Acct.tab = tab || (Acct.s ? 'profile' : 'login'); Acct.msg = ''; Acct.ren = false; $('#acct').hidden = false; if (Acct.s) acctSum(); acctDraw(); if (Acct.tab === 'stats') acctStats(); if (Acct.s) Friends.load().catch(e => acctSay(e.message, true)); const f = $('#acct input') || $('#acct .back6'); if (f) f.focus({ preventScroll: true }); }
+function acctShut() { const m = $('#acct'); if (Acct.gate()) return; m.hidden = true; m.innerHTML = ''; Sfx.close(); const b = $('#acctBtn'); if (b && b.offsetWidth) b.focus({ preventScroll: true }); }
 function acctSay(t, err) { Acct.msg = t; Acct.err = !!err; const m = $('#acctMsg'); if (m) { m.textContent = t; m.classList.toggle('err', !!err); } }
+/* wins, losses and the deck used most, for the player card and the plate on the home page */
+function acctSum() {
+  return Acct.matches().then(ms => {
+    const by = {}; for (const x of ms) if (x.mode !== 'solo' && x.my_deck) by[x.my_deck] = (by[x.my_deck] || 0) + 1;
+    Acct.fav = Object.keys(by).sort((a, b) => by[b] - by[a])[0] || ''; Acct.wl = [ms.filter(x => x.result === 'win').length, ms.filter(x => x.result === 'loss').length]; acctPlate(); acctDraw();
+  }).catch(() => { /* offline: the numbers stay as they are */ });
+}
+const acTab = (k, t, key, cls) => '<button type="button" class="' + (cls || 'pl6') + '" data-atab="' + k + '">' + t + (key ? '<kbd>' + key + '</kbd>' : '') + '</button>';
+function acctCard() {
+  const me = Acct.me || {}; const ids = Object.keys(VG.DECKS); const id = ids.find(k => Acct.fav && VG.DECKS[k].name === Acct.fav) || S.decks[0]; const no = topVanguard(id);
+  return '<section class="bx6 on ac-card" aria-label="บัตรผู้เล่น">' + VGKit.frame() + '<div class="ac-w">' + VGKit.wheel('lav', 190, { still: true }) + '</div><h3 class="pl6 on">บัตรผู้เล่น</h3>'
+    + '<div class="ac-f" data-th="' + esc(no || '') + '">' + (no ? staticCard(no, true) : '') + '</div>'
+    + (Acct.ren ? '<form class="ac-n" data-af="rename"><label for="acName">ชื่อในเกม</label><input id="acName" class="in6" name="name" maxlength="16" value="' + esc(me.name || '') + '" required autocomplete="off"><button class="pl6 yel" type="submit">บันทึกชื่อ</button></form>'
+      : '<div class="ac-n"><small>ชื่อ</small><b class="foil ac-nm">' + esc(me.name || '') + '</b><small>' + (Acct.fav ? 'เด็คที่ใช้บ่อย' : 'เด็คที่ใช้อยู่') + '</small><span class="foil">' + esc(Acct.fav || VG.DECKS[id].name) + '</span></div>')
+    + '<div class="ac-t"><small>รหัสเพื่อน</small><code class="foil" id="acTag">' + esc(me.tag || '—') + '</code></div>'
+    + '<div class="ac-b"><button type="button" class="pl6" data-act="copytag">คัดลอก<kbd>C</kbd></button><button type="button" class="pl6" data-act="ren">' + (Acct.ren ? 'ยกเลิก' : 'เปลี่ยนชื่อ') + '</button></div></section>';
+}
+function acctFriends() {
+  const L = Friends.list.map(f => [f, Presence.online(f.id)]).sort((a, b) => !!b[1] - !!a[1] || !!(b[1] && b[1].room) - !!(a[1] && a[1].room)); if (!L.some(x => x[0].id === Acct.pick)) Acct.pick = L.length ? L[0][0].id : '';
+  const row = ([f, on]) => { const sel = f.id === Acct.pick; const st = on ? (on.play ? 'กำลังเล่น' : on.room ? 'เปิดห้อง ' + on.room : 'ออนไลน์') : 'ออฟไลน์';
+    return '<div class="acfr pl6' + (sel ? ' on' : '') + '" data-fr="' + f.id + '"' + (on ? ' data-online="1"' : '') + '><i class="mk"></i><b class="foil">' + esc(f.name) + '</b><span>' + st + (f.mutual ? '' : '<small>รอเพื่อนเพิ่มคุณกลับ</small>') + '</span>'
+      + '<button type="button" class="tx6" data-fdel="' + f.id + '" aria-label="ลบ ' + esc(f.name) + ' ออกจากเพื่อน">ลบ</button>' + (on && on.room ? '<button type="button" class="pl6 yel" data-fjoin="' + on.room + '">เข้าห้อง</button>' : on && !on.play ? '<button type="button" class="pl6" data-finv="' + f.id + '" title="เปิดห้องแล้วส่งคำชวนไปที่เกมของเพื่อน">ชวนเล่น</button>' : '<span class="ac-gap"></span>') + '</div>'; };
+  const req = f => '<div class="acfr pl6 rq"><i class="mk"></i><b class="foil">' + esc(f.name) + '</b><span>เพิ่มคุณเป็นเพื่อนแล้ว</span><button type="button" class="pl6 yel" data-fadd="' + f.id + '">เพิ่มกลับ</button></div>';
+  const add = Acct.tab === 'friends';
+  return '<div class="ac-fh"><h3 class="foil">' + (L.length ? 'เพื่อน ' + L.length + ' คน' : 'เพื่อน') + '</h3>' + (add ? '<form class="ac-add" data-af="addfriend"><input class="in6" name="tag" maxlength="6" placeholder="รหัส 6 ตัว" aria-label="รหัสเพื่อน 6 ตัว" autocomplete="off" spellcheck="false" required><button class="pl6 yel" type="submit">เพิ่มเพื่อน</button></form>' : acTab('friends', 'เพิ่มเพื่อนด้วยรหัส', 'A', 'tx6')) + '</div>'
+    + '<div class="ac-fl">' + Friends.reqs.map(req).join('') + L.map(row).join('') + (L.length || Friends.reqs.length ? '' : '<p class="ac-none">ยังไม่มีเพื่อน ส่งรหัสเพื่อนบนบัตรผู้เล่นให้เพื่อน หรือเพิ่มด้วยรหัสของเพื่อน</p>') + '</div>';
+}
+const acIn = (n, lb, at) => '<label>' + lb + '<input class="in6" name="' + n + '" ' + at + ' required></label>';
+function acctForm() {
+  const mail = 'type="email" autocomplete="email"', go = t => '<button class="pl6 yel" type="submit">' + t + '</button>';
+  if (Acct.tab === 'login') return '<form class="acf" data-af="login">' + acIn('email', 'อีเมล', mail) + acIn('pw', 'รหัสผ่าน', 'type="password" autocomplete="current-password" minlength="6"') + go('เข้าสู่ระบบ') + '</form>';
+  if (Acct.tab === 'signup') return '<form class="acf" data-af="signup">' + acIn('name', 'ชื่อในเกม', 'maxlength="16" autocomplete="nickname"') + acIn('email', 'อีเมล', mail) + acIn('pw', 'รหัสผ่าน อย่างน้อย 6 ตัว', 'type="password" autocomplete="new-password" minlength="6"') + acIn('pw2', 'ยืนยันรหัสผ่าน', 'type="password" autocomplete="new-password" minlength="6"') + go('สมัครสมาชิก') + '</form><p>เด็คที่จัดไว้ในเครื่องนี้จะถูกเก็บเข้าบัญชีให้เองหลังสมัคร</p>';
+  return '<form class="acf" data-af="forgot">' + acIn('email', 'อีเมลที่ใช้สมัคร', mail) + '<button class="pl6" type="submit">ส่งรหัสไปที่อีเมล</button></form><form class="acf" data-af="reset">' + acIn('token', 'รหัสจากอีเมล', 'inputmode="numeric" autocomplete="one-time-code"') + acIn('pw', 'รหัสผ่านใหม่', 'type="password" autocomplete="new-password" minlength="6"') + go('ตั้งรหัสผ่านใหม่') + '</form>';
+}
+/* the page is built once; after that only the parts that changed are drawn again, so nothing typed gets lost and the wheel keeps turning */
 function acctDraw() {
-  const m = $('#acct'); if (!m || m.hidden) return;
-  const tabs = Acct.s ? [['profile', 'โปรไฟล์'], ['stats', 'สถิติ'], ['friends', 'เพื่อน' + (Friends.reqs.length ? ' (' + Friends.reqs.length + ')' : '')]] : [['login', 'เข้าสู่ระบบ'], ['signup', 'สมัครสมาชิก'], ['forgot', 'ลืมรหัสผ่าน']];
-  if (!tabs.some(t => t[0] === Acct.tab)) Acct.tab = tabs[0][0];
-  let body = '';
-  if (!Acct.on()) body = '<p class="note">ระบบบัญชียังไม่ได้เชื่อมกับเซิร์ฟเวอร์ — เจ้าของเกมต้องตั้งค่า Supabase ก่อน ตอนนี้เล่นได้ทุกโหมดโดยไม่ต้องมีบัญชี</p>';
-  else if (Acct.tab === 'login') body = '<form class="acf" data-af="login"><label>อีเมล<input name="email" type="email" autocomplete="email" required></label><label>รหัสผ่าน<input name="pw" type="password" autocomplete="current-password" required minlength="6"></label><button class="go" type="submit">เข้าสู่ระบบ</button></form><p class="note">ยังไม่มีบัญชี? กดแท็บ <b>สมัครสมาชิก</b> — ใช้เวลาไม่ถึงนาที</p>';
-  else if (Acct.tab === 'signup') body = '<form class="acf" data-af="signup"><label>ชื่อในเกม<input name="name" maxlength="16" required autocomplete="nickname"></label><label>อีเมล<input name="email" type="email" autocomplete="email" required></label><label>รหัสผ่าน (อย่างน้อย 6 ตัว)<input name="pw" type="password" autocomplete="new-password" required minlength="6"></label><label>ยืนยันรหัสผ่าน<input name="pw2" type="password" autocomplete="new-password" required minlength="6"></label><button class="go" type="submit">สมัครสมาชิก</button></form><p class="note">เด็คที่จัดไว้ในเครื่องนี้จะถูกเก็บเข้าบัญชีให้เองหลังสมัคร</p>';
-  else if (Acct.tab === 'forgot') body = '<form class="acf" data-af="forgot"><label>อีเมลที่ใช้สมัคร<input name="email" type="email" autocomplete="email" required></label><button class="ghost strong" type="submit">ส่งรหัสรีเซ็ตไปที่อีเมล</button></form><form class="acf" data-af="reset"><label>รหัสจากอีเมล<input name="token" inputmode="numeric" autocomplete="one-time-code" required></label><label>รหัสผ่านใหม่<input name="pw" type="password" autocomplete="new-password" required minlength="6"></label><button class="go" type="submit">ตั้งรหัสผ่านใหม่</button></form>';
-  else if (Acct.tab === 'profile') {
-    const me = Acct.me || {};
-    body = '<div class="acme"><div class="acav">' + esc((me.name || '?').slice(0, 1).toUpperCase()) + '</div><div><b class="acn">' + esc(me.name || '') + '</b><div class="note">' + esc(Acct.s.user.email || '') + '</div></div></div>'
-      + '<div class="actag"><span class="note">รหัสเพื่อนของคุณ — ให้เพื่อนใส่รหัสนี้เพื่อเพิ่มคุณ</span><div class="row"><code id="acTag">' + esc(me.tag || '—') + '</code><button type="button" class="ghost strong" data-act="copytag">คัดลอก</button></div></div>'
-      + '<form class="acf" data-af="rename"><label>เปลี่ยนชื่อในเกม<input name="name" maxlength="16" value="' + esc(me.name || '') + '" required></label><button class="ghost strong" type="submit">บันทึกชื่อ</button></form>'
-      + '<div class="row"><button type="button" class="ghost" data-act="sync">ซิงก์เด็คตอนนี้</button><button type="button" class="ghost" data-act="logout">ออกจากระบบ</button></div>';
-  } else if (Acct.tab === 'stats') body = '<div id="acStats"><p class="note">กำลังโหลด…</p></div>';
-  else if (Acct.tab === 'friends') {
-    const row = f => { const on = Presence.online(f.id); const st = on ? (on.play ? 'กำลังเล่น' : on.room ? 'เปิดห้อง ' + on.room : 'ออนไลน์') : 'ออฟไลน์';
-      const acts = (on && on.room ? '<button type="button" class="go sm" data-fjoin="' + on.room + '">เข้าห้อง</button>' : '') + (on && !on.play ? '<button type="button" class="ghost strong sm" data-finv="' + f.id + '">ชวนเข้าห้อง</button>' : '') + '<button type="button" class="ghost sm" data-fdel="' + f.id + '" title="ลบเพื่อน">ลบ</button>';
-      return '<div class="acfr' + (on ? ' on' : '') + '"><i class="dot"></i><div class="acfr-t"><b>' + esc(f.name) + '</b><span>' + st + (f.mutual ? '' : ' · รอเขาเพิ่มคุณกลับ') + '</span></div><div class="acfr-a">' + acts + '</div></div>'; };
-    body = '<form class="acf inline" data-af="addfriend"><label>เพิ่มเพื่อนด้วยรหัส 6 ตัว<input name="tag" maxlength="6" autocomplete="off" required></label><button class="go" type="submit">เพิ่มเพื่อน</button></form>'
-      + (Friends.reqs.length ? '<h4 class="ach">คนที่เพิ่มคุณเป็นเพื่อน</h4>' + Friends.reqs.map(f => '<div class="acfr"><i class="dot"></i><div class="acfr-t"><b>' + esc(f.name) + '</b><span>' + esc(f.tag) + '</span></div><div class="acfr-a"><button type="button" class="go sm" data-fadd="' + f.id + '">เพิ่มกลับ</button></div></div>').join('') : '')
-      + '<h4 class="ach">เพื่อนของคุณ (' + Friends.list.length + ')</h4>' + (Friends.list.length ? Friends.list.map(row).join('') : '<p class="note">ยังไม่มีเพื่อน — ส่งรหัสเพื่อนในแท็บโปรไฟล์ให้เพื่อน หรือใส่รหัสของเพื่อนด้านบน</p>')
-      + '<p class="note">กด <b>ชวนเข้าห้อง</b> เกมจะสร้างห้องให้แล้วส่งคำชวนไปที่เกมของเพื่อน (เพื่อนต้องเปิดเกมและเข้าสู่ระบบอยู่)</p>';
+  const m = $('#acct'); if (!m || m.hidden) return; const gate = Acct.gate(), inn = !!Acct.s;
+  const ok = inn ? ['profile', 'stats', 'friends'] : ['login', 'signup', 'forgot']; if (!ok.includes(Acct.tab)) Acct.tab = ok[0];
+  if (!m.firstChild) m.innerHTML = '<div class="pg" role="dialog" aria-modal="true" aria-label="บัญชีผู้เล่น" style="background-image:url(&quot;' + VGKit.art('bg/profile') + '&quot;)"><div class="ac-shade"></div><div class="ac-wh">' + VGKit.wheel('lav', 440) + '</div><div class="hd6" aria-hidden="true"></div><div id="acTop"></div><div id="acL"></div><div id="acR"></div><div id="acFoot"></div><div id="acctMsg" role="status"></div></div>';
+  m.classList.toggle('out', !inn); const put = (sel, h) => { const e = m.querySelector(sel); if (e._h === h) return; const keep = [...e.querySelectorAll('input')].map(i => [i.form && i.form.dataset.af, i.name, i.value, i === document.activeElement]); const box = e.querySelector('.ac-fl'), y = box ? box.scrollTop : 0; e.innerHTML = h; e._h = h; for (const [f, n, v, on] of keep) { const i = e.querySelector('[data-af="' + f + '"] [name="' + n + '"]'); if (i) { i.value = v; if (on) i.focus({ preventScroll: true }); } } const b2 = e.querySelector('.ac-fl'); if (b2) b2.scrollTop = y; };
+  const T = { login: 'เข้าสู่ระบบ', signup: 'สมัครสมาชิก', forgot: 'ลืมรหัสผ่าน' };
+  put('.hd6', headSVG(inn ? 'โปรไฟล์' : T[Acct.tab], '#7a35dc')); put('#acTop', gate ? '' : '<button type="button" class="back6" data-close="1">กลับ<kbd>Esc</kbd></button>');
+  if (!Acct.on()) { put('#acL', ''); put('#acR', '<div class="bx6 on ac-form">' + VGKit.frame() + '<p>ระบบบัญชียังไม่ได้เชื่อมกับเซิร์ฟเวอร์ ตอนนี้เล่นได้ทุกโหมดโดยไม่ต้องมีบัญชี</p></div>'); put('#acFoot', ''); }
+  else if (!inn) {
+    put('#acL', '<nav class="tb6" aria-label="บัญชี">' + ['login', 'signup', 'forgot'].map(k => '<button type="button" class="pl6' + (k === Acct.tab ? ' on' : '') + '" data-atab="' + k + '" aria-current="' + (k === Acct.tab) + '">' + T[k] + '</button>').join('') + '</nav>');
+    put('#acR', '<div class="bx6 on ac-form">' + VGKit.frame() + acctForm() + '</div><p class="ac-why">บัญชีเก็บเด็ค สถิติ และรายชื่อเพื่อนของคุณไว้ใช้ได้ทุกเครื่อง</p>'); put('#acFoot', '');
+  } else {
+    put('#acL', acctCard()); const w = Acct.wl || [0, 0], n = w[0] + w[1];
+    if (Acct.tab === 'stats') { const e = m.querySelector('#acR'); if (e._h !== 'stats') { e.innerHTML = '<div class="ac-sh"><h3 class="foil">สถิติ</h3>' + acTab('profile', 'ดูเพื่อน', 'S') + '</div><div id="acStats" tabindex="0"><p>กำลังโหลด…</p></div>'; e._h = 'stats'; } }
+    else put('#acR', '<div class="ac-wl"><b class="foil y">' + w[0] + '</b><span class="foil">ชนะ</span><b class="foil">' + w[1] + '</b><span class="foil">แพ้</span>' + acTab('stats', 'ดูสถิติ', 'S') + '</div><div class="ac-bar" role="img" aria-label="' + (n ? 'ชนะ ' + Math.round(w[0] / n * 100) + ' เปอร์เซ็นต์' : 'ยังไม่มีผลการเล่น') + '">' + (n ? '<i style="width:' + (w[0] / n * 100).toFixed(1) + '%"></i><i class="l"></i>' : '') + '</div>' + acctFriends());
+    put('#acFoot', '<button type="button" class="pl6" data-act="sync">ซิงก์เด็ค</button><button type="button" class="pl6" data-act="logout">ออกจากระบบ</button>');
   }
-  const gate = Acct.gate();
-  m.innerHTML = '<div class="mbox acbox" role="dialog" aria-modal="true" aria-label="บัญชีผู้เล่น"><div class="achead"><h2>' + (gate ? 'Vanguard D <span>Deck Lab</span>' : 'บัญชีผู้เล่น') + '</h2>' + (gate ? '' : '<button type="button" class="ghost" data-close="1">ปิด</button>') + '</div>'
-    + (gate ? '<p class="note acgate">เข้าสู่ระบบหรือสมัครสมาชิกเพื่อเริ่มเล่น · บัญชีเก็บเด็ค สถิติ และรายชื่อเพื่อนของคุณไว้ทุกเครื่อง</p>' : '')
-    + (Acct.on() ? '<div class="mtabs">' + tabs.map(t => '<button type="button" data-atab="' + t[0] + '" aria-pressed="' + (t[0] === Acct.tab) + '">' + t[1] + '</button>').join('') + '</div>' : '')
-    + '<div class="mscroll acbody">' + body + '</div><div class="status' + (Acct.err ? ' err' : '') + '" id="acctMsg" role="status">' + esc(Acct.msg || '') + '</div></div>';
+  acctSay(Acct.msg || '', Acct.err); const nm = m.querySelector('.ac-nm'); if (nm) fitText(nm, 44, 22);
+}
+/* keys of this page; true = used */
+function acctKey(e) {
+  if ($('#acct').hidden) return false; const t = document.activeElement; const typing = t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
+  if (e.key === 'Escape') { e.preventDefault(); if (Acct.ren) { Acct.ren = false; acctDraw(); } else if (Acct.tab === 'friends') { Acct.tab = 'profile'; acctDraw(); } else acctShut(); return true; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || !Acct.s) return true;
+  const q = { KeyS: '[data-atab="stats"], .ac-sh [data-atab="profile"]', KeyC: '[data-act="copytag"]', KeyA: '[data-atab="friends"]' }[e.code]; const b = q && $('#acct').querySelector(q); if (b) { e.preventDefault(); b.click(); } return true;
 }
 async function acctStats() {
   const el = () => $('#acStats');
   try {
     const ms = await Acct.matches(); if (!el()) return;
     const tot = r => ({ w: r.filter(x => x.result === 'win').length, l: r.filter(x => x.result === 'loss').length, d: r.filter(x => x.result === 'draw').length, n: r.length });
-    const pct = t => t.n ? Math.round(t.w / t.n * 100) + '%' : '—';
-    const modes = [['online', 'ออนไลน์'], ['bot', 'สู้กับบอท'], ['solo', 'เล่นคนเดียว']].map(([k, lb]) => { const t = tot(ms.filter(x => x.mode === k)); return '<div class="acst"><span>' + lb + '</span><b>' + t.w + '–' + t.l + (t.d ? '–' + t.d : '') + '</b><small>ชนะ ' + pct(t) + ' · ' + t.n + ' เกม</small></div>'; }).join('');
+    const pct = t => t.n ? Math.round(t.w / t.n * 100) + '%' : '-';
+    const modes = [['online', 'ออนไลน์'], ['bot', 'สู้กับบอท'], ['solo', 'คุมเองสองฝั่ง']].map(([k, lb]) => { const t = tot(ms.filter(x => x.mode === k)); return '<div><small>' + lb + '</small><b class="foil">' + pct(t) + '</b><span>ชนะ ' + t.w + ' แพ้ ' + t.l + (t.d ? ' เสมอ ' + t.d : '') + '</span></div>'; }).join('');
     const by = {}; for (const x of ms) if (x.mode !== 'solo') (by[x.my_deck || '-'] = by[x.my_deck || '-'] || []).push(x);
     const decks = Object.keys(by).map(k => [k, tot(by[k])]).sort((a, b) => b[1].n - a[1].n).slice(0, 12);
-    const RES = { win: 'ชนะ', loss: 'แพ้', draw: 'เสมอ' }, MODE = { online: 'ออนไลน์', bot: 'CPU', solo: 'SOLO' };
+    const RES = { win: 'ชนะ', loss: 'แพ้', draw: 'เสมอ' }, MODE = { online: 'ออนไลน์', bot: 'บอท', solo: 'คุมเอง' };
     el().innerHTML = '<div class="acsts">' + modes + '</div>'
-      + (decks.length ? '<h4 class="ach">ผลตามเด็ค (ออนไลน์ + CPU)</h4><table class="actb"><thead><tr><th>เด็ค</th><th>ชนะ</th><th>แพ้</th><th>อัตราชนะ</th></tr></thead><tbody>' + decks.map(([k, t]) => '<tr><td>' + esc(k) + '</td><td>' + t.w + '</td><td>' + t.l + '</td><td>' + pct(t) + '</td></tr>').join('') + '</tbody></table>' : '')
-      + '<h4 class="ach">เกมล่าสุด</h4>' + (ms.length ? '<table class="actb"><thead><tr><th>เมื่อ</th><th>โหมด</th><th>เด็คคุณ</th><th>คู่แข่ง</th><th>ผล</th><th>เทิร์น</th></tr></thead><tbody>' + ms.slice(0, 40).map(x => '<tr class="r-' + x.result + '"><td>' + new Date(x.played_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + '</td><td>' + (MODE[x.mode] || x.mode) + '</td><td>' + esc(x.my_deck || '') + '</td><td>' + esc((x.opp_name || '') + (x.opp_deck ? ' · ' + x.opp_deck : '')) + '</td><td><b>' + (RES[x.result] || x.result) + '</b></td><td>' + (x.turns || '') + '</td></tr>').join('') + '</tbody></table>' : '<p class="note">ยังไม่มีเกมที่บันทึก — เล่นจบไฟท์ขณะเข้าสู่ระบบอยู่ ผลจะถูกบันทึกให้เอง</p>');
-  } catch (e) { if (el()) el().innerHTML = '<p class="note err">' + esc(e.message) + '</p>'; }
+      + (decks.length ? '<h4>ผลตามเด็ค ออนไลน์และบอท</h4><table class="actb"><thead><tr><th>เด็ค</th><th>ชนะ</th><th>แพ้</th><th>อัตราชนะ</th></tr></thead><tbody>' + decks.map(([k, t]) => '<tr><td>' + esc(k) + '</td><td>' + t.w + '</td><td>' + t.l + '</td><td>' + pct(t) + '</td></tr>').join('') + '</tbody></table>' : '')
+      + '<h4>เกมล่าสุด</h4>' + (ms.length ? '<table class="actb"><thead><tr><th>เมื่อ</th><th>โหมด</th><th>เด็คคุณ</th><th>คู่แข่ง</th><th>ผล</th><th>เทิร์น</th></tr></thead><tbody>' + ms.slice(0, 40).map(x => '<tr class="r-' + x.result + '"><td>' + new Date(x.played_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) + '</td><td>' + (MODE[x.mode] || x.mode) + '</td><td>' + esc(x.my_deck || '') + '</td><td>' + esc(x.opp_name || '') + (x.opp_deck ? '<small>' + esc(x.opp_deck) + '</small>' : '') + '</td><td><b>' + (RES[x.result] || x.result) + '</b></td><td>' + (x.turns || '') + '</td></tr>').join('') + '</tbody></table>' : '<p>ยังไม่มีเกมที่บันทึก เล่นจนจบไฟท์ตอนเข้าสู่ระบบอยู่ ผลจะถูกบันทึกให้เอง</p>');
+  } catch (e) { if (el()) el().innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }
 }
 function acctWire() {
   const m = $('#acct');
   $('#acctBtn').addEventListener('click', () => acctOpen());
   m.addEventListener('click', async e => {
-    if ((e.target === m || e.target.closest('[data-close]')) && !Acct.gate()) { m.hidden = true; m.innerHTML = ''; return; }
-    const t = e.target.closest('[data-atab]'); if (t) { Acct.tab = t.dataset.atab; Acct.msg = ''; acctDraw(); if (Acct.tab === 'stats') acctStats(); if (Acct.tab === 'friends') Friends.load().catch(x => acctSay(x.message, true)); return; }
+    if (e.target.closest('[data-close]')) return acctShut();
+    const t = e.target.closest('[data-atab]'); if (t) { Acct.tab = t.dataset.atab; Acct.msg = ''; acctDraw(); if (Acct.tab === 'stats') acctStats(); if (Acct.tab === 'friends') Friends.load().catch(x => acctSay(x.message, true)); const f = Acct.tab !== 'stats' && m.querySelector('#acR input'); if (f) f.focus({ preventScroll: true }); return; }
     const a = e.target.closest('[data-act]');
+    if (a && a.dataset.act === 'ren') { Acct.ren = !Acct.ren; Acct.msg = ''; acctDraw(); const f = $('#acName'); if (f) { f.focus(); f.select(); } return; }
     if (a && a.dataset.act === 'logout') { await Acct.logout(); acctOpen('login'); acctSay('ออกจากระบบแล้ว'); return; }
     if (a && a.dataset.act === 'sync') { acctSay('กำลังซิงก์เด็ค…'); await Acct.syncDecks(); acctSay('ซิงก์เด็คแล้ว (' + Object.keys(My.decks).length + ' เด็ค)'); return; }
     if (a && a.dataset.act === 'copytag') { const tg = Acct.me && Acct.me.tag || ''; try { await navigator.clipboard.writeText(tg); } catch (x) { /* select instead */ } acctSay('คัดลอกรหัสเพื่อน ' + tg + ' แล้ว'); return; }
-    const fj = e.target.closest('[data-fjoin]'); if (fj) { m.hidden = true; goOnline(); QL.join(fj.dataset.fjoin); return; }
+    const fj = e.target.closest('[data-fjoin]'); if (fj) { m.hidden = true; m.innerHTML = ''; goOnline(); QL.join(fj.dataset.fjoin); return; }
     const fi = e.target.closest('[data-finv]'); if (fi) { const id = fi.dataset.finv; fi.disabled = true;
       if (!(QL.role === 'host' && QL.code && !QL.everLinked)) { goOnline(); QL.host(); }
-      const t0 = Date.now(); const go = () => { if (Presence.invite(id)) { acctSay('ส่งคำชวนแล้ว — รอเพื่อนกดเข้าห้อง ' + QL.code); fi.disabled = false; return; } if (Date.now() - t0 < 20000) setTimeout(go, 500); else { acctSay('ส่งคำชวนไม่ได้ — ต่อบริการห้องไม่ได้', true); fi.disabled = false; } }; go(); return; }
+      const t0 = Date.now(); const go = () => { if (Presence.invite(id)) { acctSay('ส่งคำชวนแล้ว รอเพื่อนกดเข้าห้อง ' + QL.code); fi.disabled = false; return; } if (Date.now() - t0 < 20000) setTimeout(go, 500); else { acctSay('ส่งคำชวนไม่ได้ เพราะต่อบริการห้องไม่ได้', true); fi.disabled = false; } }; go(); return; }
     const fd = e.target.closest('[data-fdel]'); if (fd) { try { await Friends.remove(fd.dataset.fdel); acctSay('ลบเพื่อนแล้ว'); } catch (x) { acctSay(x.message, true); } return; }
     const fa = e.target.closest('[data-fadd]'); if (fa) { try { await Friends.addId(fa.dataset.fadd); acctSay('เพิ่มเพื่อนแล้ว'); } catch (x) { acctSay(x.message, true); } return; }
+    const fr = e.target.closest('[data-fr]'); if (fr && fr.dataset.fr !== Acct.pick) { Acct.pick = fr.dataset.fr; Sfx.pick(); acctDraw(); }
   });
   m.addEventListener('submit', async e => {
     e.preventDefault(); const f = e.target; const v = n => (f.elements[n] ? f.elements[n].value : '').trim(); const btn = f.querySelector('button[type="submit"]'); if (btn) btn.disabled = true;
     try {
       const k = f.dataset.af;
       if (k === 'login') { acctSay('กำลังเข้าสู่ระบบ…'); await Acct.login(v('email'), f.elements.pw.value); Acct.tab = 'profile'; acctSay('เข้าสู่ระบบแล้ว ยินดีต้อนรับ ' + (Acct.me ? Acct.me.name : '')); }
-      else if (k === 'signup') { if (f.elements.pw.value !== f.elements.pw2.value) throw new Error('ยืนยันรหัสผ่านไม่ตรงกัน'); if (!v('name')) throw new Error('ใส่ชื่อในเกมก่อน'); acctSay('กำลังสมัคร…'); const r = await Acct.signup(v('email'), f.elements.pw.value, v('name').slice(0, 16)); if (r === 'in') { Acct.tab = 'profile'; acctSay('สมัครสำเร็จ เข้าสู่ระบบแล้ว'); } else { Acct.tab = 'login'; acctSay('สมัครแล้ว — เปิดลิงก์ยืนยันในอีเมล แล้วกลับมาเข้าสู่ระบบ'); } }
-      else if (k === 'forgot') { Acct.resetEmail = v('email'); await Acct.recover(v('email')); acctSay('ส่งรหัสไปที่ ' + v('email') + ' แล้ว — ใส่รหัสด้านล่างพร้อมรหัสผ่านใหม่'); if (btn) btn.disabled = false; return; }
+      else if (k === 'signup') { if (f.elements.pw.value !== f.elements.pw2.value) throw new Error('ยืนยันรหัสผ่านไม่ตรงกัน'); if (!v('name')) throw new Error('ใส่ชื่อในเกมก่อน'); acctSay('กำลังสมัคร…'); const r = await Acct.signup(v('email'), f.elements.pw.value, v('name').slice(0, 16)); if (r === 'in') { Acct.tab = 'profile'; acctSay('สมัครสำเร็จ เข้าสู่ระบบแล้ว'); } else { Acct.tab = 'login'; acctSay('สมัครแล้ว เปิดลิงก์ยืนยันในอีเมล แล้วกลับมาเข้าสู่ระบบ'); } }
+      else if (k === 'forgot') { Acct.resetEmail = v('email'); await Acct.recover(v('email')); acctSay('ส่งรหัสไปที่ ' + v('email') + ' แล้ว ใส่รหัสด้านล่างพร้อมรหัสผ่านใหม่'); if (btn) btn.disabled = false; return; }
       else if (k === 'reset') { const em = Acct.resetEmail || (m.querySelector('[data-af="forgot"] [name="email"]') || {}).value || ''; if (!em) throw new Error('ใส่อีเมลแล้วกดส่งรหัสก่อน'); await Acct.resetWith(em.trim(), v('token'), f.elements.pw.value); Acct.tab = 'profile'; acctSay('ตั้งรหัสผ่านใหม่แล้ว และเข้าสู่ระบบแล้ว'); }
-      else if (k === 'rename') { await Acct.rename(v('name')); acctSay('บันทึกชื่อแล้ว'); }
-      else if (k === 'addfriend') { const p = await Friends.add(v('tag')); acctSay('เพิ่ม ' + p.name + ' เป็นเพื่อนแล้ว'); }
+      else if (k === 'rename') { await Acct.rename(v('name')); Acct.ren = false; acctSay('บันทึกชื่อแล้ว'); }
+      else if (k === 'addfriend') { const p = await Friends.add(v('tag')); f.reset(); acctSay('เพิ่ม ' + p.name + ' เป็นเพื่อนแล้ว'); }
       acctUI(); if (Acct.tab === 'stats') acctStats();
     } catch (x) { acctSay(x.message, true); }
     if (btn && btn.isConnected) btn.disabled = false;
@@ -2542,6 +2575,74 @@ function snd(e) {
     case 'marker': return Sfx.play('order');
   }
 }
+/* the settings page */
+const Opts = {
+  tab: 'mat', SP: [[1, 'ปกติ'], [2.5, 'เร็ว'], [6, 'เร็วมาก']],
+  wire() {
+    for (const b of document.querySelectorAll('#drawer .bx6')) b.insertAdjacentHTML('afterbegin', VGKit.frame());
+    $('#stTabs').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) { Sfx.pick(); this.show(b.dataset.st); } });
+    $('#spSeg').addEventListener('click', e => { const b = e.target.closest('[data-sp6]'); if (b) { this.speed(+b.dataset.sp6); store.set('vg.speed', S.speed); } });
+    $('#nameSeg').addEventListener('click', e => { const b = e.target.closest('[data-nm]'); if (b) { VG.showJp = b.dataset.nm === 'jp'; store.set('vg.names', b.dataset.nm); this.names(); renderLobby(); } });
+    $('#stFan').addEventListener('click', e => { const b = e.target.closest('[data-fan]'); if (b) setMatColor(b.dataset.fan); });
+  },
+  show(t) { this.tab = t; for (const b of document.querySelectorAll('#stTabs [data-st]')) { b.classList.toggle('on', b.dataset.st === t); b.setAttribute('aria-current', String(b.dataset.st === t)); } for (const p of document.querySelectorAll('[data-sp]')) p.hidden = p.dataset.sp !== t; if (t === 'mat') matButtons(); if (t === 'name') this.names(); },
+  /* the field itself in the frame, the other colours fanned out behind it */
+  view() {
+    const d = $('#drawer'); if (d.hidden || d.dataset.d !== 'opt' || this.tab !== 'mat') return; const c = matColor(); const src = VGKit.art('field/' + c); if ($('#stPic').getAttribute('src') !== src) { $('#stPic').src = src; const f = VGKit.FIELD[c]; $('#stRing').innerHTML = [[-178, f.far], [-79, f.far], [79, f.r], [178, f.r]].map(([y, col], j) => [-109, 0, 109].map(x => { const R = !x && (j === 1 || j === 2) ? 42 : 34; return '<img class="wl" alt="" src="' + VGKit.circleRing(col, 90) + '" style="left:' + (x - R) + 'px;top:' + (y - R) + 'px;width:' + R * 2 + 'px">'; }).join('')).join(''); }
+    const o = Object.keys(VGKit.FIELD).filter(k => k !== c); const F = $('#stFan'); if (F.dataset.c === c) return; F.dataset.c = c;
+    F.innerHTML = o.map((k, i) => '<i data-fan="' + k + '" style="z-index:' + (9 - i) + ';left:' + i * 37 + 'px;top:' + i * 10 + 'px;height:' + (410 - i * 20) + 'px;background-image:url(&quot;' + VGKit.art('field/' + k) + '&quot;)"></i>').join('');
+  },
+  speed(v) { S.speed = v; $('#mSpeed').textContent = 'ความเร็ว: ' + this.SP.find(x => x[0] === v)[1]; for (const b of document.querySelectorAll('#spSeg [data-sp6]')) b.setAttribute('aria-pressed', String(+b.dataset.sp6 === v)); },
+  names() { for (const b of document.querySelectorAll('#nameSeg [data-nm]')) b.setAttribute('aria-pressed', String((b.dataset.nm === 'jp') === !!VG.showJp)); const P = rideParts(S.decks[0]); $('#nameEx').innerHTML = [P.step[1], P.step[2], P.top].filter(Boolean).map(no => '<div><span class="dkl-f">' + staticCard(no, true) + '</span><b class="foil">' + esc(dn(C[no])) + '</b></div>').join(''); },
+};
+/* the how-to page: what is on the plate row, the text beside it, and the three cards shown (from the deck you use) */
+const Help = {
+  tab: 'base', i: 2,
+  STEPS: {
+    base: [
+      ['STAND', 'ตั้งยูนิท', 'ตั้งยูนิททุกใบ', ['ยูนิทของคุณที่นอนอยู่กลับมาตั้งทั้งหมด', 'ใบที่ถูกล็อกจะยังไม่ตั้ง'], 'เกมทำให้เองตอนเริ่มเทิร์น'],
+      ['DRAW', 'จั่ว 1 ใบ', 'จั่วการ์ด 1 ใบ', ['จั่ว 1 ใบจากเด็คขึ้นมือ', 'เด็คหมดเมื่อไร แพ้ทันที'], 'เกมจั่วให้เอง'],
+      ['RIDE', 'อัปเกรดแวนการ์ด', 'ไรด์แวนการ์ดขึ้นทีละเกรด', ['ทิ้งการ์ด 1 ใบจากมือ แล้วไรด์เกรดถัดไปจากไรด์เด็ค', 'หรือไรด์จากมือได้โดยไม่ต้องทิ้ง', 'ทำได้เทิร์นละ 1 ครั้ง'], 'คลิกไรด์เด็ค หรือการ์ดในมือที่มีขอบเหลือง'],
+      ['MAIN', 'คอลและใช้สกิล', 'คอลยูนิทและใช้สกิล', ['คอลจากมือลงช่องเรียร์การ์ดได้ไม่จำกัด', 'เกรดต้องไม่เกินแวนการ์ดของคุณ', 'เพลย์ออเดอร์และใช้สกิลได้ในเฟสนี้'], 'คลิกการ์ดในมือ แล้วคลิกช่องที่สว่าง'],
+      ['BATTLE', 'โจมตี', 'โจมตีด้วยยูนิทแถวหน้า', ['ยูนิทแถวหลังที่มี Boost ช่วยเพิ่มพลังให้ใบข้างหน้า', 'พลังเท่ากับหรือมากกว่าเป้าหมายจึงจะโดน', 'ฝ่ายที่เริ่มก่อนโจมตีในเทิร์นแรกไม่ได้'], 'คลิกยูนิทของคุณ แล้วคลิกเป้าหมาย'],
+      ['END', 'จบเทิร์น', 'จบเทิร์น', ['พลังที่เพิ่มไว้จนจบเทิร์นหมดลง', 'แล้วเป็นตาของอีกฝ่าย', 'ใครมีดาเมจครบ 6 ใบก่อน แพ้'], 'กดปุ่มจบเทิร์นขวาล่าง หรือ Space'],
+    ],
+    trig: [
+      ['crit', 'คริติคอล +1', 'คริติคอลทริกเกอร์', ['เลือกยูนิท 1 ใบ พลัง +10000', 'และเลือกยูนิท 1 ใบ คริติคอล +1']],
+      ['draw', 'จั่ว 1 ใบ', 'ดรอว์ทริกเกอร์', ['เลือกยูนิท 1 ใบ พลัง +10000', 'แล้วจั่ว 1 ใบ']],
+      ['front', 'แถวหน้า', 'ฟรอนต์ทริกเกอร์', ['ยูนิทแถวหน้าของคุณทุกใบ พลัง +10000']],
+      ['heal', 'ฟื้นดาเมจ', 'ฮีลทริกเกอร์', ['เลือกยูนิท 1 ใบ พลัง +10000', 'ถ้าดาเมจของคุณเท่ากับหรือมากกว่าคู่แข่ง ฟื้น 1 ใบ']],
+      ['over', '1 ใบต่อเด็ค', 'โอเวอร์ทริกเกอร์', ['นำออกจากเกม จั่ว 1 ใบ แล้วเลือกยูนิท 1 ใบ', 'พลัง +100 ล้าน', 'ถ้าเปิดได้ตอนไดรฟ์เช็ก ใช้ความสามารถพิเศษของใบนั้น']],
+    ],
+  },
+  wire() {
+    $('#hpTabs').addEventListener('click', e => { const b = e.target.closest('[data-ht]'); if (b) { Sfx.pick(); this.show(b.dataset.ht); } });
+    $('#hpSteps').addEventListener('click', e => { const b = e.target.closest('[data-hi]'); if (b) this.pick(+b.dataset.hi); });
+    $('#hpCards').addEventListener('click', e => { const b = e.target.closest('[data-th]'); if (b && b.dataset.th) openCard(b.dataset.th); });
+    $('#hpGo').addEventListener('click', () => { Lobby.drawer(null); Home.open('solo'); });
+  },
+  show(t) {
+    this.tab = t; const L = this.STEPS[t]; for (const b of document.querySelectorAll('#hpTabs [data-ht]')) b.setAttribute('aria-pressed', String(b.dataset.ht === t)); for (const p of document.querySelectorAll('[data-hp]')) p.hidden = p.dataset.hp !== t; for (const id of ['hpCards', 'hpBox', 'hpSteps']) $('#' + id).hidden = !L; if (!L) return;
+    $('#hpSteps').className = t; $('#hpSteps').innerHTML = L.map((x, i) => '<button type="button" class="pl6" data-hi="' + i + '"><b class="foil">' + (x[0] === 'crit' ? 'critical' : x[0]).toUpperCase() + '</b><small>' + x[1] + '</small></button>').join(''); this.pick(t === 'base' ? 2 : 0, true);
+  },
+  pick(i, first) {
+    const L = this.STEPS[this.tab], x = L[i], up = i > this.i; this.i = i; for (const b of document.querySelectorAll('#hpSteps [data-hi]')) { const on = +b.dataset.hi === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } if (!first) Sfx.pick();
+    $('#hpT').textContent = x[2]; $('#hpD').innerHTML = x[3].map(p => '<p>' + p + '</p>').join(''); $('#hpG').textContent = x[4] ? 'ในเกม ' + x[4] : 'เปิดได้ทั้งตอนไดรฟ์เช็กและดาเมจเช็ก';
+    const c = this.cards(i); const one = (no, k) => '<div class="hp-c ' + k + '">' + VGKit.wheel(k === 'm' ? 'amber' : 'mint', k === 'm' ? 226 : 144) + '<button type="button" class="fc" data-th="' + esc(no || '') + '"' + (no ? ' aria-label="อ่าน ' + esc(dn(C[no])) + '"' : ' tabindex="-1" aria-hidden="true"') + '>' + staticCard(no || c[0], !!no) + '</button></div>';
+    const box = $('#hpCards'); box.innerHTML = one(c[0], 'l') + one(c[2], 'r') + one(c[1], 'm'); if (!first && !lowMotion()) for (const f of box.querySelectorAll('.fc')) f.animate(VGKit.M.frames(.5, 20, t => ({ transform: 'translateX(' + ((1 - VGKit.M.spring(t, .72, 11)) * (up ? 130 : -130)).toFixed(1) + 'px)', opacity: VGKit.clamp(t / .1) })), { duration: 500 });
+  },
+  /* left, middle and right card for a step; null = a card face down */
+  cards(i) {
+    const id = S.decks[0], P = rideParts(id), m = VG.DECKS[id].main.map(e => VG.canon(e.no)).filter(no => C[no]); const of = f => m.filter(no => f(C[no]));
+    if (this.tab === 'trig') { const T = this.STEPS.trig.map(x => x[0]); const find = t => of(c => c.trigger === t)[0] || Object.keys(VG.DB.byNo).map(no => { try { return VG.card(no); } catch (e) { return null; } }).filter(c => c && c.trigger === t).map(c => c.no)[0]; const n = T.length; return [find(T[(i + n - 1) % n]), find(T[i]), find(T[(i + 1) % n])]; }
+    const g = [0, 1, 2].map(k => P.step[k] || of(c => c.type === 'unit' && !c.trigger && c.grade === k)[0] || P.top), top = P.top; const u = of(c => c.type === 'unit' && !c.trigger && c.grade < 3), or = of(c => c.type === 'order')[0], tr = of(c => c.trigger)[0] || u[0];
+    return [[g[1], top, g[2]], [u[0], null, u[1] || u[0]], [g[1], g[2], top], [or || u[2] || u[0], u[0], u[1] || u[0]], [u[1] || g[1], top, u[0]], [tr, top, u[0]]][i].map(no => no === null ? null : no || top);
+  },
+  key(e) {
+    if (e.key === 'Enter') { const t = document.activeElement; if (t && t.tagName === 'BUTTON' && t !== $('#hpGo') && !t.classList.contains('back6')) return; e.preventDefault(); return $('#hpGo').click(); }
+    const L = this.STEPS[this.tab]; if (L && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); this.pick((this.i + (e.key === 'ArrowRight' ? 1 : L.length - 1)) % L.length); }
+  },
+};
 const Lobby = {
   still: false,
   wire() {
@@ -2552,23 +2653,24 @@ const Lobby = {
     document.addEventListener('pointerdown', () => Sfx.arm(), { once: true, capture: true });
     const lob = $('#lobby');
     lob.addEventListener('pointerover', e => { const b = e.target.closest('.lb-menu button, .go6'); if (b && !b.contains(e.relatedTarget)) Sfx.hover(); });
-    lob.addEventListener('click', e => { if (e.target.closest('[data-dclose]')) this.drawer(null); const b = e.target.closest('.lb-stage button'); if (b && e.detail > 0 && document.activeElement === b) b.blur(); });   // pressed with the mouse: Enter is the main button again
+    lob.addEventListener('click', e => { if (e.target.closest('[data-dclose]')) this.drawer(null); const b = e.target.closest('.lb-stage button, #hpTabs button, #hpSteps button'); if (b && e.detail > 0 && document.activeElement === b) b.blur(); });   // pressed with the mouse: Enter is the main button again
     document.addEventListener('keydown', e => {
-      if ($('#lobby').hidden) return;
-      if (e.key === 'Escape' && !$('#drawer').hidden) { e.preventDefault(); return this.drawer(null); }
+      if (acctKey(e) || $('#lobby').hidden) return;
+      if (!$('#drawer').hidden && $('#cardwin').hidden) { if (e.key === 'Escape') { e.preventDefault(); return this.drawer(null); } if ($('#drawer').dataset.d === 'help') return Help.key(e); }
       Home.key(e);
     });
-    Home.build(); for (const b of document.querySelectorAll('#pzMat, #pzLog')) b.insertAdjacentHTML('afterbegin', VGKit.frame()); $('#pzWheel').innerHTML = VGKit.wheel('pink', 540); this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    Home.build(); Opts.wire(); Help.wire(); for (const b of document.querySelectorAll('#pzMat, #pzLog')) b.insertAdjacentHTML('afterbegin', VGKit.frame()); $('#pzWheel').innerHTML = VGKit.wheel('pink', 540); this.still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.opening(); this.tip();
   },
-  tips: ['ระหว่างเล่น กด ทำเอง ได้ทุกเมื่อที่เป็นตาคุณ เพื่อทำสกิลที่ยังไม่ออโต้ด้วยมือ', 'โหมดเล่นคนเดียวย้อนกลับได้ทีละการตัดสินใจ เหมาะกับการลองไลน์เล่นซ้ำๆ', 'กด ดูการ์ด ที่เด็คเพื่อดูว่าใบไหนออโต้ครบ ออโต้บางส่วน หรือยังต้องทำเอง', 'หน้าจัดเด็คค้นหาได้ทั้งชื่ออังกฤษ ชื่อญี่ปุ่น และเลขการ์ด', 'เพอร์โซน่าไรด์: ไรด์ใบชื่อเดียวกับแวนการ์ดเกรด 3 แถวหน้าพลัง +10000 และจั่ว 1 ใบ', 'จัดเด็คของตัวเองได้ที่ MY DECKS แล้วใช้ในห้องออนไลน์กับเพื่อนได้เลย'],
+  tips: ['ระหว่างเล่น กด ทำเอง ได้ทุกเมื่อที่เป็นตาคุณ เพื่อทำสกิลที่ยังไม่ออโต้ด้วยมือ', 'โหมดเล่นคนเดียวย้อนกลับได้ทีละการตัดสินใจ เหมาะกับการลองไลน์เล่นซ้ำๆ', 'เปิดดูการ์ดในเด็คเพื่อดูว่าใบไหนออโต้ครบ ออโต้บางส่วน หรือยังต้องทำเอง', 'หน้าจัดเด็คค้นหาได้ทั้งชื่ออังกฤษ ชื่อญี่ปุ่น และเลขการ์ด', 'เพอร์โซน่าไรด์: ไรด์ใบชื่อเดียวกับแวนการ์ดเกรด 3 แถวหน้าพลัง +10000 และจั่ว 1 ใบ', 'จัดเด็คของตัวเองได้ที่หน้าเด็คของฉัน แล้วใช้ในห้องออนไลน์กับเพื่อนได้เลย'],
   tip() { const el = $('#lbTip'); if (!el) return; let i = Math.floor(Math.random() * this.tips.length); const show = () => { el.textContent = this.tips[i % this.tips.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; i++; }; show(); if (!this.still) setInterval(() => { if (!$('#lobby').hidden) show(); }, 7000); },
-  /* side sheet: 'opt' (card pictures) / 'help' / null to close */
+  /* the settings ('opt') and how-to ('help') pages lie over the page they were opened from; null closes */
   drawer(name) {
-    const d = $('#drawer'); if (!name) { if (!d.hidden) { d.hidden = true; Sfx.close(); const b = this.from; this.from = null; if (b) b.focus(); } return; }
-    this.from = document.activeElement; d.querySelectorAll('.lb-dbody').forEach(el => { el.hidden = el.dataset.d !== name; });
-    $('#drawerT').textContent = name === 'opt' ? 'ตั้งค่า' : 'วิธีเล่น';
-    d.hidden = false; matButtons(); Sfx.open(); const c = d.querySelector('[data-dclose].lb-ico'); if (c) c.focus();
+    const d = $('#drawer'); if (!name) { if (!d.hidden) { d.hidden = true; Sfx.close(); const b = this.from; this.from = null; if (b) b.focus({ preventScroll: true }); } return; }
+    const opt = name === 'opt', t = opt ? 'ตั้งค่า' : 'วิธีเล่น';
+    this.from = document.activeElement; d.querySelectorAll('.lb-dbody').forEach(el => { el.hidden = el.dataset.d !== name; }); d.dataset.d = name;
+    d.firstElementChild.style.backgroundImage = 'url("' + VGKit.art(opt ? 'bg/settings' : 'bg/howto') + '")'; $('#drawerT').textContent = t; $('#drHead').innerHTML = headSVG(t, opt ? '#d8641a' : '#169a48'); $('#drWh').innerHTML = opt ? VGKit.wheel('aqua', 330) : '';
+    d.hidden = false; if (opt) Opts.show(Opts.tab); else Help.show('base'); matButtons(); Sfx.open(); d.querySelector('.back6').focus({ preventScroll: true });
   },
   /* opening: the page fades in from dark (style sheet); nothing has to be waited for */
   opening() { const done = () => document.body.classList.add('seen'); if (this.still) return done(); setTimeout(done, 950); },
@@ -2584,7 +2686,7 @@ function boot() {
   if (MobUpd.native()) { document.documentElement.classList.add('app-' + MobUpd.plat()); console.log('[VGDL] ready ' + (LOCAL && LOCAL.ver) + ' ' + MobUpd.plat() + ' cards ' + Object.keys(VG.CARDS).length + ' ' + innerWidth + 'x' + innerHeight); MobUpd.check(); const A = window.Capacitor.Plugins && window.Capacitor.Plugins.App; if (A && A.addListener) A.addListener('backButton', () => phoneBack()); }
   $('#lvlChips').innerHTML = VG.BOT_LEVELS.map((k, i) => '<button type="button" class="pl6" data-lvl="' + k + '"><b>' + LVL_NAME[k] + '</b><small>' + LVL_NOTE[k] + '</small><i>' + [0, 1, 2].map(j => VGKit.I.dia(j <= i, 17)).join('') + '</i></button>').join('');
   $('#lvlChips').addEventListener('click', e => { const b = e.target.closest('[data-lvl]'); if (!b) return; S.level = b.dataset.lvl; store.set('vg.botLevel', S.level); renderLobby(); });
-  const sp = store.get('vg.speed'); if (sp === 2.5 || sp === 6) { S.speed = sp; $('#mSpeed').textContent = 'ความเร็ว: ' + (sp === 2.5 ? 'เร็ว' : 'เร็วมาก'); }
+  const sp = store.get('vg.speed'); Opts.speed(sp === 2.5 || sp === 6 ? sp : 1);
   if (window.VG_DB_DATA) VG.loadDB(window.VG_DB_DATA);
   if (window.VG_JP_DATA) VG.loadJP(window.VG_JP_DATA);
   for (const id in VG.DECKS) { const d = VG.DECKS[id]; if (!d.custom) { d.ride = d.ride.map(VG.canon); for (const e of d.main) e.no = VG.canon(e.no); } }
@@ -2599,14 +2701,14 @@ function boot() {
     $('#imgBase').addEventListener('change', e => { let v = e.target.value.trim(); const m = /^(https?:\/\/.+\/)[a-z0-9-]+\/[a-z0-9_-]+\.(?:png|jpg|webp)$/i.exec(v); if (m) v = m[1]; if (v && !v.endsWith('/')) v += '/'; e.target.value = v; store.set('vg.imgBase', v); autoReset(); });
     $('#imgWeb').addEventListener('change', e => { store.set('vg.imgWeb', e.target.checked); autoReset(); });
     $('#imgRetry').addEventListener('click', () => { autoReset(); findBack(); });
-    { const show = o => { if (!o || o.n == null) return; $('#cacheRow').hidden = false; $('#cacheStat').textContent = 'เก็บรูปไว้ในเครื่องนี้แล้ว ' + o.n.toLocaleString('en-US') + ' รูป (' + (o.bytes / 1048576).toFixed(0) + ' MB) — เปิดครั้งต่อไปขึ้นทันที ไม่ต้องโหลดใหม่'; };
+    { const show = o => { if (!o || o.n == null) return; $('#cacheRow').hidden = false; $('#cacheStat').textContent = 'เก็บรูปไว้ในเครื่องนี้แล้ว ' + o.n.toLocaleString('en-US') + ' รูป (' + (o.bytes / 1048576).toFixed(0) + ' MB) เปิดครั้งต่อไปขึ้นทันที ไม่ต้องโหลดใหม่'; };
       const ask = p => NATIVE ? Promise.resolve() : fetch('vgcache://img/' + p).then(r => r.json()).then(show).catch(() => {});   // only the game app answers this (picture cache on disk)
       ask('stat'); $('#navOpt').addEventListener('click', () => ask('stat'));
       $('#cacheClear').addEventListener('click', () => { ask('clear').then(() => { autoReset(); }); }); }
-    $('#wikiOn').checked = wikiOn(); $('#wikiOn').addEventListener('change', e => { store.set('vg.wikiText', e.target.checked); });
+    $('#wikiBox').hidden = false; $('#wikiOn').checked = wikiOn(); $('#wikiOn').addEventListener('change', e => { store.set('vg.wikiText', e.target.checked); });
     $('#backUrl').value = store.get('vg.backUrl') || ''; $('#backUrl').addEventListener('change', e => { store.set('vg.backUrl', e.target.value.trim()); findBack(); });
   }
-  VG.showJp = store.get('vg.names') === 'jp'; $('#nameBtn').addEventListener('click', () => { VG.showJp = !VG.showJp; store.set('vg.names', VG.showJp ? 'jp' : 'en'); renderLobby(); });
+  VG.showJp = store.get('vg.names') === 'jp'; 
   S.mode = Home.lastLocal(); applyMat(); pageFit(); wire(); Home.go(Home.items().findIndex(b => b.dataset.go === S.mode)); Home.show('home'); renderLobby(); loadImages();
   My.sync();
 }

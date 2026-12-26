@@ -27,7 +27,7 @@ const tab = await pg.textContent('#picker [data-dv="img"]'); const faces = await
 await pg.reload(); await pg.waitForFunction(() => /มีรูป 3 ไฟล์/.test(document.querySelector('#imgStat').textContent), null, { timeout: 8000 });
 await pg.click('#modeSeg [data-mode="solo"]'); await pg.click('#goBtn'); await pg.waitForTimeout(1200);
 const onTable = await pg.evaluate(() => document.querySelectorAll('#cards .cf.has-img').length);
-await pg.click('#mMenu'); await pg.click('#mExit'); await pg.click('#navOpt'); await pg.click('#imgClear'); await pg.waitForFunction(() => /ยังไม่มีรูป/.test(document.querySelector('#imgStat').textContent));
+await pg.click('#mMenu'); await pg.click('#mExit'); await pg.click('#navOpt'); await pg.click('[data-st="img"]'); await pg.click('#imgClear'); await pg.waitForFunction(() => /ยังไม่มีรูป/.test(document.querySelector('#imgStat').textContent));
 console.log(JSON.stringify({ st1, m1, tab, faces, onTable }));
 const ok = m1.a && m1.b && !m1.c && /2/.test(st1) && /2\/19/.test(tab) && faces === 2 && onTable >= 1 && !errs.length;
 if (errs.length) console.log('PAGE ERRORS', errs);

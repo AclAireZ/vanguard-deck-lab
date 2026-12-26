@@ -34,7 +34,9 @@ Order (one commit each; section 8 of the brief):
       - `src/theme.css` = the new system; `src/style.css` = only pages not redrawn yet, remove its parts page by page in 5 (its `!important` lines go with them)
       - Speed on the owner's PC, 1920x1080, real graphics card: home 136 fps, battle still 143, attacks 109. Headless tests draw without a graphics card: run at most 2 at a time or they time out; `sizes` one size per run (`node test/sizes.mjs 1920x1080`)
       - Still old look until 5: set-up pages, deck viewer, my decks, builder, account, settings and how-to sheets, end of fight, drive-check and persona cut-ins
-- [ ] 5. After the OK (rest): profile, settings, how-to, end of fight
+- [x] 5f. Profile, sign in, friends (`acctDraw`, `acctCard`, `acctFriends`, `acctForm`, `acctKey`): one page in `#acct`, only changed parts are redrawn; keys S C A Esc
+- [x] 5g. Settings (`Opts`) and how-to (`Help`): pages in `#drawer`; colours show at once in the framed field; how-to has five topics, cards come from the deck you use
+- [ ] 5. After the OK (rest): end of fight
 - [ ] 6. Music and sounds (own commit, test that the page picks the right track)
 
 ## Done
