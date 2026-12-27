@@ -1999,11 +1999,11 @@ const P2P = {
       if (this.resume) { this.resume = false; ch.send(JSON.stringify({ sync: this.docs })); setStatus('ต่อกลับกับเพื่อนแล้ว — เล่นต่อได้'); if (!$('#table').hidden) logLine('ต่อกลับกับเพื่อนแล้ว — เล่นต่อจากเดิม', 't'); return; }
       if (this.await) {   // reopened a room after closing the game: wait for the friend's copy of the fight; nothing comes → a new fight
         setStatus('เชื่อมต่อแล้ว กำลังกู้ไฟท์เดิม…');
-        setTimeout(async () => { if (this.ch !== ch || !this.await) return; this.await = false; if (this.role === 'host') { setStatus('ไม่มีไฟท์เดิมให้กู้ — เริ่มไฟท์ใหม่'); await Net.create(S.decks[0]); if (Net.code && ch.readyState === 'open') ch.send(JSON.stringify({ room: Net.code })); } }, 4000);
+        setTimeout(async () => { if (this.ch !== ch || !this.await) return; this.await = false; if (this.role === 'host') { setStatus('ไม่มีไฟท์เดิมให้กู้ — เริ่มไฟท์ใหม่'); await Net.create(S.decks[0]); this.invite(ch); } }, 4000);
         return;
       }
       setStatus('เชื่อมต่อกับเพื่อนแล้ว กำลังเริ่มไฟท์…');
-      if (this.role === 'host') { await Net.create(S.decks[0]); if (Net.code && ch.readyState === 'open') ch.send(JSON.stringify({ room: Net.code })); }
+      if (this.role === 'host') { await Net.create(S.decks[0]); this.invite(ch); }
     });
     ch.addEventListener('message', e => {
       let m; try { m = JSON.parse(e.data); } catch (x) { return; }
@@ -2014,19 +2014,25 @@ const P2P = {
     });
     ch.addEventListener('close', () => { if (this.ch === ch && this.open) { this.open = false; if (this.viaQL && QL.code && (Net.started || Net.code)) QL.lost(); else if (this.viaQL && this.await && QL.code && QL.role === 'guest' && QL.rejoinGuest) QL.knock(); else Net.fail('การเชื่อมต่อกับเพื่อนหลุด — ต้องสร้างรหัสและเชื่อมต่อใหม่'); } });
   },
+  /* tell the friend which room to join; a message can get lost on the way, so the room is sent again until the fight starts */
+  invite(ch) {
+    const code = Net.code, p = 'rooms/' + code; const on = () => this.ch === ch && ch.readyState === 'open' && Net.code === code && !Net.started;
+    if (!code || !on()) return; ch.send(JSON.stringify({ room: code }));
+    const t = setInterval(() => { if (!on()) return clearInterval(t); ch.send(JSON.stringify({ sync: { [p]: this.docs[p] } })); }, 2500);
+  },
   netUp() { if (Net.db === this.store && Net.ready) return; Net.db = this.store; Net.gdb = this.store; Net.deckDb = false; Net.via = 'p2p'; Net.uid = this.role; Net.user = { id: async () => this.role, profiles: async () => ({}) }; Net.ready = true; },
   /* the other side's copy of the room after a reconnect: take whatever is newer (answer logs only grow), send back what they miss */
   merge(docs) {
-    let room = null; const ok = p => /^rooms\/[a-z0-9]{5}(\/log\/p[01])?$/.test(p); const len = v => v && Array.isArray(v.a) ? v.a.length : -1;
+    const again = Net.started || this.await; let room = null; const ok = p => /^rooms\/[a-z0-9]{5}(\/log\/p[01])?$/.test(p); const len = v => v && Array.isArray(v.a) ? v.a.length : -1;
     for (const p in docs) {
       if (!ok(p)) continue; const v = docs[p];
       if (p.includes('/log/')) { if (len(v) > len(this.docs[p])) this.write(p, v, true); }
       else { room = p; if (!this.docs[p] && v && typeof v === 'object') this.write(p, v, true); }
     }
-    for (const p in this.docs) if (ok(p) && (p.includes('/log/') ? len(this.docs[p]) > len(docs[p]) : !docs[p]) && this.ch && this.ch.readyState === 'open') this.ch.send(JSON.stringify({ p, v: this.docs[p] }));
+    for (const p in this.docs) if (ok(p) && (p.includes('/log/') ? len(this.docs[p]) > len(docs[p]) : !docs[p] || this.docs[p].guest && !docs[p].guest) && this.ch && this.ch.readyState === 'open') this.ch.send(JSON.stringify({ p, v: this.docs[p] }));
     this.await = false;
     if (room && !Net.code) Net.join(room.split('/')[1], S.decks[0]);
-    setStatus('ต่อกลับกับเพื่อนแล้ว — เล่นต่อได้');
+    if (again) setStatus('ต่อกลับกับเพื่อนแล้ว — เล่นต่อได้');
   },
 };
 /* ================= quick room: a 6-character code instead of the long connection texts =================
@@ -2040,22 +2046,20 @@ const P2P = {
 const MQP = 'vgdl/v1/';
 const MQ = {
   urls() { const u = store.get('vg.mqtt'); return Array.isArray(u) && u.length ? u : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt']; },
-  /* a connected client from the first broker that answers */
-  conn(will) {
-    const urls = this.urls(); let i = 0;
+  /* a connected client of one broker */
+  one(url, will) {
     return new Promise((res, rej) => {
-      const next = () => {
-        if (!window.mqtt) return rej(new Error('no mqtt'));
-        if (i >= urls.length) return rej(new Error('no broker'));
-        const url = urls[i++]; let done = false; let c;
-        try { c = window.mqtt.connect(url, { clientId: 'vgdl_' + Math.random().toString(36).slice(2, 12), connectTimeout: 7000, reconnectPeriod: 0, keepalive: 20, clean: true, will }); } catch (e) { return next(); }
-        const t = setTimeout(() => { if (done) return; done = true; try { c.end(true); } catch (e) { /* gone */ } next(); }, 8000);
-        c.once('connect', () => { if (done) return; done = true; clearTimeout(t); c.options.reconnectPeriod = 2500; c.vgUrl = url; c.setMaxListeners && c.setMaxListeners(50); res(c); });
-        c.once('error', () => { if (done) return; done = true; clearTimeout(t); try { c.end(true); } catch (e) { /* gone */ } next(); });
-      };
-      next();
+      let done = false, c, t; const bad = () => { if (done) return; done = true; clearTimeout(t); try { c.end(true); } catch (e) { /* gone */ } rej(new Error('no broker')); };
+      try { c = window.mqtt.connect(url, { clientId: 'vgdl_' + Math.random().toString(36).slice(2, 12), connectTimeout: 7000, reconnectPeriod: 0, keepalive: 20, clean: true, will }); } catch (e) { return bad(); }
+      t = setTimeout(bad, 8000);
+      c.once('connect', () => { if (done) return; done = true; clearTimeout(t); c.options.reconnectPeriod = 2500; c.vgUrl = url; c.setMaxListeners && c.setMaxListeners(50); res(c); });
+      c.on('error', bad);
     });
   },
+  /* the first broker that answers, asked one after another */
+  async conn(will) { for (const url of this.urls()) { try { return await this.one(url, will); } catch (e) { /* ask the next one */ } } throw new Error('no broker'); },
+  /* every broker at once: two games can sit on different ones, so whoever looks for the other must look everywhere. up(client) for each that answers; resolves to how many did */
+  async all(up) { const l = await Promise.all(this.urls().map(u => this.one(u).then(c => { up(c); return 1; }, () => 0))); return l.reduce((a, b) => a + b, 0); },
   /* a channel through the broker, shaped like an RTCDataChannel for P2P.bind */
   relay(c, code, me, gid) {
     const H = { open: [], message: [], close: [] }; let st = 'connecting'; let seen = Date.now();
@@ -2084,14 +2088,14 @@ const MQ = {
 };
 /* the list of open rooms (shown on the LINK FIGHT page) */
 const Rooms = {
-  c: null, busy: false, rooms: {}, timer: 0, want: false,
+  cs: [], busy: false, rooms: {}, timer: 0, run: 0,
   async start() {
-    this.want = true; if (this.c || this.busy) return this.draw(); this.busy = true; this.draw();
-    try {
-      const c = await MQ.conn(); this.busy = false;
-      if (!this.want) { c.end(true); return; }
-      this.c = c; const sub = () => c.subscribe(MQP + 'lobby/+', { qos: 0 });
-      c.on('connect', sub); sub();
+    if (this.cs.length || this.busy) return this.draw(); this.busy = true; const run = ++this.run; this.draw();
+    this.timer = setInterval(() => this.draw(), 20000);
+    await MQ.all(c => {
+      if (this.run !== run) { try { c.end(true); } catch (e) { /* gone */ } return; }
+      this.cs.push(c); const sub = () => c.subscribe(MQP + 'lobby/+', { qos: 0 });
+      c.on('connect', sub);
       c.on('message', (t, buf) => {
         const code = t.split('/').pop(); if (!/^[A-Z2-9]{6}$/.test(code)) return;
         let o = null; try { o = buf.length ? JSON.parse(String(buf)) : null; } catch (e) { o = null; }
@@ -2099,17 +2103,18 @@ const Rooms = {
         else this.rooms[code] = { n: String(o.n || '').slice(0, 16), d: String(o.d || '').slice(0, 40), na: String(o.na || '').slice(0, 30), c: String(o.c || '').slice(0, 24), t: Math.min(+o.t || Date.now(), Date.now()), seen: Date.now() };
         this.draw();
       });
-      this.timer = setInterval(() => this.draw(), 20000);
-    } catch (e) { this.busy = false; this.fail = true; }
-    this.draw();
+      sub(); this.draw();
+    });
+    if (this.run !== run) return;
+    this.busy = false; if (!this.cs.length) { clearInterval(this.timer); this.timer = 0; } this.draw();
   },
-  stop() { this.want = false; clearInterval(this.timer); this.timer = 0; if (this.c) { try { this.c.end(true); } catch (e) { /* gone */ } } this.c = null; this.rooms = {}; },
+  stop() { this.run++; this.busy = false; clearInterval(this.timer); this.timer = 0; for (const c of this.cs) { try { c.end(true); } catch (e) { /* gone */ } } this.cs = []; this.rooms = {}; },
   draw() {
     const el = $('#qlList'); if (!el) return;
     const now = Date.now(); const list = Object.keys(this.rooms).filter(k => k !== QL.code && now - this.rooms[k].seen < 4 * 60e3).sort((a, b) => this.rooms[b].t - this.rooms[a].t);
-    $('#qlCount').textContent = this.c && list.length ? ' ' + list.length + ' ห้อง' : '';
+    $('#qlCount').textContent = list.length ? ' ' + list.length + ' ห้อง' : '';
     const say = (a, b) => '<div class="on-none"><b>' + a + '</b><p>' + b + '</p></div>';
-    if (!this.c) { this.html = ''; el.innerHTML = this.busy ? say('กำลังดูรายการห้อง', 'รอสักครู่') : say('ดูรายการห้องไม่ได้ตอนนี้', 'ยังเข้าห้องด้วยรหัสได้ตามปกติ'); return; }
+    if (!this.cs.length) { this.html = ''; el.innerHTML = this.busy ? say('กำลังดูรายการห้อง', 'รอสักครู่') : say('ดูรายการห้องไม่ได้ตอนนี้', 'ยังเข้าห้องด้วยรหัสได้ตามปกติ'); return; }
     const ago = r => { const m = Math.max(0, Math.round((Date.now() - r.t) / 60000)); return m < 1 ? 'เพิ่งเปิด' : 'รอมา ' + m + ' นาที'; };
     if (!list.includes(this.sel)) this.sel = list[0];
     const h = list.length ? list.map(k => { const r = this.rooms[k], on = k === this.sel, no = r.c && VG.card(r.c) ? r.c : ''; return '<div class="qlr pl6' + (on ? ' on' : '') + '" data-room="' + k + '"><span class="dkl-f" aria-hidden="true"' + (no ? ' data-th="' + esc(no) + '"' : '') + '>' + (no ? staticCard(no, true) : '<i>' + esc((r.n || '?').slice(0, 1).toUpperCase()) + '</i>') + '</span><div class="qlr-t"><b>' + esc(r.n || 'ไม่ระบุชื่อ') + '</b><small><span title="' + esc(r.d || '') + '">' + esc(r.na || r.d || 'ไม่ระบุเด็ค') + '</span><span>' + ago(r) + '</span></small></div><button type="button" class="pl6' + (on ? ' yel' : '') + '" data-qlj="' + k + '" aria-label="ท้าสู้ ' + esc(r.n || k) + '">ท้าสู้</button></div>'; }).join('')
@@ -2118,7 +2123,7 @@ const Rooms = {
   },
 };
 const QL = {
-  peer: null, mq: null, code: null, role: null, gid: null, tryN: 0, linked: false, rejoin: false, everLinked: false, advT: 0, retryT: 0, lostT: 0, knockT: 0,
+  peer: null, mq: null, asks: [], code: null, role: null, gid: null, tryN: 0, linked: false, rejoin: false, everLinked: false, advT: 0, retryT: 0, lostT: 0, knockT: 0,
   cfg() { const h = store.get('vg.peerHost'); return h && typeof h === 'object' ? Object.assign({}, h) : {}; },
   active() { return !!(this.code && P2P.viaQL); },
   adapt(conn) {
@@ -2142,8 +2147,10 @@ const QL = {
     try { Presence.pub(); } catch (e) { /* no status */ }
     try { this.mq.publish(this.lobbyT(this.code), show ? JSON.stringify({ n: myName(), d: d ? d.name : '', na: d ? VG.deckNation(d) || '' : '', c: topVanguard(S.decks[0]) || '', t: Date.now(), v: 1 }) : '', { qos: 1, retain: true }); } catch (e) { /* offline */ }
   },
+  /* the brokers asked while looking for the room are let go, except the one the game runs through */
+  hush(keep) { for (const c of this.asks) if (c !== keep) { try { c.end(true); } catch (e) { /* gone */ } } this.asks = []; },
   drop() {
-    clearTimeout(this.retryT); clearTimeout(this.lostT); clearInterval(this.advT); this.tryN++; this.linked = false;
+    this.hush(); clearTimeout(this.retryT); clearTimeout(this.lostT); clearInterval(this.advT); this.tryN++; this.linked = false;
     if (this.mq) { const c = this.mq; this.mq = null; try { if (this.role === 'host' && this.code) c.publish(this.lobbyT(this.code), '', { qos: 1, retain: true }); } catch (e) { /* offline */ } setTimeout(() => { try { c.end(); } catch (e) { /* gone */ } }, 400); }
     if (this.peer) { try { this.peer.destroy(); } catch (e) { /* gone */ } } this.peer = null; this.code = null;
   },
@@ -2192,18 +2199,18 @@ const QL = {
     if (opts.rejoin && !opts.resume) this.knockT = Date.now();
     if (!opts.resume || !this.gid) this.gid = 'g' + Math.random().toString(36).slice(2, 12);
     if (!opts.resume) { setStatus('กำลังเข้าห้อง ' + code); seat2('join', 'กำลังเข้าห้อง ' + code); }
-    const finish = ch => { if (this.tryN !== my || this.linked) { try { ch.close(); } catch (e) { /* gone */ } return; } this.attach(ch, 'guest'); };
+    const finish = ch => { if (this.tryN !== my || this.linked) { try { ch.close(); } catch (e) { /* gone */ } return; } this.hush(this.mq); this.attach(ch, 'guest'); };
     let relayOn = false, noRoom = 0, full = false;
     const relay = () => {
       if (relayOn || this.linked || this.tryN !== my) return; relayOn = true;
       if (!window.mqtt) { noRoom++; return; }
-      MQ.conn().then(c => {
+      const hT = MQP + 'r/' + code + '/h', gT = MQP + 'r/' + code + '/g', gid = this.gid;
+      MQ.all(c => {   // the host sits on one of the brokers: knock on all, the one that answers carries the game
         if (this.tryN !== my || this.linked) { try { c.end(true); } catch (e) { /* gone */ } return; }
-        this.mq = c; const hT = MQP + 'r/' + code + '/h', gT = MQP + 'r/' + code + '/g'; const gid = this.gid;
-        const ch = MQ.relay(c, code, 'g', gid);
-        c.on('message', (t, buf) => { if (t !== hT) return; let m; try { m = JSON.parse(String(buf)); } catch (e) { return; } if (!m || m.g !== gid) return; if (m.k === 'ok' && !this.linked) { finish(ch); ch._open(); } else if (m.k === 'full') full = true; });
+        this.asks.push(c);
+        c.on('message', (t, buf) => { if (t !== hT) return; let m; try { m = JSON.parse(String(buf)); } catch (e) { return; } if (!m || m.g !== gid) return; if (m.k === 'ok' && !this.linked && this.tryN === my) { this.mq = c; c.on('connect', () => c.subscribe(hT, { qos: 1 })); const ch = MQ.relay(c, code, 'g', gid); finish(ch); ch._open(); } else if (m.k === 'full') full = true; });
         c.subscribe(hT, { qos: 1 }, () => { let n = 0; const hi = () => { if (this.linked || this.tryN !== my || n++ > 6) return; try { c.publish(gT, JSON.stringify({ k: 'hi', g: gid }), { qos: 1 }); } catch (e) { /* offline */ } setTimeout(hi, 2000); }; hi(); });
-      }, () => { noRoom++; });
+      }).then(n => { if (!n) noRoom++; });
     };
     if (window.Peer) {
       const peer = this.peer = new window.Peer('vgdl-' + this.gid + Math.random().toString(36).slice(2, 5), this.cfg());

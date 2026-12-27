@@ -3,15 +3,17 @@
 //   relay   — B's direct link service is unreachable → the game goes through the broker relay
 //   drop    — the link is cut mid-game → both sides reconnect by themselves and finish the same game
 //   restart — B closes the game mid-fight, opens it again, presses "back to last room" → the fight continues
+//   lost    — the first messages of each side vanish on the way → the fight starts all the same
+//   split   — the two games sit on different brokers, no direct link → the room still shows in the list and can be joined
 // CLOUD=1 runs 'list' and 'relay' against the real public services (PeerJS cloud + public MQTT brokers).
-// node test/rooms.mjs [list,relay,drop,restart]
+// node test/rooms.mjs [list,relay,drop,restart,lost,split]
 const CLOUD = !!process.env.CLOUD;
 import { chromium, SRV } from './pw.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 const html = fs.readFileSync(new URL('../dist/local/VanguardDeckLab.html', import.meta.url), 'utf8');
-const want = (process.argv[2] || (CLOUD ? 'list,relay' : 'list,relay,drop,restart')).split(',');
-const kids = CLOUD ? [] : [spawn('node', [process.env.PEER_SRV || SRV('peersrv.cjs'), '9123'], { stdio: 'ignore' }), spawn('node', [process.env.MQ_SRV || SRV('mqsrv.cjs'), '9124'], { stdio: 'ignore' })];
+const want = (process.argv[2] || (CLOUD ? 'list,relay' : 'list,relay,drop,restart,lost,split')).split(',');
+const kids = CLOUD ? [] : [spawn('node', [process.env.PEER_SRV || SRV('peersrv.cjs'), '9123'], { stdio: 'ignore' }), spawn('node', [process.env.MQ_SRV || SRV('mqsrv.cjs'), '9124'], { stdio: 'ignore' }), spawn('node', [process.env.MQ_SRV || SRV('mqsrv.cjs'), '9125'], { stdio: 'ignore' })];
 if (kids.length) await new Promise(r => setTimeout(r, 1800));
 const b = await chromium.launch(); let errs = []; const out = [];
 async function open(name, opts) {
@@ -20,10 +22,10 @@ async function open(name, opts) {
   await ctx.route(/cf-vanguard\.com|googleapis|cdnjs/, r => r.abort());
   const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push(name + ': ' + e));
   const deadPeer = !!(opts && opts.deadPeer);
-  await pg.addInitScript(([cloud, dead]) => {
-    if (!cloud) { localStorage.setItem('vg.peerHost', JSON.stringify({ host: '127.0.0.1', port: 9123, path: '/', secure: false })); localStorage.setItem('vg.mqtt', JSON.stringify(['ws://127.0.0.1:9124/mqtt'])); }
+  await pg.addInitScript(([cloud, dead, mq]) => {
+    if (!cloud) { localStorage.setItem('vg.peerHost', JSON.stringify({ host: '127.0.0.1', port: 9123, path: '/', secure: false })); localStorage.setItem('vg.mqtt', JSON.stringify(mq || ['ws://127.0.0.1:9124/mqtt'])); }
     if (dead) localStorage.setItem('vg.peerHost', JSON.stringify({ host: '127.0.0.1', port: 9, path: '/', secure: false }));
-  }, [CLOUD, deadPeer]);
+  }, [CLOUD, deadPeer, opts && opts.mq || null]);
   await pg.addInitScript(() => { try { if (!localStorage.getItem('vg.sb')) localStorage.setItem('vg.sb', JSON.stringify({ off: true })); } catch (e) {} }); await pg.goto('http://127.0.0.1:9999/'); await pg.waitForTimeout(400); await pg.click('#modeSeg [data-mode="online"]'); await pg.waitForTimeout(200);
   return pg;
 }
@@ -63,6 +65,18 @@ for (const w of want) {
     await B.waitForTimeout(1500); const mid = [await status(A), await status(B)];
     for (let i = 0; i < 60 && !(await B.evaluate(() => window.VGUI.P2P.open)); i++) await B.waitForTimeout(500);
     allOk = await finish(A, B, 'drop (cut at ' + before.n + ' answers; status while cut: ' + mid.join(' / ') + ')') && allOk; await A.context().close(); await B.context().close();
+  }
+  if (w === 'lost') {
+    const A = await open('A', { deadPeer: true }), B = await open('B', { deadPeer: true });
+    const lose = (pg, n) => pg.evaluate(n => { const M = window.VGUI.MQ, f = M.relay; window.__lost = 0; M.relay = function (...a) { const ch = f.apply(this, a), send = ch.send; ch.send = x => { if (window.__lost < n) { window.__lost++; return; } send(x); }; return ch; }; }, n);
+    await lose(A, 2); await lose(B, 1); await start(A, B, 'code');
+    const gone = [await A.evaluate(() => window.__lost), await B.evaluate(() => window.__lost)].join('+'); if (gone !== '2+1') errs.push('messages lost: ' + gone);
+    allOk = await finish(A, B, 'lost (' + gone + ' messages lost)') && allOk; await A.context().close(); await B.context().close();
+  }
+  if (w === 'split') {
+    const one = 'ws://127.0.0.1:9124/mqtt', two = 'ws://127.0.0.1:9125/mqtt';
+    const A = await open('A', { deadPeer: true, mq: [one, two] }), B = await open('B', { deadPeer: true, mq: [two, one] }); await start(A, B, 'list');
+    allOk = await finish(A, B, 'split (first brokers differ)') && allOk; await A.context().close(); await B.context().close();
   }
   if (w === 'start') { const A = await open('A'), B = await open('B'); await start(A, B, 'code'); out.push('ok start'); await A.context().close(); await B.context().close(); }
   if (w === 'restart') {
