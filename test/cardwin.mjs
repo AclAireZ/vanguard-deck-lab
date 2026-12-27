@@ -34,6 +34,9 @@ for (const [w, h, tag] of [[1225, 882, 'user'], [1280, 620, 'short'], [400, 820,
   out.overflow = await pg.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
   out.errs = errs; console.log(JSON.stringify(out));
   const L = out.long; if (!((tag === 'port' || L.overflows) && L.cwBottom <= L.vh && (tag === 'port' ? out.portScroll > 0 : (L.scrolled && L.footBottom <= L.vh && out.wheel > 0)) && L.soulBtn && out.fromWin >= 2 && out.readSoulCard && out.fromBoard >= 2 && !out.overflow && !errs.length)) ok = false;
+  // the drawn frame of every skill box is as big as the box, also when the text makes the box grow after it was drawn
+  const loose = []; for (const no of ['DZ-BT12/001EN', 'D-PR/884EN', 'DZ-SS20/017', 'DZ-SS20/018', ...await pg.evaluate(() => window.VG.DECKS.SS20.ride)]) { await pg.evaluate(no => window.VGUI.openCard(no), no); await pg.waitForTimeout(80); const g = await pg.evaluate(() => Math.max(...[...document.querySelectorAll('#cardwin .bx6')].map(e => { const q = e.getBoundingClientRect(), f = e.querySelector('.fr6 .f2').getBoundingClientRect(); return Math.max(Math.abs(q.height - f.height), Math.abs(q.width - f.width)); }))); if (!(g < 4)) loose.push(no + ' ' + g); }
+  if (loose.length) { ok = false; console.log('frame does not fit: ' + loose.join(', ')); }
   await ctx.close();
 }
 await b.close(); console.log(ok ? 'card window ok' : 'CARD WINDOW FAILED'); if (!ok) process.exitCode = 1;

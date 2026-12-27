@@ -757,7 +757,8 @@ function renderTags(sn, pl) {
     const d = C[c.no]; const me = c.owner === S.viewer; const sg = me ? 1 : -1; const V = c.zone === 'VC';
     if (c.zone === 'GC') { const s = bscr(p.bx, p.by + 62, p.h); set('c' + iid, s[0], s[1], K * s[2], svg(I.shield(-52, -17, 30) + T(-16, 15, 36, fmtP(c.shield), { f: 'p', i: 0, c: '#dff0ff', w: 8 })), 'tg'); continue; }
     let f = ''; if (c.cantAttack) f += '<b class="w">โจมตีไม่ได้</b>'; if (c.cantBeHit) f += '<b class="g">ไม่ถูกโจมตีโดน</b>';
-    const s = bscr(p.bx, p.by + sg * (V ? 78 : 73), p.h); set('c' + iid, s[0], s[1], K * s[2], power(fmtP(c.power), c.crit, V ? 42 : 38, c.power < d.power ? '#ff9d8a' : '') + (f ? '<span class="fl">' + f + '</span>' : ''), 'tg');
+    const pw = b && b.attacker === +iid && b.atk ? b.atk : c.power;   // the attacker shows what it fights with, the booster's power included
+    const s = bscr(p.bx, p.by + sg * (V ? 78 : 73), p.h); set('c' + iid, s[0], s[1], K * s[2], power(fmtP(pw), c.crit, V ? 42 : 38, pw < d.power ? '#ff9d8a' : '') + (f ? '<span class="fl">' + f + '</span>' : ''), 'tg');
     const g = bscr(p.bx - sg * 54, p.by + sg * 5, p.h); set('g' + iid, g[0], g[1], K * g[2], svg(I.grade(0, 0, d.grade == null ? '' : c.grade != null ? c.grade : d.grade, me ? '#b01822' : '#1c5fc0', 0.9)), 'tg');
     if (b && b.booster === +iid) { const q = bscr(p.bx, p.by - sg * 92, p.h); set('b' + iid, q[0], q[1], K * q[2], svg(me ? I.boost(0, 0, 1.05) : '<g transform="rotate(180)">' + I.boost(0, 0, 1.05) + '</g>'), 'tg'); }
   }

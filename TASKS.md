@@ -49,6 +49,7 @@ Order (one commit each; section 8 of the brief):
 - [x] 7c. Merged into `main` and pushed on the owner's order, 2026-12-27 (release v1.0.40)
 - [x] 7d. Owner feedback 2026-12-27: "look at the top N" shows every looked card in deck order (choosable = gold glow, others grey and readable; none choosable = all grey + go on), only to the player whose skill it is (the bot's looks used to show in the strip); hidden windows have a visible button back; own ride deck opens with a click. Test: `test/look-ui.mjs`. Released as v1.0.41.
 - [x] 7e. Owner feedback 2026-12-27: saved decks keep their G zone (`VG.packDeck`/`unpackDeck` dropped `g`, so own decks could never stride after a restart or online; decks saved before v1.0.42 need their G units put in again), G zone windows (title, opponent face-down cards unknown), builder G zone column + filter, note when the G zone is empty, no card shadows in the fight, loading page `#load`. Test: `test/stride-ui.mjs`.
+- [x] 7g. Owner feedback 2026-12-27: skill box frame follows the box when the text makes it grow (`frame()` rects have width/height attributes: Chromium does not resize them from CSS alone; test in `cardwin.mjs`); the attacker shows its power with the boost (`battle.atk`; `test/boost-ui.mjs`). Not pushed yet.
 - [ ] 7f. Room list on the real internet sometimes does not show a room within 30 s (GitHub run 41): suspected two players on different public brokers (`MQ.urls`); idea: watch all three at once.
 
 ## Done

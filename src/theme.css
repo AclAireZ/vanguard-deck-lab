@@ -280,7 +280,7 @@ body:not(.still-field) .es { animation: spark 1.7s ease-in-out infinite alternat
 .cw-head { position: absolute; left: 664px; right: 36px; top: 14px; height: 168px; } .cw-head h2 { margin: 0; position: absolute; left: 0; top: 0; width: 620px; height: 134px; font-size: 0; }
 .cw-sub { position: absolute; left: 2px; right: 0; top: 136px; display: flex; flex-wrap: wrap; gap: 2px 22px; font: 400 18px/1.4 var(--f-body); text-shadow: 0 0 6px #000, 0 2px 3px #000; height: 26px; overflow: hidden; } .cw-sub b { color: #ffd75a; font-weight: 600; }
 .cw-stats { position: absolute; right: 0; top: 12px; display: flex; gap: 12px; } .cw-stats span { position: relative; width: 80px; height: 100px; text-align: center; font: 500 15px/1.4 var(--f-body); padding-top: 66px; text-shadow: 0 0 6px #000; }
-.cw-text { position: absolute; left: 624px; right: 20px; top: 184px; bottom: 134px; overflow-y: auto; padding: 4px 24px 16px 52px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; scrollbar-color: #8a94a4 transparent; }
+.cw-text { position: absolute; left: 624px; right: 20px; top: 184px; bottom: 134px; overflow-y: auto; scrollbar-gutter: stable; padding: 4px 24px 16px 52px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; scrollbar-color: #8a94a4 transparent; }
 .cw-text > * { flex: none; } .cw-text p { margin: 0; }
 .sk6 { min-height: 122px; padding: 16px 36px 18px 206px; --fill: linear-gradient(90deg, #a8201a, #a8201acc 35%, #0a0c10 100%); font: 400 19px/1.55 var(--f-body); }
 .sk6.act { --fill: linear-gradient(90deg, #a8651a, #3b2412 32%, #12121c); } .sk6.auto { --fill: linear-gradient(90deg, #1f9d5c, #0d3c2b 32%, #081a1c); } .sk6.oth { --fill: linear-gradient(90deg, #3a4660, #161b26 40%, #0c0e14); }

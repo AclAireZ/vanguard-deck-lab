@@ -137,7 +137,7 @@ const COST = {
 /* text on a slanted plate: the slant is a skewed layer behind, so the words stay straight */
 const key = k => (k ? '<kbd>' + k + '</kbd>' : '');
 /* a frame like a card slot on the field; the lines follow whatever size the box has */
-const frame = (cls) => '<svg class="fr6 ' + (cls || '') + '" aria-hidden="true"><rect class="f1"/><rect class="f2"/><rect class="f3"/></svg>';
+const frame = (cls) => '<svg class="fr6 ' + (cls || '') + '" aria-hidden="true"><rect width="100%" height="100%" class="f1"/><rect width="100%" height="100%" class="f2"/><rect width="100%" height="100%" class="f3"/></svg>';
 
 /* ---------- motion: numbers approved by the owner on the sample film ---------- */
 const clamp = (x, a, b) => Math.max(a == null ? 0 : a, Math.min(b == null ? 1 : b, x));
