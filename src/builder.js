@@ -3,7 +3,7 @@
 'use strict';
 const VG = window.VG, U = window.VGUI, K = window.VGKit, $ = U.$, esc = U.esc;
 const QUICK = [['0', 'G0'], ['1', 'G1'], ['2', 'G2'], ['3', 'G3'], ['trig', 'ทริกเกอร์'], ['order', 'ออเดอร์']];   // the row of buttons over the cards; the rest is in the filter sheet
-const MORE = [['4', 'เกรด 4 ขึ้นไป'], ['unit', 'ยูนิทที่ไม่ใช่ทริกเกอร์'], ['crest', 'เครสต์']];
+const MORE = [['4', 'เกรด 4 ขึ้นไป'], ['unit', 'ยูนิทที่ไม่ใช่ทริกเกอร์'], ['crest', 'เครสต์'], ['g', 'G ยูนิท (G โซน)']];
 const ICONS = [['aichi', 'Aichi'], ['kai', 'Kai'], ['ren', 'Ren'], ['chrono', 'Chrono'], ['shinemon', 'Shinemon']];
 const TRIG = { crit: 'คริติคอล', draw: 'ดรอว์', front: 'ฟรอนต์', heal: 'ฮีล', over: 'โอเวอร์' };
 const B = { id: null, slot: 0, existing: false, ride: [], main: new Map(), gz: new Map(), q: '', nation: '', grade: 'all', type: 'all', icon: 'all', auto: false, limit: 60, dirty: false, armBack: false, armDel: false, pick: null, toRide: false };
@@ -37,7 +37,7 @@ function open(deckId, slot, from) {
 function close() { $('#builder').hidden = true; if (B.from === 'decks') { Decks.open(); return; } $('#lobby').hidden = false; U.renderLobby(); }
 function status(t, warn) { const el = $('#bdStatus'); el.textContent = t || ''; el.classList.toggle('warn', !!warn); clearTimeout(status.t); if (t) status.t = setTimeout(() => { el.textContent = ''; B.armBack = false; }, 6000); }
 function fitName() { U.fitText($('#bdName'), 38, 20); }
-const quickNow = () => (B.type === 'trig' || B.type === 'order' || B.type === 'unit' || B.type === 'crest' ? B.type : B.grade);
+const quickNow = () => (B.type === 'trig' || B.type === 'order' || B.type === 'unit' || B.type === 'crest' || B.type === 'g' ? B.type : B.grade);
 function setQuick(v) { const on = quickNow() === v; B.toRide = false; B.grade = 'all'; B.type = 'all'; if (!on) { if (/^\d$/.test(v)) B.grade = v; else B.type = v; } B.limit = 60; chips(); renderList(true); renderDeck(); }
 function chips() {
   const now = quickNow(); const btn = ([v, lb], on) => '<button type="button" class="pl6" data-v="' + esc(v) + '" aria-pressed="' + on + '">' + esc(lb) + '</button>';
@@ -59,6 +59,7 @@ function matches() {
     if (B.type === 'trig' && !r.trig) return false;
     if (B.type === 'order' && !(r.t === 'O' || r.t === 'S' || r.t === 'B')) return false;
     if (B.type === 'crest' && r.t !== 'C') return false;
+    if (B.type === 'g' && !isG(r)) return false;
     if (B.auto && !r.auto) return false;
     if (B.icon !== 'all' && r.icon !== B.icon) return false;
     for (const w of words) if (!r.key.includes(w)) return false;
@@ -124,7 +125,7 @@ function renderDeck() {
   $('#bdRide').innerHTML = h; $('#bdRide').classList.toggle('six', !!rx);
   // main deck: one column for each grade, cards laid over each other so that every name shows
   const ents = [...B.main].map(([no, n]) => ({ no, n, c: VG.card(no) })); const cols = COLS.map(([v, lb, f]) => ({ v, lb, add: 'main', L: ents.filter(e => f(e.c)) }));
-  if (B.gz.size) cols.push({ v: 'g', lb: [...B.gz.keys()].some(no => VG.card(no) && VG.card(no).special) ? 'ท่าพิเศษ' : 'G โซน', add: 'g', L: [...B.gz].map(([no, n]) => ({ no, n, c: VG.card(no) })) });
+  if (B.gz.size || VG.wantsG(d)) cols.push({ v: 'g', lb: [...B.gz.keys()].some(no => VG.card(no) && VG.card(no).special) ? 'ท่าพิเศษ' : 'G โซน', add: 'g', L: [...B.gz].map(([no, n]) => ({ no, n, c: VG.card(no) })) });
   $('#bdMain').classList.toggle('six', cols.length > 5);
   $('#bdMain').innerHTML = cols.map(c => {
     c.L.sort((a, b) => (TORD[a.c.trigger] == null ? 9 : TORD[a.c.trigger]) - (TORD[b.c.trigger] == null ? 9 : TORD[b.c.trigger]) || (a.c.grade || 0) - (b.c.grade || 0) || a.c.name.localeCompare(b.c.name)); if (c.v !== '0') c.L.sort((a, b) => (a.c.trigger ? 0 : 1) - (b.c.trigger ? 0 : 1));
@@ -205,7 +206,7 @@ function wire() {
   $('#bdPick').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; if (b.dataset.unride) return unride(b.dataset.unride); if (b.dataset.add) return add(B.pick, b.dataset.add, $('#bdBig').getBoundingClientRect()); act(B.pick, b); });
   $('#bdList').addEventListener('click', e => { const b = e.target.closest('button'); const rw = e.target.closest('.crow'); if (b && rw) add(rw.dataset.no, b.dataset.add, b.getBoundingClientRect()); });
   $('#bdList').addEventListener('scroll', e => { const L = e.currentTarget; if (L.dataset.more && L.scrollTop + L.clientHeight > L.scrollHeight - 500) { L.dataset.more = ''; const at = B.limit; B.limit += 60; const m = matches(), flag = VG.deckFlag(deckObj()); L.insertAdjacentHTML('beforeend', m.slice(at, B.limit).map(r => rowHTML(r, !!flag && !VG.worldOk(flag, r))).join('')); L.dataset.more = m.length > B.limit ? '1' : ''; markList(); } }, { passive: true });
-  $('#bdMain').addEventListener('click', e => { const b = e.target.closest('.drowb'); if (b) { setPick(b.dataset.no); return act(b.dataset.no, b); } const h = e.target.closest('.dch'); if (h && h.dataset.col !== 'g') setQuick(h.dataset.col); });
+  $('#bdMain').addEventListener('click', e => { const b = e.target.closest('.drowb'); if (b) { setPick(b.dataset.no); return act(b.dataset.no, b); } const h = e.target.closest('.dch'); if (h) setQuick(h.dataset.col); });
   const unride = no => change(() => { B.ride = B.ride.filter(x => x !== no); });
   $('#bdRide').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.unride) return unride(b.dataset.unride); if (b.dataset.rg) return forRide(+b.dataset.rg); if (b.dataset.rx) return forRide(null); if (b.dataset.crest && defaultCrest().length) change(() => { B.ride = B.ride.filter(x => VG.card(x).type !== 'crest').concat(defaultCrest()); }); });
   let t = null; const again = () => { B.limit = 60; chips(); renderList(true); };

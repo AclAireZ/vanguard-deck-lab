@@ -161,16 +161,18 @@ VG.card = function (no) {
 VG.canon = no => (DB.byNo[no] ? DB.byNo[no].no : no);
 
 /* ---- deck storage shape: { name, ride: [no], main: ["4|no", ...] } ---- */
-VG.packDeck = d => ({ name: d.name, ride: d.ride.slice(), main: d.main.map(e => e.n + '|' + e.no), t: d.t || Date.now() });
+VG.packDeck = d => ({ name: d.name, ride: d.ride.slice(), main: d.main.map(e => e.n + '|' + e.no), g: (d.g || []).map(e => (e.n || 1) + '|' + (e.no || e)), t: d.t || Date.now() });
 VG.unpackDeck = function (id, p) {
   if (!p || !Array.isArray(p.ride) || !Array.isArray(p.main)) return null;
   const ride = p.ride.map(String).filter(no => VG.card(no)).slice(0, 8);
-  const main = [];
-  for (const x of p.main.slice(0, 80)) { const m = /^(\d{1,2})\|(.+)$/.exec(String(x)); if (!m || !VG.card(m[2])) continue; const n = Math.min(+m[1], 50); if (n > 0) main.push({ no: m[2], n }); }
-  const d = { id, name: String(p.name || 'เด็คของฉัน').slice(0, 40), ride, main, custom: true, t: +p.t || 0, source: 'เด็คของฉัน' };
+  const list = (L, max) => { const out = []; for (const x of L) { const m = /^(\d{1,2})\|(.+)$/.exec(String(x)); if (!m || !VG.card(m[2])) continue; const n = Math.min(+m[1], max); if (n > 0) out.push({ no: m[2], n }); } return out; };
+  const main = list(p.main.slice(0, 80), 50), g = list(Array.isArray(p.g) ? p.g.slice(0, 16) : [], 16).filter(e => VG.card(e.no).gunit || VG.card(e.no).special);   // g = the G zone
+  const d = { id, name: String(p.name || 'เด็คของฉัน').slice(0, 40), ride, main, g, custom: true, t: +p.t || 0, source: 'เด็คของฉัน' };
   d.nation = VG.deckNation(d);
   return d;
 };
+/* the deck's vanguard has skills about striding, so it wants cards in the G zone */
+VG.wantsG = d => (d.ride || []).some(no => { const c = VG.card(no); return c && c.type === 'unit' && c.grade === 3 && /สไตรด์/.test((c.text || []).join(' ')); });
 VG.deckNation = function (d) {
   const cnt = {};
   for (const e of d.main) { const c = VG.card(e.no); if (c && c.nation) { cnt[c.nation] = (cnt[c.nation] || 0) + e.n; if (c.nation2) cnt[c.nation2] = (cnt[c.nation2] || 0) + e.n; } }

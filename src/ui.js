@@ -321,7 +321,7 @@ function headSVG(t, col) { return VGKit.sv('<g transform="rotate(-3 0 90)"><path
 /* one line about a deck that cannot be played as it is, or breaks a rule; nothing when all is well */
 function deckWarn(id) {
   const d = VG.DECKS[id]; const r = VG.inspectDeck(d);
-  return r.errors.length ? r.errors[0] + (r.errors.length > 1 ? ' และอีก ' + (r.errors.length - 1) + ' ข้อ' : '') : r.world ? (VG.deckFlag(d) ? 'มีการ์ดต่าง World ' + r.offWorld.length + ' ชนิด' : 'เด็คนี้ยังไม่มี Flag') : '';
+  return !r.errors.length && !(d.g || []).length && VG.wantsG(d) ? 'G โซนว่าง จะสไตรด์ไม่ได้' : r.errors.length ? r.errors[0] + (r.errors.length > 1 ? ' และอีก ' + (r.errors.length - 1) + ' ข้อ' : '') : r.world ? (VG.deckFlag(d) ? 'มีการ์ดต่าง World ' + r.offWorld.length + ' ชนิด' : 'เด็คนี้ยังไม่มี Flag') : '';
 }
 /* the ride deck laid out: one card for each grade 0–2, the vanguard on top, and whatever else belongs to it (crest, extra ride cards) */
 function rideParts(id) {
@@ -431,7 +431,7 @@ function tagOf(c) { return c.auto ? (c.semi ? ' <span class="tags">กึ่ง�
 function fileHint(c) { if (c.jimg) return c.jimg.split('/').pop(); return String(c.official || c.no).toLowerCase().replace(/-/g, '').replace(/\//g, '_').replace(/en(-[a-z0-9]+)?$/, '$1'); }
 function deckViewer(id, tab) {
   const d = VG.DECKS[id]; if (!d) return; const errs = VG.checkDeck(d); S.viewDeck = { id, tab: tab || 'cards' };
-  const all = d.ride.map(no => [no, 1]).concat(d.main.map(e => [e.no, e.n]));
+  const all = d.ride.map(no => [no, 1]).concat(d.main.map(e => [e.no, e.n]), (d.g || []).map(e => [e.no, e.n || 1]));
   const uniq = []; const seen = {}; for (const [no] of all) { const k = C[no].name; if (!seen[k]) { seen[k] = 1; uniq.push(no); } }
   const have = uniq.filter(no => imgFor(C[no])).length;
   let body;
@@ -446,6 +446,7 @@ function deckViewer(id, tab) {
     for (const g of [4, 3, 2, 1, 0]) groups.push(['เกรด ' + g, main.filter(([no]) => C[no].type === 'unit' && !C[no].trigger && C[no].grade === g)]);
     groups.push(['ทริกเกอร์', main.filter(([no]) => C[no].trigger)]);
     groups.push(['ออเดอร์', main.filter(([no]) => C[no].type === 'order')]);
+    if ((d.g || []).length) groups.push(['G โซน', d.g.map(e => [e.no, e.n || 1])]);
     body = '<div class="dlist">' + groups.filter(g => g[1].length).map(g => '<h3>' + g[0] + '</h3>' + g[1].map(([no, n]) => row(no, n)).join('')).join('') + '</div>';
   }
   const m = $('#picker');
@@ -1468,7 +1469,7 @@ function openPicker(d, view) {
   if (all) { const by = new Map(items.map(x => [x.iid, x])); items = all.map(i => by.get(i) || { iid: i, off: 1 }).concat(items.filter(x => !all.includes(x.iid))); }
   else if (!view && d.zone === 'deck') items.sort((a, b) => (C[S.snap.cards[b.iid].no].grade || 0) - (C[S.snap.cards[a.iid].no].grade || 0) || C[S.snap.cards[a.iid].no].name.localeCompare(C[S.snap.cards[b.iid].no].name));
   const cardOf = iid => S.snap.cards[iid] || g.cards[iid];
-  const tag = it => { const c = cardOf(it.iid); if (it.off) return 'เลือกไม่ได้'; if (all) return S.picks.has(it.i) ? 'เลือกแล้ว' : 'เลือกได้'; if (it.o && it.o.a === 'intercept') return 'อินเตอร์เซปต์ ' + shieldOf(it.iid); if (it.o && it.o.a === 'blitz') return 'บลิตซ์ออเดอร์'; if (d && d.kind === 'guard') return 'ชิลด์ ' + shieldOf(it.iid); if (c.zone === 'drop') return 'ดรอป'; if (c.zone === 'hand') return 'มือ'; if (c.zone === 'damage') return c.faceup ? 'หงาย' : 'คว่ำ'; return ''; };
+  const tag = it => { const c = cardOf(it.iid); if (it.off) return 'เลือกไม่ได้'; if (all) return S.picks.has(it.i) ? 'เลือกแล้ว' : 'เลือกได้'; if (it.o && it.o.a === 'intercept') return 'อินเตอร์เซปต์ ' + shieldOf(it.iid); if (it.o && it.o.a === 'blitz') return 'บลิตซ์ออเดอร์'; if (d && d.kind === 'guard') return 'ชิลด์ ' + shieldOf(it.iid); if (c.zone === 'drop') return 'ดรอป'; if (c.zone === 'gzone') return c.faceup ? 'หงาย' : ''; if (c.zone === 'hand') return 'มือ'; if (c.zone === 'damage') return c.faceup ? 'หงาย' : 'คว่ำ'; return ''; };
   const single = !view && d.min === 1 && d.max === 1;
   const title = view ? view.title : (S.mode === 'solo' ? '[' + g.players[d.player].name + '] ' : '') + d.title;
   const sub = view ? (view.none ? 'ดู ' + items.length + ' ใบ ไม่มีใบที่เลือกได้' : items.length + ' ใบ') : d.kind === 'guard' ? guardInfo(d) : (d.min === d.max ? 'เลือก ' + d.min + ' ใบ' : 'เลือก ' + d.min + '–' + d.max + ' ใบ') + (all ? ' ซ้ายสุดคือใบบนสุดของเด็ค' : '');
@@ -1492,8 +1493,10 @@ function viewZone(p, z) {
   const sn = S.snap; if (!sn) return; const P = sn.players[p];
   if (z === 'deck') return;
   if (z === 'ride' && !(S.mode === 'solo' || p === S.seat)) return;
-  const names = { drop: 'ดรอปโซน', order: 'ออเดอร์โซน', damage: 'ดาเมจโซน', soul: 'โซล', removed: 'การ์ดที่นำออกจากเกม', bind: 'ไบนด์โซน', ride: 'ไรด์เด็ค', gauge: 'เกจ', prison: 'การ์ดที่ถูกขังในพริซันของคู่ต่อสู้' };
-  const iids = P[z].slice(); if (z === 'damage') { /* face-down damage is still public information about which card it is */ }
+  const names = { drop: 'ดรอปโซน', order: 'ออเดอร์โซน', damage: 'ดาเมจโซน', soul: 'โซล', removed: 'การ์ดที่นำออกจากเกม', bind: 'ไบนด์โซน', ride: 'ไรด์เด็ค', gauge: 'เกจ', gzone: 'G โซน', memory: 'เมมโมรี่', mbox: 'Monster BOX', prison: 'การ์ดที่ถูกขังในพริซันของคู่ต่อสู้' };
+  const hide = (z === 'gzone' || z === 'mbox') && S.mode !== 'solo' && p !== S.seat; const iids = P[z].filter(i => !hide || (sn.cards[i] || {}).faceup);   // the opponent's face-down cards stay unknown
+  if (!iids.length && P[z].length) return noteToast(names[z] + ' ของคู่ต่อสู้คว่ำอยู่ทั้งหมด ' + P[z].length + ' ใบ');
+  if (z === 'damage') { /* face-down damage is still public information about which card it is */ }
   const acts = pileActs(p, z); if (Object.keys(acts).length) iids.sort((a, b) => (acts[b] ? 1 : 0) - (acts[a] ? 1 : 0));
   openPicker(null, { title: names[z] + ' — ' + P.name + (Object.keys(acts).length ? ' · ใช้สกิลจากการ์ดที่เรืองแสงได้' : ''), iids, acts });
 }
@@ -2853,7 +2856,7 @@ function boot() {
   const sp = store.get('vg.speed'); Opts.speed(sp === 2.5 || sp === 6 ? sp : 1);
   if (window.VG_DB_DATA) VG.loadDB(window.VG_DB_DATA);
   if (window.VG_JP_DATA) VG.loadJP(window.VG_JP_DATA);
-  for (const id in VG.DECKS) { const d = VG.DECKS[id]; if (!d.custom) { d.ride = d.ride.map(VG.canon); for (const e of d.main) e.no = VG.canon(e.no); } }
+  for (const id in VG.DECKS) { const d = VG.DECKS[id]; if (!d.custom) { d.ride = d.ride.map(VG.canon); for (const e of d.main.concat(d.g || [])) e.no = VG.canon(e.no); } }
   My.loadLocal();
   const dk = store.get('vg.decks'); if (Array.isArray(dk) && VG.DECKS[dk[0]] && VG.DECKS[dk[1]]) S.decks = dk;
   if (LOCAL) {   // the copy on the owner's disk: no online rooms; automatic card pictures
@@ -2917,5 +2920,10 @@ const MobUpd = {
   },
 };
 window.VGUI = { dn, headSVG, topVanguard, fitText, fightBot, deckViewer, rideParts, MobUpd, phoneBack,  S, Net, My, P2P, QL, Rooms, MQ, Acct, Friends, Presence, acctOpen, newLocal, submit, undo, renderLobby, store, esc, statLine, fmtText, cardNote, staticCard, tagOf, imgFor, $, openCard, closeCard, CW, Sfx, Music };
-boot();
+/* the loading page covers everything until the home page is drawn (its own letters and pictures ready); it always goes away, also when something fails */
+function loaded() { const el = document.getElementById('load'); if (el) { el.classList.add('done'); setTimeout(() => el.remove(), 260); } }
+try { boot(); } finally {
+  const pics = [...document.querySelectorAll('#homePg img')].map(i => (i.decode ? i.decode().catch(() => {}) : 0));
+  Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, ...pics]), sleep(2500)]).then(() => requestAnimationFrame(() => requestAnimationFrame(loaded))); setTimeout(loaded, 4000);
+}
 })();
