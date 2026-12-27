@@ -452,7 +452,7 @@ function deckViewer(id, tab) {
   m.innerHTML = '<div class="mbox"><h2>' + esc(d.name) + '</h2><p class="msub">' + (errs.length ? '<b>' + esc(errs.join(' / ')) + '</b>' : 'ผ่านกฎสร้างเด็ค D Standard') + '</p>'
     + '<div class="mtabs"><button type="button" data-dv="cards" aria-pressed="' + (tab !== 'img') + '">การ์ดและสกิล</button><button type="button" data-dv="img" aria-pressed="' + (tab === 'img') + '">รูปการ์ด ' + have + '/' + uniq.length + '</button></div>'
     + '<div class="mscroll">' + body + '</div><div class="mfoot"><button type="button" class="btn pri" data-close="1">ปิด</button></div></div>';
-  m.hidden = false; m.classList.remove('peek');
+  m.hidden = false; peek(false);
 }
 function statLine(c) {
   const a = [];
@@ -1304,6 +1304,27 @@ function showCards(title, nos, who) {
   box.hidden = false; box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
   S.revT = setTimeout(() => { box.hidden = true; }, Math.max(3200, 900 * nos.length) / Math.min(S.speed, 2));
 }
+/* cards our own skill is looking at: the choice that follows shows all of them, top of the deck first, with the ones that cannot be chosen greyed out.
+   Only the player whose skill it is ever gets them (S.look); the list ends with the skill, a shuffle or the turn, and a card put back in the deck leaves it */
+const lookMine = p => S.mode === 'solo' || p === S.seat;
+function lookTrack(e) {
+  if (e.t === 'look') S.look = lookMine(e.p) ? (e.iids || []).slice() : null;
+  else if (e.t === 'ability' || e.t === 'shuffle' || e.t === 'turn') S.look = null;
+  else if (e.t === 'move' && S.look && e.from === 'deck' && e.to === 'deck') S.look = S.look.filter(i => i !== e.iid);
+}
+const lookPick = (d, look) => !!(d && look && d.kind === 'cards' && lookMine(d.player) && !/^เรียงกลับ/.test(d.title || '') && d.options.some(o => look.includes(o.iid)) && d.options.every(o => look.includes(o.iid) || (S.snap.cards[o.iid] || {}).zone !== 'deck'));
+/* what comes of a look, read from the events that follow it: 'pick' = the choice is next, 'none' = everything went back without a choice, '' = something else */
+function lookNext(iids, rest) {
+  const n = rest.findIndex(x => x.t === 'ability' || x.t === 'turn' || x.t === 'look'); const ev = n < 0 ? rest : rest.slice(0, n); const mv = ev.filter(x => x.t === 'move' && iids.includes(x.iid)); const sh = ev.some(x => x.t === 'shuffle');
+  if (n < 0 && !sh && !mv.length && lookPick(S.game.pending, iids)) return 'pick';
+  return (sh || mv.length) && mv.every(x => x.to === 'deck') ? 'none' : '';
+}
+async function lookNone(iids) {   // nothing among them could be chosen: stays until the player goes on (or by itself after a while, so an online fight is never held up)
+  const g = S.game, v = { title: 'ดูการ์ดบนสุดของเด็ค', iids, none: true }; openPicker(null, v); const b = $('#picker [data-close]'); if (b) b.focus({ preventScroll: true });
+  let left = Math.max(9000, 2200 * iids.length) / S.speed;
+  while (S.game === g && S.picker && S.picker.view === v && left > 0) { await sleep(60); if ($('#cardwin').hidden && $('#pause').hidden && !$('#picker .mcard:hover')) left -= 60; }
+  if (S.game === g && S.picker && S.picker.view === v) closePicker();
+}
 /* while a card is being read or the fight is paused nothing goes on, except in an online room */
 const holding = () => S.mode !== 'online' && (!$('#cardwin').hidden || !$('#pause').hidden);
 async function play(events) {
@@ -1311,7 +1332,7 @@ async function play(events) {
   for (let k = 0; k < events.length; k++) {
     const e = events[k]; while (holding() && S.game === g) await sleep(90); if (S.game !== g) return;
     if (e.t === 'log') { logLine(e.text, e.p === undefined ? '' : 'p' + e.p); continue; }
-    if (!e.snap) continue;
+    lookTrack(e); if (!e.snap) continue;
     if (e.t === 'reveal') {   // a run of reveals (logs between them included) becomes one strip
       const grp = [e]; let j = k + 1;
       for (; j < events.length; j++) { const x = events[j]; if (x.t === 'log') { logLine(x.text, x.p === undefined ? '' : 'p' + x.p); continue; } if (x.t === 'reveal' && x.p === e.p) { grp.push(x); continue; } break; }
@@ -1320,7 +1341,7 @@ async function play(events) {
       if (nos.length) { showDetail(nos[nos.length - 1]); showCards('การ์ดที่เปิดเผย', nos, last.snap.players[e.p].name); }
       snd(e); await sleep((700 + 120 * nos.length) / S.speed); continue;
     }
-    if (e.t === 'look') { S.snap = e.snap; render(); const mine = S.mode !== 'online' || e.own === S.seat; const nos = (e.iids || []).map(i => e.snap.cards[i] && e.snap.cards[i].no).filter(Boolean); if (mine && nos.length) showCards('ดูการ์ดบนสุดของเด็ค', nos, e.snap.players[e.own].name); else if (nos.length) logLine(e.snap.players[e.p].name + ' ดูการ์ดบนสุดของเด็ค ' + nos.length + ' ใบ', 'p' + e.p); await sleep(250 / S.speed); continue; }
+    if (e.t === 'look') { S.snap = e.snap; render(); const mine = lookMine(e.p); const nx = mine ? lookNext(e.iids || [], events.slice(k + 1)) : ''; const nos = (e.iids || []).map(i => e.snap.cards[i] && e.snap.cards[i].no).filter(Boolean); if (nx === 'none' && nos.length) await lookNone(e.iids.slice()); else if (nx === 'pick') $('#revealBar').hidden = true; else if (mine && nos.length) showCards('ดูการ์ดบนสุดของเด็ค', nos, e.snap.players[e.own].name); else if (nos.length) logLine(e.snap.players[e.p].name + ' ดูการ์ดบนสุดของเด็ค ' + nos.length + ' ใบ', 'p' + e.p); if (S.game !== g) return; await sleep(250 / S.speed); continue; }
     if (e.t === 'move' && /Check$/.test(e.reason) && Check.can()) {   // the scene starts before the card leaves the deck
       Check.start(e); await nap(Check.IN / S.speed); if (S.game !== g) return; if (Check.on) Check.pan(); S.snap = e.snap; render(); snd(e); if (Check.on) await nap(Check.FLY / S.speed); if (S.game !== g) return; continue;
     }
@@ -1393,7 +1414,7 @@ function newLocal(o) {
   store.set('vg.last', { mode: o.mode, decks: o.decks.slice(), level: S.level });
   S.cfg = { seed: o.seed, first: o.first, players: [{ name: o.names[0], deck: VG.DECKS[o.decks[0]] }, { name: o.names[1], deck: VG.DECKS[o.decks[1]] }] };
   let g = null;
-  if (o.history && o.history.length) { try { g = VG.Game.replay(S.cfg, o.history); g.snapOn = true; g.events.length = 0; } catch (e) { g = null; store.del('vg.save'); } }
+  if (o.history && o.history.length) { try { g = VG.Game.replay(S.cfg, o.history); S.look = null; g.events.forEach(lookTrack); g.snapOn = true; g.events.length = 0; } catch (e) { g = null; store.del('vg.save'); } }
   if (!g) { g = new VG.Game(S.cfg); g.snapOn = true; g.start(); }
   openTable(g);
 }
@@ -1415,7 +1436,7 @@ function undo() {
   const h = S.game.history.slice(); if (!h.length) return;
   let g;
   for (;;) { h.pop(); g = VG.Game.replay(S.cfg, h); if (S.mode !== 'bot' || !h.length || (g.pending && g.pending.player === S.seat)) break; }
-  g.snapOn = true; g.events.length = 0; S.game = g; S.snap = g.snapshot(); S.src = null; S.aim = null; S.result = null; FXC.clear(); S.picks = new Set(); closePicker(); S.man = null; $('#endov').hidden = true; Cut.hide(true);
+  S.look = null; g.events.forEach(lookTrack); g.snapOn = true; g.events.length = 0; S.game = g; S.snap = g.snapshot(); S.src = null; S.aim = null; S.result = null; FXC.clear(); S.picks = new Set(); closePicker(); S.man = null; $('#endov').hidden = true; Cut.hide(true);
   if (S.mode === 'solo' && S.view === 'auto' && S.viewer !== g.active) { S.viewer = g.active; buildZones(); }
   logLine('ย้อนกลับ 1 การตัดสินใจ', 't'); save(); render(); present();
 }
@@ -1437,24 +1458,28 @@ function showEnd() {
 }
 
 /* ================= picker modal ================= */
+/* put the window away to see the table; its button stays on the screen and brings it back (so does Esc) */
+function peek(on) { const m = $('#picker'), b = m.querySelector('.peekbtn'); m.classList.toggle('peek', on); if (b) b.textContent = on ? 'กลับไปที่หน้าต่าง' : 'ซ่อนเพื่อดูสนาม'; }
 function openPicker(d, view) {
   const m = $('#picker'); S.picker = { d, view };
   const g = S.game;
-  const items = view ? view.iids.map(iid => ({ iid })) : d.options.map((o, i) => ({ iid: o.iid, i, o }));
-  if (!view && d.zone === 'deck') items.sort((a, b) => (C[S.snap.cards[b.iid].no].grade || 0) - (C[S.snap.cards[a.iid].no].grade || 0) || C[S.snap.cards[a.iid].no].name.localeCompare(C[S.snap.cards[b.iid].no].name));
+  let items = view ? view.iids.map(iid => (view.none ? { iid, off: 1 } : { iid })) : d.options.map((o, i) => ({ iid: o.iid, i, o }));
+  const all = !view && lookPick(d, S.look) ? S.look.filter(i => (S.snap.cards[i] || {}).zone === 'deck') : null;
+  if (all) { const by = new Map(items.map(x => [x.iid, x])); items = all.map(i => by.get(i) || { iid: i, off: 1 }).concat(items.filter(x => !all.includes(x.iid))); }
+  else if (!view && d.zone === 'deck') items.sort((a, b) => (C[S.snap.cards[b.iid].no].grade || 0) - (C[S.snap.cards[a.iid].no].grade || 0) || C[S.snap.cards[a.iid].no].name.localeCompare(C[S.snap.cards[b.iid].no].name));
   const cardOf = iid => S.snap.cards[iid] || g.cards[iid];
-  const tag = it => { const c = cardOf(it.iid); if (it.o && it.o.a === 'intercept') return 'อินเตอร์เซปต์ ' + shieldOf(it.iid); if (it.o && it.o.a === 'blitz') return 'บลิตซ์ออเดอร์'; if (d && d.kind === 'guard') return 'ชิลด์ ' + shieldOf(it.iid); if (c.zone === 'drop') return 'ดรอป'; if (c.zone === 'hand') return 'มือ'; if (c.zone === 'damage') return c.faceup ? 'หงาย' : 'คว่ำ'; return ''; };
+  const tag = it => { const c = cardOf(it.iid); if (it.off) return 'เลือกไม่ได้'; if (all) return S.picks.has(it.i) ? 'เลือกแล้ว' : 'เลือกได้'; if (it.o && it.o.a === 'intercept') return 'อินเตอร์เซปต์ ' + shieldOf(it.iid); if (it.o && it.o.a === 'blitz') return 'บลิตซ์ออเดอร์'; if (d && d.kind === 'guard') return 'ชิลด์ ' + shieldOf(it.iid); if (c.zone === 'drop') return 'ดรอป'; if (c.zone === 'hand') return 'มือ'; if (c.zone === 'damage') return c.faceup ? 'หงาย' : 'คว่ำ'; return ''; };
   const single = !view && d.min === 1 && d.max === 1;
   const title = view ? view.title : (S.mode === 'solo' ? '[' + g.players[d.player].name + '] ' : '') + d.title;
-  const sub = view ? items.length + ' ใบ' : d.kind === 'guard' ? guardInfo(d) : (d.min === d.max ? 'เลือก ' + d.min + ' ใบ' : 'เลือก ' + d.min + '–' + d.max + ' ใบ');
+  const sub = view ? (view.none ? 'ดู ' + items.length + ' ใบ ไม่มีใบที่เลือกได้' : items.length + ' ใบ') : d.kind === 'guard' ? guardInfo(d) : (d.min === d.max ? 'เลือก ' + d.min + ' ใบ' : 'เลือก ' + d.min + '–' + d.max + ' ใบ') + (all ? ' ซ้ายสุดคือใบบนสุดของเด็ค' : '');
   const n = S.picks.size;
-  m.innerHTML = '<div class="mbox"><h2>' + esc(title) + '</h2><p class="msub" id="pkSub">' + sub + '</p><div class="mgrid">'
-    + (items.length ? items.map(it => { const c = cardOf(it.iid); const up = view || d.zone !== 'damage' || c.faceup || true; const va = view && view.acts && view.acts[it.iid]; const card = '<button type="button" class="mcard' + (view ? ' view' : '') + (va ? ' act' : '') + (it.i !== undefined && S.picks.has(it.i) ? ' on' : '') + '" data-pk="' + (it.i === undefined ? '' : it.i) + '" data-no="' + esc(c.no) + '">' + staticCard(c.no, up) + '<span class="tagline">' + esc(tag(it)) + '</span></button>'; return va ? '<div class="mact">' + card + va.map(a => '<button type="button" class="btn act sm" data-vi="' + a.i + '">' + esc(a.lb) + '</button>').join('') + '</div>' : card; }).join('') : '<p class="msub">ไม่มีการ์ด</p>')
+  m.innerHTML = '<div class="mbox"><h2>' + esc(title) + '</h2><p class="msub" id="pkSub">' + sub + '</p><div class="mgrid' + (all || (view && view.none) ? ' looks' : '') + '">'
+    + (items.length ? items.map(it => { const c = cardOf(it.iid); const up = view || d.zone !== 'damage' || c.faceup || true; const va = view && view.acts && view.acts[it.iid]; const card = '<button type="button" class="mcard' + (view ? ' view' : '') + (va ? ' act' : '') + (it.off ? ' off' : '') + (it.i !== undefined && S.picks.has(it.i) ? ' on' : '') + '" data-pk="' + (it.i === undefined ? '' : it.i) + '" data-no="' + esc(c.no) + '">' + staticCard(c.no, up) + '<span class="tagline">' + esc(tag(it)) + '</span></button>'; return va ? '<div class="mact">' + card + va.map(a => '<button type="button" class="btn act sm" data-vi="' + a.i + '">' + esc(a.lb) + '</button>').join('') + '</div>' : card; }).join('') : '<p class="msub">ไม่มีการ์ด</p>')
     + '</div><div class="mfoot"><button type="button" class="btn peekbtn" data-peek="1">ซ่อนเพื่อดูสนาม</button>'
-    + (view ? '<button type="button" class="btn pri" data-close="1">ปิด</button>'
+    + (view ? '<button type="button" class="btn pri" data-close="1">' + (view.none ? 'ไปต่อ' : 'ปิด') + '</button>'
       : (single ? '' : '<button type="button" class="btn pri" data-pkok="1"' + (n < d.min || n > d.max || (d.kind === 'guard' && guardBad(d)) ? ' disabled' : '') + '>' + (d.kind === 'guard' ? (n ? 'การ์ด (' + n + ' ใบ)' : 'ไม่การ์ด') : d.kind === 'mulligan' ? (n ? 'เปลี่ยน ' + n + ' ใบ' : 'ไม่เปลี่ยน') : (n ? 'ยืนยัน (' + n + ')' : d.min === 0 ? 'ไม่เลือก' : 'ยืนยัน')) + '</button>'))
     + '</div></div>';
-  m.hidden = false; m.classList.remove('peek');
+  m.hidden = false; peek(false);
 }
 function closePicker() { S.picker = null; const m = $('#picker'); m.hidden = true; m.innerHTML = ''; }
 function pickToggle(i) {
@@ -1522,7 +1547,7 @@ function openManual() {
     + '<div class="mgrid">' + (list.length ? list.map(iid => { const c = g.cards[iid]; return '<button type="button" class="mcard' + (st.sel === iid ? ' on' : '') + '" data-ms="' + iid + '" data-no="' + esc(c.no) + '">' + staticCard(c.no, true) + '<span class="tagline">' + esc(tagOfCard(c)) + '</span></button>'; }).join('') : '<p class="msub">' + empty + '</p>') + '</div>'
     + '<div class="manact">' + act + '</div>'
     + '<div class="mfoot"><button type="button" class="btn peekbtn" data-peek="1">ซ่อนเพื่อดูสนาม</button><button type="button" class="btn pri" data-close="1">เสร็จแล้ว กลับไปเล่นต่อ</button></div></div>';
-  m.hidden = false; m.classList.remove('peek');
+  m.hidden = false; peek(false);
 }
 function manSubmit(a) {
   const st = S.man; const g = S.game; const M = VG.MAN.op; if (!st) return;
@@ -1553,7 +1578,7 @@ function orderWhyNot(cd) {
 function noteToast(t) { let el = document.getElementById('noteToast'); if (!el) { el = document.createElement('div'); el.id = 'noteToast'; el.className = 'ntoast'; el.setAttribute('role', 'status'); document.body.appendChild(el); } el.textContent = t; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(noteToast.t); noteToast.t = setTimeout(() => el.classList.remove('on'), 4200); }
 /* what a click on a card does in the decision that is open; false = nothing (the card window opens instead) */
 function cardAct(iid, c) {
-  const pile = () => { if (c.zone === 'drop' || c.zone === 'damage' || c.zone === 'soul' || c.zone === 'order' || c.zone === 'removed' || c.zone === 'bind' || c.zone === 'gauge' || c.zone === 'prison' || c.zone === 'gzone' || c.zone === 'memory' || c.zone === 'mbox') { viewZone(c.owner, c.zone); return true; } return false; };
+  const pile = () => { if ((c.zone === 'ride' && (S.mode === 'solo' || c.owner === S.seat)) || c.zone === 'drop' || c.zone === 'damage' || c.zone === 'soul' || c.zone === 'order' || c.zone === 'removed' || c.zone === 'bind' || c.zone === 'gauge' || c.zone === 'prison' || c.zone === 'gzone' || c.zone === 'memory' || c.zone === 'mbox') { viewZone(c.owner, c.zone); return true; } return false; };
   const d = pendingForMe(); if (!d || S.picker) return !d ? pile() : false;
   const o = d.options; const find = f => o.findIndex(f);
   if (d.kind === 'main') {
@@ -1603,7 +1628,7 @@ function tableKey(e) {
   const pk = !$('#picker').hidden, end = !$('#endov').hidden, pz = !$('#pause').hidden;
   if (e.key === 'Escape') {
     e.preventDefault(); if (end) return $('#endov [data-end="exit"]').click(); if (pz) return pauseOpen(false);
-    if (pk) { const m = $('#picker'); if (m.classList.contains('peek')) return m.classList.remove('peek'); const x = m.querySelector('[data-close]'); if (x) return x.click(); return m.classList.add('peek'); }
+    if (pk) { const m = $('#picker'); if (m.classList.contains('peek')) return peek(false); const x = m.querySelector('[data-close]'); if (x) return x.click(); return peek(true); }
     if (S.src != null || S.picks.size) { S.src = null; S.aim = null; S.picks = new Set(); Sfx.play('unselect'); return render(); }
     return pauseOpen(true);
   }
@@ -1647,7 +1672,7 @@ function wire() {
   $('#prompt').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = pendingForMe(); if (!d) return;
-    if (b.dataset.do === 'reopen') { if (S.picker) { $('#picker').hidden = false; $('#picker').classList.remove('peek'); } else present(); return; }
+    if (b.dataset.do === 'reopen') { if (S.picker) { $('#picker').hidden = false; peek(false); } else present(); return; }
     if (b.dataset.do === 'manual') { closePicker(); S.picks = new Set(); S.src = null; S.man = { tab: 'hand', sel: null, until: 0, look: null }; openManual(); render(); return; }
     if (b.dataset.do === 'confirm') return submit([...S.picks]);
     if (b.dataset.do === 'skip') return submit([]);
@@ -1659,8 +1684,8 @@ function wire() {
   $('#cta').addEventListener('click', () => { const b = $('#prompt .btn.pri'); if (b && !b.disabled) b.click(); });
   $('#picker').addEventListener('click', e => {
     const m = $('#picker');
-    if (m.classList.contains('peek')) { if (e.target.closest('[data-peek]')) m.classList.remove('peek'); return; }
-    if (e.target.closest('[data-peek]')) { m.classList.add('peek'); return; }
+    if (m.classList.contains('peek')) { if (e.target.closest('[data-peek]')) peek(false); return; }
+    if (e.target.closest('[data-peek]')) { peek(true); return; }
     if (S.man && m.querySelector('.man')) {
       const t = e.target.closest('[data-mt]'); if (t) { S.man.tab = t.dataset.mt; S.man.sel = null; openManual(); return; }
       const u = e.target.closest('[data-until]'); if (u) { S.man.until = +u.dataset.until; openManual(); return; }
